@@ -1,0 +1,22 @@
+# Solo profile: single user on this machine (D-0011). Run from the repo root:
+#   docker compose -f docker/compose.yml up -d --build
+# then open http://127.0.0.1:7300 and complete first-launch setup.
+name: pactui
+
+services:
+  pactui:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: pactui:dev
+    environment:
+      PACTUI_PROFILE: solo
+    ports:
+      # Loopback only (spec/07 §5): not reachable from other machines.
+      - "127.0.0.1:7300:7300"
+    volumes:
+      - pactui-data:/data
+    restart: unless-stopped
+
+volumes:
+  pactui-data:

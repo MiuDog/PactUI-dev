@@ -12,6 +12,8 @@
     "test": "pnpm -r run test",
     "dev:server": "pnpm --filter @pactui/server dev",
     "dev:web": "pnpm --filter @pactui/web dev",
-    "dev:catalog": "pnpm --filter @pactui/catalog dev"
+    "dev:catalog": "pnpm --filter @pactui/catalog dev",
+    "seed:dev": "pnpm --filter @pactui/server seed:dev",
+    "docker:build": "docker build -f docker/Dockerfile -t pactui:dev ."
   }
 }
