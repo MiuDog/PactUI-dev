@@ -1,0 +1,24 @@
+@layer pactui-ui {
+  .pui-tooltip {
+    z-index: 80;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    max-width: 260px;
+    padding: var(--pactui-space-1) var(--pactui-space-2);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-ink);
+    color: var(--pactui-color-bg);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-sm);
+    line-height: 1.4;
+    box-shadow: var(--pactui-shadow-md);
+    animation: pui-fade-in var(--pactui-motion-fast) ease-out;
+  }
+
+  .pui-tooltip__kbd {
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-xs);
+    opacity: 0.75;
+  }
+}

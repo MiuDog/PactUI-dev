@@ -1,0 +1,5284 @@
+{
+  "$schema": "https://pactui.dev/schemas/design-system-catalog.v1.json",
+  "schemaVersion": 1,
+  "name": "PactUI design system",
+  "description": "語意化元件參考。寫 UI 前先讀：每個元件的用途、語意、何時用／不用、規則、變體、props（JSON Schema）、使用的 token、a11y、響應式行為、所屬區域與範例。元件只能用 var(--pactui-*) 上色。",
+  "source": "packages/ui/src/**/*.meta.ts — regenerate with `pnpm catalog:build`",
+  "categories": [
+    {
+      "id": "foundations",
+      "name": "基礎",
+      "description": "顏色、字型、圓角、間距、密度、動態等語意 token；沒有元件，只有規則。",
+      "components": []
+    },
+    {
+      "id": "shell",
+      "name": "殼層",
+      "description": "四區版型（rail｜左 sidebar｜stage｜inspector）與抽屜。殼層擁有版型與響應式行為，套件只填內容。",
+      "components": [
+        "pactui.shell",
+        "pactui.rail",
+        "pactui.rail-item",
+        "pactui.sidebar",
+        "pactui.stage-header",
+        "pactui.inspector",
+        "pactui.drawer"
+      ]
+    },
+    {
+      "id": "actions",
+      "name": "動作",
+      "description": "按鈕、圖示按鈕與選單：使用者發起的動作。",
+      "components": [
+        "pactui.button",
+        "pactui.icon-button",
+        "pactui.menu"
+      ]
+    },
+    {
+      "id": "inputs",
+      "name": "輸入",
+      "description": "文字、搜尋、選擇、勾選與對話輸入框。",
+      "components": [
+        "pactui.checkbox",
+        "pactui.composer",
+        "pactui.search-field",
+        "pactui.select",
+        "pactui.text-field"
+      ]
+    },
+    {
+      "id": "navigation",
+      "name": "導覽",
+      "description": "清單項目、分組標題、分頁、麵包屑與指令面板（⌘K）。",
+      "components": [
+        "pactui.breadcrumb",
+        "pactui.command-palette",
+        "pactui.list-item",
+        "pactui.section-header",
+        "pactui.tabs"
+      ]
+    },
+    {
+      "id": "data-display",
+      "name": "資料展示",
+      "description": "卡片、徽章、頭像、看板欄、任務卡與表格。",
+      "components": [
+        "pactui.avatar",
+        "pactui.badge",
+        "pactui.card",
+        "pactui.chip",
+        "pactui.kanban-column",
+        "pactui.progress",
+        "pactui.table",
+        "pactui.task-card"
+      ]
+    },
+    {
+      "id": "feedback",
+      "name": "回饋",
+      "description": "載入、空、錯誤、離線、通知與提示：每個區域都必須處理的狀態。",
+      "components": [
+        "pactui.empty-state",
+        "pactui.error-state",
+        "pactui.offline-banner",
+        "pactui.skeleton",
+        "pactui.toast",
+        "pactui.tooltip"
+      ]
+    },
+    {
+      "id": "collaboration",
+      "name": "協作與 agent",
+      "description": "待決卡、transcript、在線狀態與 Run 狀態：人與 agent 協作的專用元件。",
+      "components": [
+        "pactui.decision-card",
+        "pactui.markdown",
+        "pactui.presence-dots",
+        "pactui.run-status",
+        "pactui.transcript-item"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "pactui.shell",
+      "name": "Shell",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "PactUI 的四區殼層：rail｜左 sidebar｜stage｜inspector，含響應式收合、抽屜、可調寬度。",
+      "semantics": "rail 換功能、左 sidebar 換對象、stage 做事、inspector 看細節；不跳頁。殼層擁有版型、斷點、抽屜與浮層行為、Esc 關閉、inspector 切換鍵；套件只提供各區內容。",
+      "whenToUse": [
+        "每個第一方與第三方介面套件的外框（一個 app 一個 Shell）",
+        "catalog 與預覽中示範完整版型"
+      ],
+      "whenNotToUse": [
+        "套件內部的分欄 → 用 stage 內的版面，不要巢狀 Shell",
+        "單純的對話框 → Drawer"
+      ],
+      "rules": [
+        "stage 是唯一必填區域；sidebar、inspector 可省略，省略時 stage 延伸",
+        "斷點以容器寬度判斷：> 1180 四區常駐；901–1180 inspector 浮層；641–900 sidebar 也浮層（標頭出現選單鍵）；≤ 640 rail 改底部 5 分頁、sidebar 左抽屜、inspector 底部抽屜（約 72% 高）",
+        "rail 固定 56px；sidebar 232–280px（預設 248）；inspector 280–360px（預設 300）；stage 最小 480px",
+        "stage 標頭最右側固定是殼層的切換 inspector 鍵，套件不得佔用",
+        "inspector 必須能被關閉而不影響主要操作；主要動作不可只在 inspector",
+        "同一份資料只在一個區域編輯",
+        "三個區域的內容都要能在 320px 寬下使用"
+      ],
+      "variants": [
+        {
+          "name": "wide（> 1180px）",
+          "meaning": "四區常駐，sidebar 與 inspector 可拖拉調寬"
+        },
+        {
+          "name": "laptop（901–1180px）",
+          "meaning": "inspector 從右側滑出"
+        },
+        {
+          "name": "tablet（641–900px）",
+          "meaning": "sidebar 也從左側滑出"
+        },
+        {
+          "name": "mobile（≤ 640px）",
+          "meaning": "底部分頁＋左抽屜＋底部抽屜"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "rail": {
+            "x-ts": "ReactNode",
+            "description": "<Rail>"
+          },
+          "sidebar": {
+            "x-ts": "ReactNode",
+            "description": "<Sidebar>；省略時 stage 延伸"
+          },
+          "stage": {
+            "x-ts": "ReactNode",
+            "description": "<StageHeader> ＋ 主內容（必填）"
+          },
+          "inspector": {
+            "x-ts": "ReactNode",
+            "description": "<Inspector>；省略時隱藏"
+          },
+          "mobileTabs": {
+            "x-ts": "ReactNode",
+            "description": "手機底部分頁：<Rail orientation=\"horizontal\">（≤ 5 項）"
+          },
+          "banner": {
+            "x-ts": "ReactNode",
+            "description": "最上方橫幅（OfflineBanner）"
+          },
+          "defaultInspectorOpen": {
+            "type": "boolean",
+            "default": true,
+            "description": "寬版時 inspector 預設展開"
+          },
+          "persistKey": {
+            "type": "string",
+            "description": "以此鍵把寬度與 inspector 開關存在 localStorage"
+          },
+          "label": {
+            "type": "string",
+            "description": "可存取名稱"
+          }
+        },
+        "required": [
+          "rail",
+          "stage"
+        ]
+      },
+      "tokens": [
+        "color.bg",
+        "color.surface",
+        "color.surface2",
+        "color.line",
+        "color.railLine",
+        "color.scrim",
+        "color.focus",
+        "radius.lg",
+        "radius.full",
+        "border.style",
+        "font.ui",
+        "motion.normal",
+        "motion.fast",
+        "color.shadow"
+      ],
+      "a11y": [
+        "rail 為 nav；stage 為 main；inspector 為 complementary（浮層時為 dialog＋aria-modal）",
+        "浮層開啟時焦點移入；Esc 或點遮罩關閉並把焦點還給觸發元素",
+        "隱藏的浮層設 inert，Tab 不會進入",
+        "調寬分隔線為 role=separator，可聚焦，← → 調整（Shift 加大步幅），Home／End 到最小／最大，雙擊還原"
+      ],
+      "responsive": [
+        "以 container query 判斷（容器寬度，不是視窗寬度），因此在預覽框中也正確收合",
+        "手機底部分頁由 mobileTabs 提供，依各套件 mobile.priority 選 4 個＋「更多」"
+      ],
+      "zones": [
+        "rail",
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.rail",
+        "pactui.sidebar",
+        "pactui.stage-header",
+        "pactui.inspector",
+        "pactui.drawer"
+      ],
+      "examples": [
+        {
+          "title": "四區殼層",
+          "code": "<Shell\n  persistKey=\"pactui.layout\"\n  rail={<Rail label=\"功能\">…</Rail>}\n  mobileTabs={<Rail label=\"功能\" orientation=\"horizontal\">…</Rail>}\n  sidebar={<Sidebar title=\"新版結帳流程\">…</Sidebar>}\n  stage={<><StageHeader title=\"看板\" actions={<Button variant=\"primary\">＋ 任務</Button>} />…</>}\n  inspector={<Inspector>…</Inspector>}\n/>"
+        },
+        {
+          "title": "選中後打開 inspector",
+          "code": "const shell = useShell();\nonSelect(task) { setSelected(task.id); shell.showInspector(); }"
+        }
+      ]
+    },
+    {
+      "id": "pactui.rail",
+      "name": "Rail",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "最左側 56px 的全域導覽：在功能（介面套件）之間切換。",
+      "semantics": "每個 rail 項目是一個 kind=ui 的介面套件。rail 由殼層擁有並繪製；套件只在 manifest 宣告 icon、label、badge、order。手機上同一組項目改為底部分頁（orientation=horizontal）。",
+      "whenToUse": [
+        "Shell 的 rail 區域",
+        "手機底部分頁（≤ 5 項：4 個高頻＋更多）"
+      ],
+      "whenNotToUse": [
+        "切換對象（哪個 Project、哪個頻道） → 左 sidebar 的 ListItem",
+        "同一畫面的檢視切換 → Tabs"
+      ],
+      "rules": [
+        "套件不得自行繪製 rail；只透過 manifest contributes.rail 宣告",
+        "上方放 logo 與 Team／Project 切換，下方放套件、設定、外觀、帳號",
+        "徽章只用 none／count／dot；count 用 danger 底（待決、失敗）",
+        "kind=panel 的套件不出現在 rail"
+      ],
+      "variants": [
+        {
+          "name": "vertical",
+          "meaning": "桌面 rail（56px）"
+        },
+        {
+          "name": "horizontal",
+          "meaning": "手機底部分頁"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "可存取名稱",
+            "default": "功能"
+          },
+          "brand": {
+            "x-ts": "ReactNode",
+            "description": "上方：logo 與 Team 切換"
+          },
+          "footer": {
+            "x-ts": "ReactNode",
+            "description": "下方：設定、外觀、帳號"
+          },
+          "orientation": {
+            "enum": [
+              "vertical",
+              "horizontal"
+            ],
+            "default": "vertical",
+            "description": "桌面 rail 或手機底部分頁"
+          },
+          "children": {
+            "x-ts": "ReactNode",
+            "description": "<RailItem>…"
+          }
+        },
+        "required": [
+          "label",
+          "children"
+        ]
+      },
+      "tokens": [
+        "color.rail",
+        "color.railInk",
+        "color.railActive",
+        "color.railActiveInk",
+        "color.railHover",
+        "color.railLine",
+        "color.danger",
+        "color.surface",
+        "radius.md",
+        "motion.fast"
+      ],
+      "a11y": [
+        "<nav aria-label>；目前項目 aria-current=\"page\"",
+        "圖示項目以 aria-label 命名（含徽章數量），tooltip 在聚焦時也出現"
+      ],
+      "responsive": [
+        "≤ 640px 隱藏，改由 Shell.mobileTabs 顯示 horizontal 版本"
+      ],
+      "zones": [
+        "rail"
+      ],
+      "related": [
+        "pactui.rail-item",
+        "pactui.shell"
+      ],
+      "examples": [
+        {
+          "title": "rail",
+          "code": "<Rail label=\"功能\" brand={<Logo />} footer={<RailItem icon={<Settings />} label=\"設定\" />}>\n  <RailItem icon={<Home />} label=\"總覽\" active />\n  <RailItem icon={<Inbox />} label=\"待決\" badge={4} />\n</Rail>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.rail-item",
+      "name": "RailItem",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "rail 上的一個功能（一個介面套件）。",
+      "semantics": "對應 manifest 的 contributes.rail：icon（單色、currentColor）、label、badge（none／count／dot）。active＝目前 stage 屬於這個套件。",
+      "whenToUse": [
+        "Rail 內的每個功能",
+        "手機底部分頁的每一格"
+      ],
+      "whenNotToUse": [
+        "其他區域的導覽 → ListItem",
+        "一般圖示按鈕 → IconButton"
+      ],
+      "rules": [
+        "icon 為單色 SVG，使用 currentColor",
+        "label 為套件名稱（≤ 6 字），桌面以 tooltip 顯示、手機顯示在圖示下方",
+        "count 超過 99 顯示 99+"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "一般"
+        },
+        {
+          "name": "active",
+          "meaning": "目前功能：白底（railActive）與陰影"
+        },
+        {
+          "name": "badge count／dot",
+          "meaning": "待處理數量或提醒點"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "x-ts": "ReactNode",
+            "description": "單色圖示（lucide-react）"
+          },
+          "label": {
+            "type": "string",
+            "description": "功能名稱",
+            "default": "看板"
+          },
+          "active": {
+            "type": "boolean",
+            "default": false,
+            "description": "目前功能（aria-current=page）"
+          },
+          "badge": {
+            "x-ts": "number | \"dot\"",
+            "description": "數量或提醒點"
+          },
+          "href": {
+            "type": "string",
+            "description": "提供時輸出 <a>"
+          },
+          "onClick": {
+            "x-ts": "(e: MouseEvent) => void",
+            "description": "點擊"
+          }
+        },
+        "required": [
+          "icon",
+          "label"
+        ]
+      },
+      "tokens": [
+        "color.railInk",
+        "color.railActive",
+        "color.railActiveInk",
+        "color.railHover",
+        "color.railLine",
+        "color.danger",
+        "color.bg",
+        "radius.md",
+        "radius.full",
+        "motion.fast"
+      ],
+      "a11y": [
+        "aria-label＝名稱（含數量，例如「待決（4）」）",
+        "active 時 aria-current=\"page\""
+      ],
+      "responsive": [
+        "vertical：40×40px 圖示鍵；horizontal：圖示＋文字，最小高 52px"
+      ],
+      "zones": [
+        "rail"
+      ],
+      "related": [
+        "pactui.rail",
+        "pactui.badge"
+      ],
+      "examples": [
+        {
+          "title": "帶數量",
+          "code": "<RailItem icon={<Inbox />} label=\"待決\" badge={4} onClick={() => go(\"decisions\")} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.sidebar",
+      "name": "Sidebar",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "左 sidebar 的內容框架：大標題、搜尋、分組的對象清單。",
+      "semantics": "回答「我要處理哪個對象？」。選中這裡的項目會改變 stage。",
+      "whenToUse": [
+        "每個套件的左 sidebar（Project 清單、頻道、Run、Worker、設定分類）"
+      ],
+      "whenNotToUse": [
+        "主要工作畫面 → stage",
+        "對象細節 → Inspector"
+      ],
+      "rules": [
+        "標題用 font.display、1.75em（功能名稱或目前對象）",
+        "可選搜尋框，接著是分組清單（SectionHeader＋ListItem）",
+        "不放大型表單與主要動作按鈕（「新增」放 stage 標頭）",
+        "在 320px 寬的抽屜中也要可用"
+      ],
+      "variants": [
+        {
+          "name": "docked",
+          "meaning": "寬版常駐"
+        },
+        {
+          "name": "overlay",
+          "meaning": "≤ 900px 為浮層／抽屜，標題旁出現關閉鍵"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "大標題",
+            "default": "新版結帳流程"
+          },
+          "actions": {
+            "x-ts": "ReactNode",
+            "description": "標題旁的小動作"
+          },
+          "search": {
+            "x-ts": "ReactNode",
+            "description": "<SearchField>"
+          },
+          "children": {
+            "x-ts": "ReactNode",
+            "description": "分組清單"
+          },
+          "footer": {
+            "x-ts": "ReactNode",
+            "description": "底部固定區"
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ]
+      },
+      "tokens": [
+        "color.surface2",
+        "color.ink",
+        "color.line",
+        "font.display",
+        "density"
+      ],
+      "a11y": [
+        "標題為 h2",
+        "浮層時由 Shell 提供 dialog 語意、焦點管理與 Esc 關閉"
+      ],
+      "responsive": [
+        "≤ 900px 由 Shell 改為浮層；≤ 640px 為左抽屜（最寬 320px）"
+      ],
+      "zones": [
+        "sidebar"
+      ],
+      "related": [
+        "pactui.shell",
+        "pactui.list-item",
+        "pactui.section-header",
+        "pactui.search-field"
+      ],
+      "examples": [
+        {
+          "title": "看板 sidebar",
+          "code": "<Sidebar title=\"新版結帳流程\">\n  <SectionHeader label=\"檢視\" />\n  <ListItem label=\"看板\" active />\n  <SectionHeader label=\"標籤\" />\n  <ListItem label=\"frontend\" meta={4} />\n</Sidebar>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.stage-header",
+      "name": "StageHeader",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "stage 頂端 60px 標頭：麵包屑、標題、動作，以及殼層固定的 inspector 切換鍵。",
+      "semantics": "說明「我正在做什麼」並放這個畫面的動作。最右側的 inspector 鍵屬於殼層；窄版時左側出現開啟 sidebar 的選單鍵。",
+      "whenToUse": [
+        "每個 stage 的頂端"
+      ],
+      "whenNotToUse": [
+        "卡片標題 → Card",
+        "sidebar 標題 → Sidebar title"
+      ],
+      "rules": [
+        "主要動作最多一個 Button variant=primary",
+        "最右側固定是殼層的切換 inspector 鍵（由元件自動加入），套件不要在那裡放東西",
+        "麵包屑 color.ink2、0.82em；標題 1.12em",
+        "手機上動作改為圖示或收進 Menu，避免換行過多"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "麵包屑＋標題＋動作"
+        },
+        {
+          "name": "narrow",
+          "meaning": "≤ 900px 左側出現選單鍵"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題",
+            "default": "看板"
+          },
+          "breadcrumb": {
+            "x-ts": "ReactNode",
+            "description": "<Breadcrumb>"
+          },
+          "actions": {
+            "x-ts": "ReactNode",
+            "description": "動作（最多一個 primary）"
+          },
+          "meta": {
+            "x-ts": "ReactNode",
+            "description": "標題後的附加資訊（PresenceDots、RunStatus）"
+          },
+          "inspectorToggle": {
+            "type": "boolean",
+            "default": true,
+            "description": "顯示殼層的 inspector 切換鍵"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "tokens": [
+        "color.bg",
+        "color.line",
+        "color.ink",
+        "color.ink2",
+        "font.ui",
+        "density"
+      ],
+      "a11y": [
+        "標題為 h1（每個 stage 一個）",
+        "選單鍵 aria-expanded；inspector 鍵 aria-pressed 表示是否顯示"
+      ],
+      "responsive": [
+        "≤ 640px 不換行、隱藏 meta；動作應精簡"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.breadcrumb",
+        "pactui.button",
+        "pactui.shell",
+        "pactui.presence-dots"
+      ],
+      "examples": [
+        {
+          "title": "看板標頭",
+          "code": "<StageHeader breadcrumb={<Breadcrumb items={[{ label: \"新版結帳流程\" }]} />} title=\"看板\"\n  actions={<Button variant=\"primary\" icon={<Plus />}>任務</Button>} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.inspector",
+      "name": "Inspector",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "右側 inspector 的內容框架：分頁或標題、關閉鍵、卡片群組。",
+      "semantics": "回答「選中的東西細節是什麼？」。選中 stage 內的對象時顯示它的詳情（不跳頁）。Project 裝了白板模組時，第一個分頁固定是白板。",
+      "whenToUse": [
+        "任務詳情、Run 上下文、討論串、事件流"
+      ],
+      "whenNotToUse": [
+        "唯一的主要動作 → 放 stage",
+        "主要工作畫面 → stage"
+      ],
+      "rules": [
+        "內容由上到下：對象名稱 → 狀態列 → 卡片群組，每張卡片一個主題",
+        "分頁順序：白板（裝了白板模組時固定第一）→ 套件的詳情 → 面板套件的分頁",
+        "分頁標題 ≤ 6 個中文字",
+        "必須能被關閉而不影響主要操作",
+        "沒有選中對象時顯示 EmptyState（例如「點一張卡片看詳情」）"
+      ],
+      "variants": [
+        {
+          "name": "title",
+          "meaning": "單一內容（預設標題「詳情」）"
+        },
+        {
+          "name": "tabs",
+          "meaning": "多個分頁（segmented）"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "無分頁時的標題（預設「詳情」）"
+          },
+          "tabs": {
+            "type": "array",
+            "x-ts": "InspectorTab[]",
+            "description": "{ id, label, content }[]"
+          },
+          "value": {
+            "type": "string",
+            "description": "目前分頁"
+          },
+          "onValueChange": {
+            "x-ts": "(id: string) => void",
+            "description": "切換分頁"
+          },
+          "children": {
+            "x-ts": "ReactNode",
+            "description": "無分頁時的內容"
+          },
+          "hideClose": {
+            "type": "boolean",
+            "default": false,
+            "description": "隱藏關閉鍵"
+          }
+        },
+        "required": []
+      },
+      "tokens": [
+        "color.surface",
+        "color.surface2",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "radius.sm",
+        "font.ui"
+      ],
+      "a11y": [
+        "分頁為 Radix Tabs（← → 切換）",
+        "關閉鍵有 aria-label；浮層時 Esc 關閉（Shell）"
+      ],
+      "responsive": [
+        "901–1180px 為右側浮層；≤ 640px 為底部抽屜（約 72% 高）"
+      ],
+      "zones": [
+        "inspector"
+      ],
+      "related": [
+        "pactui.shell",
+        "pactui.card",
+        "pactui.tabs"
+      ],
+      "examples": [
+        {
+          "title": "任務詳情",
+          "code": "<Inspector>\n  <Breadcrumb items={[{ label: \"任務\" }]} />\n  <h2>單頁結帳表單</h2>\n  <Card title=\"驗收條件\">…</Card>\n</Inspector>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.drawer",
+      "name": "Drawer",
+      "category": "shell",
+      "status": "stable",
+      "purpose": "從邊緣滑出的面板，處理暫時性的次要工作（建立表單、篩選、theme 編輯）。",
+      "semantics": "暫時離開主要流程的面板；關閉後回到原處。不是核准機制。",
+      "whenToUse": [
+        "手機上的建立／編輯表單",
+        "篩選與設定面板",
+        "catalog 的 theme 編輯器"
+      ],
+      "whenNotToUse": [
+        "核准或確認對外動作 → DecisionCard（套件不得自建確認對話框）",
+        "對象詳情 → Inspector",
+        "Shell 的 sidebar／inspector 浮層 → 由 Shell 自動處理"
+      ],
+      "rules": [
+        "title 必填（可存取名稱）",
+        "footer 放動作，最多一個 primary",
+        "Esc 與點遮罩可關閉",
+        "不要在 Drawer 裡再開 Drawer"
+      ],
+      "variants": [
+        {
+          "name": "right",
+          "meaning": "右側（預設）"
+        },
+        {
+          "name": "left",
+          "meaning": "左側"
+        },
+        {
+          "name": "bottom",
+          "meaning": "底部抽屜（手機）"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "description": "受控開關"
+          },
+          "onOpenChange": {
+            "x-ts": "(open: boolean) => void",
+            "description": "開關變更"
+          },
+          "trigger": {
+            "x-ts": "ReactElement",
+            "description": "觸發元素"
+          },
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題",
+            "default": "編輯 theme"
+          },
+          "description": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "說明"
+          },
+          "side": {
+            "enum": [
+              "right",
+              "left",
+              "bottom"
+            ],
+            "default": "right",
+            "description": "滑出方向"
+          },
+          "width": {
+            "type": "string",
+            "description": "左右抽屜寬度"
+          },
+          "footer": {
+            "x-ts": "ReactNode",
+            "description": "底部動作"
+          },
+          "children": {
+            "x-ts": "ReactNode",
+            "description": "內容"
+          },
+          "container": {
+            "x-ts": "HTMLElement | null",
+            "description": "Portal 容器"
+          },
+          "modal": {
+            "type": "boolean",
+            "default": true,
+            "description": "強制回應（有遮罩、鎖定背景）"
+          }
+        },
+        "required": [
+          "title",
+          "children"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.hover",
+        "color.scrim",
+        "radius.lg",
+        "radius.sm",
+        "motion.normal",
+        "color.shadow"
+      ],
+      "a11y": [
+        "Radix Dialog：role=dialog、焦點鎖定、Esc 關閉並還原焦點",
+        "Dialog.Title 提供名稱，description 提供說明"
+      ],
+      "responsive": [
+        "左右抽屜最寬 92vw；手機建議 side=bottom"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.shell",
+        "pactui.decision-card"
+      ],
+      "examples": [
+        {
+          "title": "建立任務（手機）",
+          "code": "<Drawer side=\"bottom\" title=\"新任務\" open={open} onOpenChange={setOpen} footer={<Button variant=\"primary\">建立</Button>}>…</Drawer>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.button",
+      "name": "Button",
+      "category": "actions",
+      "status": "stable",
+      "purpose": "觸發一個動作（送出、建立、核准、取消）。",
+      "semantics": "variant 表示動作的重要性，不表示顏色喜好：primary＝這個區域唯一的主要動作；secondary＝一般動作；ghost＝低強調的次要動作；danger＝破壞性動作（刪除、封存）。",
+      "whenToUse": [
+        "stage 標頭右側的主要動作（例如「＋ 任務」「＋ 新 Project」）",
+        "表單送出、對話框確認",
+        "卡片內的明確動作（例如「全部待決」）"
+      ],
+      "whenNotToUse": [
+        "只有圖示沒有文字 → 用 IconButton（必須有 aria-label）",
+        "換頁或導覽到其他區域 → 用 ListItem、RailItem 或連結",
+        "回答待決事項（核准、拒絕） → 用 DecisionCard，不要自己排按鈕",
+        "對外動作（寄信、發 PR 留言）的確認 → 一律送 Decision，不得自建確認對話框"
+      ],
+      "rules": [
+        "每個 stage 標頭最多一個 primary；同一張卡片最多一個 primary",
+        "primary 用 color.accent 底、color.accentInk 字，不可改成狀態色",
+        "danger 只用於破壞性動作，且不可作為品牌色或強調色",
+        "標籤用動詞開頭的短句（「建立任務」），不用全大寫英文",
+        "高 32px（density 縮放）；觸控裝置最小 44px",
+        "非同步動作用 loading，避免重複送出"
+      ],
+      "variants": [
+        {
+          "name": "primary",
+          "meaning": "區域內唯一的主要動作"
+        },
+        {
+          "name": "secondary",
+          "meaning": "預設；一般動作"
+        },
+        {
+          "name": "ghost",
+          "meaning": "低強調動作，常用在工具列與卡片內"
+        },
+        {
+          "name": "danger",
+          "meaning": "破壞性動作（刪除、封存、停用）"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "enum": [
+              "primary",
+              "secondary",
+              "ghost",
+              "danger"
+            ],
+            "default": "secondary",
+            "description": "動作的重要性"
+          },
+          "size": {
+            "enum": [
+              "md",
+              "sm"
+            ],
+            "default": "md",
+            "description": "md＝32px；sm＝28px（表格列、密集工具列）"
+          },
+          "children": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "按鈕文字",
+            "default": "建立任務"
+          },
+          "icon": {
+            "x-ts": "ReactNode",
+            "description": "前置圖示（lucide-react）"
+          },
+          "iconEnd": {
+            "x-ts": "ReactNode",
+            "description": "後置圖示"
+          },
+          "loading": {
+            "type": "boolean",
+            "default": false,
+            "description": "顯示轉圈、停用並設定 aria-busy"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用"
+          },
+          "fullWidth": {
+            "type": "boolean",
+            "default": false,
+            "description": "撐滿容器寬度（手機表單）"
+          },
+          "onClick": {
+            "x-ts": "(e: MouseEvent) => void",
+            "description": "點擊處理"
+          }
+        },
+        "required": []
+      },
+      "tokens": [
+        "color.accent",
+        "color.accentInk",
+        "color.surface",
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.danger",
+        "color.focus",
+        "radius.sm",
+        "border.style",
+        "font.ui",
+        "motion.fast",
+        "density"
+      ],
+      "a11y": [
+        "原生 <button>，預設 type=\"button\" 避免誤送表單",
+        "Enter／Space 觸發；焦點外框來自 color.focus",
+        "loading 時設定 aria-busy 並停用",
+        "只有圖示時改用 IconButton"
+      ],
+      "responsive": [
+        "觸控裝置（pointer: coarse）最小高度 44px",
+        "手機表單可用 fullWidth"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.icon-button",
+        "pactui.menu",
+        "pactui.decision-card",
+        "pactui.stage-header"
+      ],
+      "examples": [
+        {
+          "title": "stage 標頭的主要動作",
+          "code": "<Button variant=\"primary\" icon={<Plus />}>任務</Button>"
+        },
+        {
+          "title": "非同步送出",
+          "code": "<Button variant=\"primary\" loading={saving} onClick={save}>儲存</Button>"
+        },
+        {
+          "title": "破壞性動作",
+          "code": "<Button variant=\"danger\" icon={<Archive />}>封存 Project</Button>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.icon-button",
+      "name": "IconButton",
+      "category": "actions",
+      "status": "stable",
+      "purpose": "只有圖示的按鈕：關閉、切換面板、附加檔案、更多動作。",
+      "semantics": "圖示代表動作；label 是它的名稱（aria-label 與 tooltip），型別上必填。",
+      "whenToUse": [
+        "工具列、標頭中意義明確的圖示動作（關閉、切換 inspector、選單）",
+        "空間有限的列內動作",
+        "Composer 的附加與送出（round）"
+      ],
+      "whenNotToUse": [
+        "動作意義不明確時 → 用有文字的 Button",
+        "區域的主要動作 → 用 Button variant=primary 帶文字"
+      ],
+      "rules": [
+        "label 必填，寫成動作（「關閉」「切換 inspector」），不寫圖示名稱",
+        "stage 標頭最右側固定是殼層的切換 inspector 鍵，套件不要在那裡放 IconButton",
+        "toggle 類按鈕用 pressed 表示狀態",
+        "觸控裝置最小 44×44px"
+      ],
+      "variants": [
+        {
+          "name": "secondary",
+          "meaning": "有邊框；標頭與卡片中的一般動作"
+        },
+        {
+          "name": "ghost",
+          "meaning": "無邊框；清單列與密集工具列"
+        },
+        {
+          "name": "primary",
+          "meaning": "強調；只用於 Composer 送出這類區域主要動作"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "可存取名稱（aria-label、tooltip）",
+            "default": "關閉"
+          },
+          "icon": {
+            "x-ts": "ReactNode",
+            "description": "lucide-react 圖示"
+          },
+          "variant": {
+            "enum": [
+              "secondary",
+              "ghost",
+              "primary"
+            ],
+            "default": "secondary",
+            "description": "強調程度"
+          },
+          "size": {
+            "enum": [
+              "md",
+              "sm"
+            ],
+            "default": "md",
+            "description": "md≈34px；sm＝28px"
+          },
+          "shape": {
+            "enum": [
+              "square",
+              "round"
+            ],
+            "default": "square",
+            "description": "round 用於送出鍵"
+          },
+          "tooltip": {
+            "type": "boolean",
+            "default": true,
+            "description": "滑過／聚焦時顯示 label"
+          },
+          "shortcut": {
+            "type": "string",
+            "description": "tooltip 顯示的快捷鍵"
+          },
+          "pressed": {
+            "type": "boolean",
+            "description": "toggle 狀態（aria-pressed）"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用"
+          }
+        },
+        "required": [
+          "label",
+          "icon"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.accent",
+        "color.accentInk",
+        "color.focus",
+        "radius.sm",
+        "border.style",
+        "motion.fast"
+      ],
+      "a11y": [
+        "label 型別上必填，輸出為 aria-label",
+        "toggle 用 aria-pressed",
+        "tooltip 同時在鍵盤聚焦時出現"
+      ],
+      "responsive": [
+        "觸控裝置最小 44×44px"
+      ],
+      "zones": [
+        "rail",
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.button",
+        "pactui.tooltip",
+        "pactui.menu"
+      ],
+      "examples": [
+        {
+          "title": "關閉 inspector",
+          "code": "<IconButton label=\"關閉\" icon={<X />} variant=\"ghost\" onClick={close} />"
+        },
+        {
+          "title": "送出鍵",
+          "code": "<IconButton label=\"送出\" icon={<ArrowUp />} variant=\"primary\" shape=\"round\" />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.menu",
+      "name": "Menu",
+      "category": "actions",
+      "status": "stable",
+      "purpose": "把一組次要動作收進一個按鈕後面（更多、排序、移到…）。",
+      "semantics": "下拉動作清單；每個項目是一個立即生效的動作。破壞性項目以 danger 標示。",
+      "whenToUse": [
+        "卡片或列上的「更多」動作",
+        "標頭空間不足時收納次要動作",
+        "鍵盤可用的替代操作（例如任務卡「移到…」取代拖拉）"
+      ],
+      "whenNotToUse": [
+        "在多個值之間選一個並保留狀態 → 用 Select 或 Tabs",
+        "全域搜尋與跳轉 → 用 CommandPalette",
+        "只有一個動作 → 直接用 Button"
+      ],
+      "rules": [
+        "項目標籤用動詞開頭",
+        "破壞性項目設 danger，且放在最後並以分隔線隔開",
+        "不要在選單裡放主要動作",
+        "對外動作（寄信、發 PR 留言）選了之後走 Decision，不在選單中直接執行"
+      ],
+      "variants": [
+        {
+          "name": "item",
+          "meaning": "一般動作"
+        },
+        {
+          "name": "item（danger）",
+          "meaning": "破壞性動作"
+        },
+        {
+          "name": "label／separator",
+          "meaning": "分組標題與分隔線"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "trigger": {
+            "x-ts": "ReactElement",
+            "description": "觸發元素（Button 或 IconButton）"
+          },
+          "items": {
+            "type": "array",
+            "x-ts": "MenuEntry[]",
+            "description": "項目：item｜separator｜label"
+          },
+          "align": {
+            "enum": [
+              "start",
+              "center",
+              "end"
+            ],
+            "default": "end",
+            "description": "對齊觸發元素的位置"
+          },
+          "side": {
+            "enum": [
+              "top",
+              "right",
+              "bottom",
+              "left"
+            ],
+            "default": "bottom",
+            "description": "出現方向"
+          },
+          "label": {
+            "type": "string",
+            "description": "選單的可存取名稱"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "受控開關"
+          },
+          "onOpenChange": {
+            "x-ts": "(open: boolean) => void",
+            "description": "開關變更"
+          }
+        },
+        "required": [
+          "trigger",
+          "items"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.danger",
+        "radius.md",
+        "radius.sm",
+        "motion.fast",
+        "color.shadow"
+      ],
+      "a11y": [
+        "Radix DropdownMenu：方向鍵移動、Enter 選擇、Esc 關閉並把焦點還給觸發元素",
+        "支援輸入字首跳到項目",
+        "role=menu／menuitem"
+      ],
+      "responsive": [
+        "觸控裝置項目高度 44px",
+        "自動避開視窗邊緣"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.icon-button",
+        "pactui.button",
+        "pactui.command-palette"
+      ],
+      "examples": [
+        {
+          "title": "卡片的更多動作",
+          "code": "<Menu trigger={<IconButton label=\"更多\" icon={<MoreHorizontal />} variant=\"ghost\" />}\n  items={[\n    { id: \"edit\", label: \"編輯\", icon: <Pencil />, onSelect: edit },\n    { type: \"separator\", id: \"s\" },\n    { id: \"archive\", label: \"封存\", danger: true, onSelect: archive },\n  ]} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.checkbox",
+      "name": "Checkbox",
+      "category": "inputs",
+      "status": "stable",
+      "purpose": "開／關一個選項，或在清單中標記多個項目。",
+      "semantics": "勾選＝這一項成立（例如驗收條件達成、訊息「作為任務」送出）；indeterminate＝部分成立。",
+      "whenToUse": [
+        "驗收條件逐條標記達成",
+        "設定中的獨立開關",
+        "Composer 旁的「作為任務」"
+      ],
+      "whenNotToUse": [
+        "互斥的多選一 → Select 或 Tabs",
+        "立即執行的動作 → Button"
+      ],
+      "rules": [
+        "label 必填且描述「勾選後成立的狀態」",
+        "群組全選用 indeterminate 表示部分勾選"
+      ],
+      "variants": [
+        {
+          "name": "unchecked／checked",
+          "meaning": "不成立／成立"
+        },
+        {
+          "name": "indeterminate",
+          "meaning": "部分成立"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標籤",
+            "default": "表單錯誤即時提示"
+          },
+          "description": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "補充說明"
+          },
+          "checked": {
+            "type": "boolean",
+            "default": false,
+            "description": "是否勾選"
+          },
+          "onCheckedChange": {
+            "x-ts": "(checked: boolean) => void",
+            "description": "勾選變更"
+          },
+          "indeterminate": {
+            "type": "boolean",
+            "default": false,
+            "description": "部分勾選"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用"
+          }
+        },
+        "required": [
+          "label",
+          "checked",
+          "onCheckedChange"
+        ]
+      },
+      "tokens": [
+        "color.accent",
+        "color.accentInk",
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.focus",
+        "radius.sm",
+        "motion.fast"
+      ],
+      "a11y": [
+        "原生 input type=checkbox（Space 切換）",
+        "indeterminate 透過 DOM 屬性設定，讀屏會讀出「部分勾選」",
+        "點擊範圍比方框大"
+      ],
+      "responsive": [
+        "觸控裝置列高 44px"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.select",
+        "pactui.composer"
+      ],
+      "examples": [
+        {
+          "title": "驗收條件",
+          "code": "<Checkbox label=\"三個步驟合併為單頁\" checked={c.met} onCheckedChange={(v) => mark(c.id, v)} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.composer",
+      "name": "Composer",
+      "category": "inputs",
+      "status": "stable",
+      "purpose": "對話型 stage 底部的輸入框：發訊息、@ 提及成員或 Worker、/ 下指令、附加檔案。",
+      "semantics": "殼層統一的對話入口。@Worker 會以該 Worker 的綁定開始 Run（F-08）；/ 指令由殼層統一定義；chips 顯示這次送出的上下文（harness、agent 來源、環境）。",
+      "whenToUse": [
+        "聊天頻道、Worker 私訊、討論串的底部",
+        "Run transcript 底部（追加指示給 agent）"
+      ],
+      "whenNotToUse": [
+        "一般表單欄位 → TextField",
+        "搜尋 → SearchField",
+        "全域指令 → CommandPalette"
+      ],
+      "rules": [
+        "對話型 stage 一律使用殼層的 Composer，不自製輸入框（design-guidelines §3.2）",
+        "圓角卡片：左側附件鍵、中段 chips、右側圓形送出鍵",
+        "Enter 送出、Shift+Enter 換行；輸入法組字中按 Enter 不送出",
+        "@ 與 / 的建議清單行為由殼層統一，套件只提供候選資料",
+        "閱讀型內容最大寬 860px 置中"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "空白，送出鍵停用"
+        },
+        {
+          "name": "with chips",
+          "meaning": "顯示上下文 chips（harness、來源、環境）"
+        },
+        {
+          "name": "with attachments",
+          "meaning": "上方列出附件；上傳中不能送出"
+        },
+        {
+          "name": "sending",
+          "meaning": "送出中，送出鍵顯示轉圈"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "受控文字"
+          },
+          "defaultValue": {
+            "type": "string",
+            "description": "非受控初始文字"
+          },
+          "onValueChange": {
+            "x-ts": "(value: string) => void",
+            "description": "文字變更"
+          },
+          "onSend": {
+            "x-ts": "(text: string) => void | Promise<void>",
+            "description": "送出（Enter 或送出鍵）"
+          },
+          "placeholder": {
+            "type": "string",
+            "description": "提示文字",
+            "default": "輸入訊息（@ 提及 Worker 會在它的執行環境開始工作）"
+          },
+          "label": {
+            "type": "string",
+            "description": "可存取名稱"
+          },
+          "mentions": {
+            "type": "array",
+            "x-ts": "ComposerSuggestion[]",
+            "description": "@ 候選（人與 Worker）"
+          },
+          "commands": {
+            "type": "array",
+            "x-ts": "ComposerSuggestion[]",
+            "description": "/ 候選指令"
+          },
+          "chips": {
+            "x-ts": "ReactNode",
+            "description": "中段上下文 chips"
+          },
+          "extra": {
+            "x-ts": "ReactNode",
+            "description": "送出鍵左側的額外控制（例如「作為任務」）"
+          },
+          "attachments": {
+            "type": "array",
+            "x-ts": "ComposerAttachment[]",
+            "description": "附件清單"
+          },
+          "onRemoveAttachment": {
+            "x-ts": "(id: string) => void",
+            "description": "移除附件"
+          },
+          "onAttach": {
+            "x-ts": "() => void",
+            "description": "提供時顯示附件鍵"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用（例如離線）"
+          },
+          "sending": {
+            "type": "boolean",
+            "default": false,
+            "description": "送出中"
+          },
+          "maxRows": {
+            "type": "number",
+            "default": 8,
+            "description": "自動長高的最大行數"
+          }
+        },
+        "required": [
+          "onSend"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.surface2",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.hover",
+        "color.accent",
+        "color.accentInk",
+        "color.danger",
+        "radius.lg",
+        "radius.md",
+        "radius.sm",
+        "font.ui",
+        "motion.fast",
+        "color.shadow"
+      ],
+      "a11y": [
+        "textarea 為 combobox，建議清單為 listbox，以 aria-activedescendant 標示目前項目",
+        "↑↓ 移動、Enter／Tab 選擇、Esc 關閉建議清單",
+        "附件鍵、送出鍵、移除附件鍵都有 aria-label"
+      ],
+      "responsive": [
+        "寬度撐滿 stage，最大 860px 置中",
+        "觸控裝置按鈕 44px、字級 ≥ 16px"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.transcript-item",
+        "pactui.text-field",
+        "pactui.command-palette"
+      ],
+      "examples": [
+        {
+          "title": "頻道輸入框",
+          "code": "<Composer\n  placeholder=\"輸入訊息（@ 提及 Worker 會在它的執行環境開始工作）\"\n  mentions={[{ id: \"wkr_pm\", label: \"PM Worker\", kind: \"worker\" }]}\n  commands={[{ id: \"task\", label: \"task\", description: \"把訊息轉成任務\" }]}\n  chips={<><Chip>多角色協作 v2</Chip><Chip>lab-gpu-01</Chip></>}\n  onAttach={pickFile}\n  onSend={post}\n/>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.search-field",
+      "name": "SearchField",
+      "category": "inputs",
+      "status": "stable",
+      "purpose": "即時篩選目前區域的清單（Project、Run、頻道、元件）。",
+      "semantics": "篩選目前可見的對象；不是全域搜尋（全域搜尋是殼層的 ⌘K CommandPalette）。",
+      "whenToUse": [
+        "左 sidebar 標題下方，篩選對象清單",
+        "表格或長清單上方的篩選"
+      ],
+      "whenNotToUse": [
+        "全域跳轉、執行指令 → CommandPalette（⌘K）",
+        "需要送出的表單欄位 → TextField"
+      ],
+      "rules": [
+        "放在左 sidebar 標題下方、分組清單之前（design-guidelines §3.1）",
+        "輸入即篩選，不需要送出鍵",
+        "Esc 先清空內容，再交給殼層關閉抽屜"
+      ],
+      "variants": [
+        {
+          "name": "empty",
+          "meaning": "顯示放大鏡與可選的快捷鍵提示"
+        },
+        {
+          "name": "filled",
+          "meaning": "右側出現清除鍵"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "目前內容",
+            "default": ""
+          },
+          "onValueChange": {
+            "x-ts": "(value: string) => void",
+            "description": "內容變更"
+          },
+          "placeholder": {
+            "type": "string",
+            "description": "提示文字",
+            "default": "搜尋 Project"
+          },
+          "label": {
+            "type": "string",
+            "description": "可存取名稱（預設用 placeholder）"
+          },
+          "shortcut": {
+            "type": "string",
+            "description": "右側快捷鍵提示，例如 ⌘K"
+          }
+        },
+        "required": [
+          "value",
+          "onValueChange"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.hover",
+        "color.focus",
+        "radius.sm",
+        "border.style",
+        "font.ui"
+      ],
+      "a11y": [
+        "input type=search 並有 aria-label",
+        "清除鍵有 aria-label「清除搜尋」",
+        "Esc 清空內容"
+      ],
+      "responsive": [
+        "觸控裝置高度 44px、字級 ≥ 16px"
+      ],
+      "zones": [
+        "sidebar",
+        "stage"
+      ],
+      "related": [
+        "pactui.sidebar",
+        "pactui.command-palette",
+        "pactui.list-item"
+      ],
+      "examples": [
+        {
+          "title": "sidebar 篩選",
+          "code": "<SearchField value={q} onValueChange={setQ} placeholder=\"搜尋 Project\" />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.select",
+      "name": "Select",
+      "category": "inputs",
+      "status": "stable",
+      "purpose": "從一組固定選項中挑一個值（指派人、狀態、theme）。",
+      "semantics": "原生 <select>：保留目前選中的值，變更即生效或隨表單送出。",
+      "whenToUse": [
+        "4 個以上的互斥選項",
+        "inspector 中的屬性欄位（狀態、指派人）",
+        "設定頁的偏好選擇"
+      ],
+      "whenNotToUse": [
+        "2–4 個選項且需要一眼看到全部 → Tabs（segmented）",
+        "執行一個動作 → Menu",
+        "需要搜尋大量選項 → CommandPalette 式的挑選器"
+      ],
+      "rules": [
+        "label 必填",
+        "選項文字簡短、互斥",
+        "不可用的選項設 disabled 並在 hint 說明原因（例如不允許的狀態轉移）"
+      ],
+      "variants": [
+        {
+          "name": "md",
+          "meaning": "預設 32px"
+        },
+        {
+          "name": "sm",
+          "meaning": "28px，用於密集的 inspector 屬性列"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "欄位標籤",
+            "default": "狀態"
+          },
+          "hideLabel": {
+            "type": "boolean",
+            "default": false,
+            "description": "視覺隱藏標籤"
+          },
+          "options": {
+            "type": "array",
+            "x-ts": "SelectOption[]",
+            "description": "{ value, label, disabled? }[]"
+          },
+          "value": {
+            "type": "string",
+            "description": "目前值"
+          },
+          "onValueChange": {
+            "x-ts": "(value: string) => void",
+            "description": "值變更"
+          },
+          "hint": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "說明"
+          },
+          "error": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "錯誤訊息"
+          },
+          "size": {
+            "enum": [
+              "md",
+              "sm"
+            ],
+            "default": "md",
+            "description": "高度"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用"
+          }
+        },
+        "required": [
+          "label",
+          "options",
+          "value",
+          "onValueChange"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.focus",
+        "color.danger",
+        "radius.sm",
+        "border.style",
+        "font.ui"
+      ],
+      "a11y": [
+        "原生 select：鍵盤、讀屏、行動裝置選單皆為系統行為",
+        "<label for> 連結；error 時 aria-invalid"
+      ],
+      "responsive": [
+        "行動裝置使用系統選單；觸控高度 44px"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.tabs",
+        "pactui.menu",
+        "pactui.text-field"
+      ],
+      "examples": [
+        {
+          "title": "inspector 狀態欄位",
+          "code": "<Select label=\"狀態\" size=\"sm\" value={task.status} onValueChange={transition}\n  options={[{ value: \"todo\", label: \"待辦\" }, { value: \"in_progress\", label: \"進行中\" }]} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.text-field",
+      "name": "TextField",
+      "category": "inputs",
+      "status": "stable",
+      "purpose": "輸入一行或多行文字，含標籤、說明與錯誤訊息。",
+      "semantics": "表單欄位：label 說明要填什麼，hint 補充格式，error 說明哪裡錯、怎麼改。",
+      "whenToUse": [
+        "建立／編輯表單（任務標題、Project 名稱、登入）",
+        "inspector 中的可編輯欄位（任務描述用 multiline）"
+      ],
+      "whenNotToUse": [
+        "搜尋清單 → 用 SearchField",
+        "對話與下指令給 Worker → 用 Composer",
+        "從固定選項中挑一個 → 用 Select"
+      ],
+      "rules": [
+        "label 必填，不以 placeholder 取代 label",
+        "錯誤訊息說明原因與修正方式，放在欄位下方",
+        "同一份資料只在一個區域編輯（design-guidelines §1.1）"
+      ],
+      "variants": [
+        {
+          "name": "single-line",
+          "meaning": "一行文字"
+        },
+        {
+          "name": "multiline",
+          "meaning": "多行文字（描述、驗收條件）"
+        },
+        {
+          "name": "invalid",
+          "meaning": "有 error 時邊框為 color.danger"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "欄位標籤",
+            "default": "任務標題"
+          },
+          "hideLabel": {
+            "type": "boolean",
+            "default": false,
+            "description": "視覺隱藏標籤（仍可被讀屏讀到）"
+          },
+          "placeholder": {
+            "type": "string",
+            "description": "範例輸入",
+            "default": "例如：串接金流 sandbox"
+          },
+          "hint": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "欄位說明"
+          },
+          "error": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "錯誤訊息"
+          },
+          "multiline": {
+            "type": "boolean",
+            "default": false,
+            "description": "多行（textarea）"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false,
+            "description": "必填（標籤加 *）"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用"
+          },
+          "type": {
+            "type": "string",
+            "default": "text",
+            "description": "input type（text、email、password…）"
+          },
+          "value": {
+            "type": "string",
+            "description": "受控值"
+          },
+          "onChange": {
+            "x-ts": "(e: ChangeEvent) => void",
+            "description": "變更處理"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.focus",
+        "color.danger",
+        "radius.sm",
+        "border.style",
+        "font.ui",
+        "motion.fast"
+      ],
+      "a11y": [
+        "<label for> 連結欄位",
+        "hint 與 error 以 aria-describedby 連結；error 時 aria-invalid",
+        "觸控裝置字級 ≥ 16px 以免 iOS 自動縮放"
+      ],
+      "responsive": [
+        "寬度撐滿容器",
+        "觸控裝置高度 44px"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.search-field",
+        "pactui.select",
+        "pactui.composer"
+      ],
+      "examples": [
+        {
+          "title": "必填欄位",
+          "code": "<TextField label=\"任務標題\" required value={title} onChange={(e) => setTitle(e.target.value)} />"
+        },
+        {
+          "title": "多行與錯誤",
+          "code": "<TextField label=\"描述\" multiline error=\"描述不可超過 2000 字\" />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.breadcrumb",
+      "name": "Breadcrumb",
+      "category": "navigation",
+      "status": "stable",
+      "purpose": "stage 標題上方的所在位置（Team ／ Project ／ 設定）。",
+      "semantics": "由大到小的路徑；最後一項是目前位置，不可點。",
+      "whenToUse": [
+        "StageHeader 的 breadcrumb",
+        "inspector 對象名稱上方的類型標示（任務、討論串）"
+      ],
+      "whenNotToUse": [
+        "切換同層檢視 → Tabs",
+        "主要導覽 → Rail 與左 sidebar"
+      ],
+      "rules": [
+        "color.ink2、0.82em（design-guidelines §3.2）",
+        "最多 3 層；過長時截斷中間項",
+        "最後一項是目前位置"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "斜線分隔"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "x-ts": "BreadcrumbItem[]",
+            "description": "{ label, href?, onClick? }[]"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "tokens": [
+        "color.ink",
+        "color.ink2",
+        "font.ui",
+        "radius.sm"
+      ],
+      "a11y": [
+        "nav aria-label=\"麵包屑\" 包 ol",
+        "最後一項 aria-current=\"page\"",
+        "分隔符 aria-hidden"
+      ],
+      "responsive": [
+        "窄寬度換行；手機可只顯示上一層"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.stage-header"
+      ],
+      "examples": [
+        {
+          "title": "Project 設定",
+          "code": "<Breadcrumb items={[{ label: \"新版結帳流程\", onClick: openProject }, { label: \"設定\" }]} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.command-palette",
+      "name": "CommandPalette",
+      "category": "navigation",
+      "status": "stable",
+      "purpose": "全域搜尋與指令（⌘K／Ctrl+K）：跳到任何 Project、任務、畫面，或執行指令。",
+      "semantics": "殼層擁有的全域入口；套件透過 manifest 的 contributes.commands 提供項目，不自建第二個 ⌘K。",
+      "whenToUse": [
+        "殼層全域搜尋",
+        "鍵盤使用者快速跳轉與執行指令"
+      ],
+      "whenNotToUse": [
+        "篩選目前清單 → SearchField",
+        "一個按鈕後面的少量動作 → Menu"
+      ],
+      "rules": [
+        "⌘K／Ctrl+K 由殼層統一綁定；套件不得覆蓋",
+        "項目依 group 分組（Project、任務、指令）",
+        "選擇後關閉並執行；不在面板內做多步驟流程",
+        "對外動作的指令仍須走 Decision"
+      ],
+      "variants": [
+        {
+          "name": "results",
+          "meaning": "依相關度排序、分組顯示"
+        },
+        {
+          "name": "empty",
+          "meaning": "沒有符合的結果"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "default": false,
+            "description": "是否開啟"
+          },
+          "onOpenChange": {
+            "x-ts": "(open: boolean) => void",
+            "description": "開關變更"
+          },
+          "commands": {
+            "type": "array",
+            "x-ts": "CommandItem[]",
+            "description": "{ id, label, group?, icon?, hint?, keywords?, onSelect }[]"
+          },
+          "placeholder": {
+            "type": "string",
+            "description": "輸入框提示"
+          },
+          "enableShortcut": {
+            "type": "boolean",
+            "default": true,
+            "description": "監聽 ⌘K／Ctrl+K"
+          },
+          "container": {
+            "x-ts": "HTMLElement | null",
+            "description": "Portal 容器"
+          }
+        },
+        "required": [
+          "open",
+          "onOpenChange",
+          "commands"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.scrim",
+        "radius.md",
+        "radius.sm",
+        "font.ui",
+        "motion.normal",
+        "color.shadow"
+      ],
+      "a11y": [
+        "Radix Dialog：開啟時焦點進入輸入框、Esc 關閉並還原焦點",
+        "輸入框為 combobox，結果為 listbox，aria-activedescendant 指向目前項目",
+        "↑↓ 移動、Enter 執行"
+      ],
+      "responsive": [
+        "手機貼近頂端並撐滿高度"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.search-field",
+        "pactui.menu",
+        "pactui.shell"
+      ],
+      "examples": [
+        {
+          "title": "殼層全域搜尋",
+          "code": "<CommandPalette open={open} onOpenChange={setOpen}\n  commands={[{ id: \"go-board\", label: \"看板\", group: \"畫面\", onSelect: () => go(\"board\") }]} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.list-item",
+      "name": "ListItem",
+      "category": "navigation",
+      "status": "stable",
+      "purpose": "左 sidebar 與 inspector 清單中的一個對象（Project、頻道、Run、Worker、篩選）。",
+      "semantics": "選中它會改變 stage 的內容（rail 換功能、左 sidebar 換對象）。active 表示目前 stage 顯示的對象。",
+      "whenToUse": [
+        "左 sidebar 的對象清單與篩選",
+        "inspector 卡片中的相關項目（相關 Run）",
+        "設定頁的分類清單"
+      ],
+      "whenNotToUse": [
+        "切換功能 → RailItem",
+        "同一畫面內切換檢視 → Tabs",
+        "執行動作 → Button 或 Menu"
+      ],
+      "rules": [
+        "高度 ≥ 34px（手機 ≥ 44px）；左圖示、中文字、右側計數或狀態點",
+        "選中狀態用 color.hover 底色＋粗體，不用 accent",
+        "右側只放計數、狀態點或時間，不放按鈕",
+        "選中後改變 stage，不跳頁"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "一般項目"
+        },
+        {
+          "name": "active",
+          "meaning": "目前 stage 顯示的對象"
+        },
+        {
+          "name": "with description",
+          "meaning": "兩行：名稱＋說明"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "名稱",
+            "default": "新版結帳流程"
+          },
+          "icon": {
+            "x-ts": "ReactNode",
+            "description": "前置圖示或 Avatar"
+          },
+          "description": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "第二行說明"
+          },
+          "meta": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "右側計數／狀態",
+            "default": "3 待決"
+          },
+          "active": {
+            "type": "boolean",
+            "default": false,
+            "description": "目前選中（aria-current=page）"
+          },
+          "href": {
+            "type": "string",
+            "description": "提供時輸出 <a>"
+          },
+          "onClick": {
+            "x-ts": "(e: MouseEvent) => void",
+            "description": "點擊"
+          },
+          "disabled": {
+            "type": "boolean",
+            "default": false,
+            "description": "停用"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "tokens": [
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.focus",
+        "radius.sm",
+        "font.ui",
+        "motion.fast",
+        "density"
+      ],
+      "a11y": [
+        "button 或 a；選中時 aria-current=\"page\"",
+        "文字截斷時以 title 提供全名"
+      ],
+      "responsive": [
+        "觸控裝置最小高度 44px",
+        "在 320px 寬的抽屜中文字截斷"
+      ],
+      "zones": [
+        "sidebar",
+        "inspector"
+      ],
+      "related": [
+        "pactui.section-header",
+        "pactui.sidebar",
+        "pactui.search-field",
+        "pactui.rail-item"
+      ],
+      "examples": [
+        {
+          "title": "sidebar 項目",
+          "code": "<ListItem label=\"新版結帳流程\" meta=\"3 待決\" active onClick={() => select(id)} />"
+        },
+        {
+          "title": "帶頭像",
+          "code": "<ListItem icon={<Avatar kind=\"worker\" name=\"PM Worker\" size=\"xs\" />} label=\"PM Worker\" meta={<RunStatus status=\"running\" variant=\"dot\" />} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.section-header",
+      "name": "SectionHeader",
+      "category": "navigation",
+      "status": "stable",
+      "purpose": "清單分組的標題（進行中、已封存、Team 資產）。",
+      "semantics": "把左 sidebar 或 inspector 的清單分組；count 計算的是標題所指的東西。",
+      "whenToUse": [
+        "左 sidebar 清單分組",
+        "inspector 內的清單分組"
+      ],
+      "whenNotToUse": [
+        "stage 的頁面標題 → StageHeader",
+        "卡片標題 → Card 的 title"
+      ],
+      "rules": [
+        "用 color.ink2、0.84em，不用全大寫英文（design-guidelines §3.1）",
+        "action 只放一個小型 IconButton（例如新增頻道）",
+        "標題用名詞短語"
+      ],
+      "variants": [
+        {
+          "name": "plain",
+          "meaning": "只有標題"
+        },
+        {
+          "name": "with count",
+          "meaning": "標題＋計數"
+        },
+        {
+          "name": "with action",
+          "meaning": "右側小型動作"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "分組名稱",
+            "default": "進行中"
+          },
+          "count": {
+            "type": "number",
+            "description": "計數"
+          },
+          "action": {
+            "x-ts": "ReactNode",
+            "description": "右側動作（IconButton size=sm）"
+          },
+          "level": {
+            "enum": [
+              2,
+              3,
+              4
+            ],
+            "default": 3,
+            "description": "標題層級（文件大綱）"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "tokens": [
+        "color.ink2",
+        "font.ui",
+        "density"
+      ],
+      "a11y": [
+        "輸出 h2–h4，讓讀屏可依標題跳轉",
+        "action 需有 aria-label"
+      ],
+      "responsive": [
+        "抽屜中寬度可窄至 320px"
+      ],
+      "zones": [
+        "sidebar",
+        "inspector"
+      ],
+      "related": [
+        "pactui.list-item",
+        "pactui.sidebar"
+      ],
+      "examples": [
+        {
+          "title": "分組",
+          "code": "<SectionHeader label=\"頻道\" action={<IconButton size=\"sm\" variant=\"ghost\" label=\"新增頻道\" icon={<Plus />} />} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.tabs",
+      "name": "Tabs",
+      "category": "navigation",
+      "status": "stable",
+      "purpose": "在同一區域內切換幾個平行的檢視（inspector 的白板／詳情、對話／任務／檔案）。",
+      "semantics": "切換同一對象的不同面向，不換對象、不換功能、不跳頁。",
+      "whenToUse": [
+        "inspector 的分頁（白板固定第一個，其次是詳情）",
+        "stage 標頭下的檢視切換",
+        "手機看板的欄切換（segmented）"
+      ],
+      "whenNotToUse": [
+        "換對象 → 左 sidebar 的 ListItem",
+        "換功能 → RailItem",
+        "4 個以上且需要保留值的選項 → Select"
+      ],
+      "rules": [
+        "分頁標題 ≤ 6 個中文字（inspector 分頁）",
+        "segmented 用於 2–5 個短選項；underline 用於頁面段落",
+        "選中 stage 內的對象時，殼層自動切到「詳情」分頁"
+      ],
+      "variants": [
+        {
+          "name": "segmented",
+          "meaning": "膠囊式切換器，選中項目為白底"
+        },
+        {
+          "name": "underline",
+          "meaning": "底線式分頁"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "x-ts": "TabItem[]",
+            "description": "{ value, label, count?, disabled?, content? }[]"
+          },
+          "value": {
+            "type": "string",
+            "description": "受控值"
+          },
+          "defaultValue": {
+            "type": "string",
+            "description": "非受控初始值"
+          },
+          "onValueChange": {
+            "x-ts": "(value: string) => void",
+            "description": "切換"
+          },
+          "variant": {
+            "enum": [
+              "segmented",
+              "underline"
+            ],
+            "default": "segmented",
+            "description": "外觀"
+          },
+          "label": {
+            "type": "string",
+            "description": "分頁清單的可存取名稱",
+            "default": "檢視"
+          },
+          "fullWidth": {
+            "type": "boolean",
+            "default": false,
+            "description": "平均撐滿寬度"
+          }
+        },
+        "required": [
+          "items",
+          "label"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.surface2",
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "radius.sm",
+        "radius.full",
+        "font.ui",
+        "motion.fast",
+        "color.shadow"
+      ],
+      "a11y": [
+        "Radix Tabs：role=tablist／tab／tabpanel",
+        "← → 切換、Home／End 到頭尾",
+        "tablist 需有 label"
+      ],
+      "responsive": [
+        "超出寬度時水平捲動",
+        "觸控裝置高度 44px"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.inspector",
+        "pactui.select"
+      ],
+      "examples": [
+        {
+          "title": "inspector 分頁",
+          "code": "<Tabs label=\"inspector\" items={[{ value: \"board\", label: \"白板\" }, { value: \"detail\", label: \"詳情\" }]} value={tab} onValueChange={setTab} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.avatar",
+      "name": "Avatar",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "代表一位成員或一個 Worker。",
+      "semantics": "形狀即身分：人＝圓形、中性底；Worker＝方形、color.accent 底。使用者一眼分辨誰是人、誰是 agent。",
+      "whenToUse": [
+        "任務卡的指派人",
+        "訊息與 transcript 的發言者",
+        "清單項目的前置圖示",
+        "在線狀態（PresenceDots）"
+      ],
+      "whenNotToUse": [
+        "一般圖示 → lucide-react 圖示",
+        "Team／Project 標誌 → 用文字縮寫按鈕"
+      ],
+      "rules": [
+        "人一律 kind=person（圓形），Worker 一律 kind=worker（方形 accent 底）",
+        "名字已在旁邊顯示時設 decorative，避免讀屏重複",
+        "沒有圖片時顯示縮寫（中文取第一字，英文取兩個字首）"
+      ],
+      "variants": [
+        {
+          "name": "person",
+          "meaning": "成員：圓形"
+        },
+        {
+          "name": "worker",
+          "meaning": "Worker：方形、accent 底"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "person",
+              "worker"
+            ],
+            "default": "person",
+            "description": "人或 Worker"
+          },
+          "name": {
+            "type": "string",
+            "description": "名稱（縮寫與可存取名稱）",
+            "default": "chiayu"
+          },
+          "src": {
+            "type": "string",
+            "description": "圖片網址"
+          },
+          "size": {
+            "enum": [
+              "xs",
+              "sm",
+              "md",
+              "lg"
+            ],
+            "default": "sm",
+            "description": "20／24／32／40px"
+          },
+          "decorative": {
+            "type": "boolean",
+            "default": false,
+            "description": "旁邊已有名字時隱藏於讀屏"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "tokens": [
+        "color.surface2",
+        "color.ink",
+        "color.line",
+        "color.accent",
+        "color.accentInk",
+        "radius.sm",
+        "font.ui"
+      ],
+      "a11y": [
+        "預設 role=img＋aria-label＝名稱",
+        "decorative 時 aria-hidden",
+        "圖片載入失敗時退回縮寫"
+      ],
+      "responsive": [
+        "尺寸固定，不隨容器縮放"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.presence-dots",
+        "pactui.task-card",
+        "pactui.transcript-item"
+      ],
+      "examples": [
+        {
+          "title": "成員",
+          "code": "<Avatar name=\"chiayu\" />"
+        },
+        {
+          "title": "Worker",
+          "code": "<Avatar kind=\"worker\" name=\"前端開發 Worker\" size=\"xs\" decorative />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.badge",
+      "name": "Badge",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "用一個短詞標示狀態或類型（進行中、待決、失敗、已封存）。",
+      "semantics": "tone 的語意固定，套件不可挪用：ok＝完成；warn＝待決與等待核准；danger＝失敗與離線；info＝執行中與任務；dim＝中性（已封存、未指派、類型）。",
+      "whenToUse": [
+        "任務卡、Project 卡、清單列上的狀態",
+        "rail 與分頁上的數量（count）",
+        "Decision 的類型（warn）"
+      ],
+      "whenNotToUse": [
+        "可點擊的篩選或標籤 → Chip",
+        "長句說明 → 一般文字",
+        "品牌或裝飾色 → 不要用 Badge"
+      ],
+      "rules": [
+        "顏色只能是 ok／warn／danger／info／dim（design-guidelines §5）",
+        "不可把 danger 當品牌色、不可把 info 用在非執行中／非任務的東西",
+        "文字 1–6 個字；不要只靠顏色傳達，文字本身要說清楚",
+        "count 超過 99 顯示 99+"
+      ],
+      "variants": [
+        {
+          "name": "ok",
+          "meaning": "完成、已通過"
+        },
+        {
+          "name": "warn",
+          "meaning": "待決、等待核准"
+        },
+        {
+          "name": "danger",
+          "meaning": "失敗、離線、高優先"
+        },
+        {
+          "name": "info",
+          "meaning": "執行中、任務"
+        },
+        {
+          "name": "dim",
+          "meaning": "中性：已封存、未指派、類型"
+        },
+        {
+          "name": "count",
+          "meaning": "實心數字徽章（rail、分頁）"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "tone": {
+            "enum": [
+              "ok",
+              "warn",
+              "danger",
+              "info",
+              "dim"
+            ],
+            "default": "dim",
+            "description": "固定語意的狀態色"
+          },
+          "dot": {
+            "type": "boolean",
+            "default": false,
+            "description": "前置狀態點"
+          },
+          "count": {
+            "type": "number",
+            "description": "數字徽章（提供時忽略 children）"
+          },
+          "children": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "文字",
+            "default": "進行中"
+          }
+        },
+        "required": []
+      },
+      "tokens": [
+        "color.ok",
+        "color.warn",
+        "color.danger",
+        "color.info",
+        "color.ink2",
+        "color.surface",
+        "color.bg",
+        "radius.full",
+        "font.ui"
+      ],
+      "a11y": [
+        "文字本身表達狀態，不只靠顏色",
+        "count 徽章旁的元素需有含數量的 aria-label（例如「待決 4」）",
+        "所有內建 theme 下文字對自身淡色底 ≥ 4.5:1（validateTheme 檢查）"
+      ],
+      "responsive": [
+        "不換行；過長時截斷"
+      ],
+      "zones": [
+        "rail",
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.run-status",
+        "pactui.task-card",
+        "pactui.decision-card"
+      ],
+      "examples": [
+        {
+          "title": "狀態",
+          "code": "<Badge tone=\"info\">Run 執行中</Badge>"
+        },
+        {
+          "title": "待決",
+          "code": "<Badge tone=\"warn\" dot>3 待決</Badge>"
+        },
+        {
+          "title": "數量",
+          "code": "<Badge tone=\"danger\" count={4} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.card",
+      "name": "Card",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "把一個主題的內容框成一塊（KPI、Project、驗收條件、相關 Run）。",
+      "semantics": "一張卡片＝一個主題。inspector 由上到下是對象名稱 → 狀態列 → 卡片群組。",
+      "whenToUse": [
+        "inspector 的區塊",
+        "stage 的 KPI 與 Project 卡片",
+        "設定頁的分組"
+      ],
+      "whenNotToUse": [
+        "看板任務 → TaskCard",
+        "待決事項 → DecisionCard",
+        "單純的分隔 → 用間距或 SectionHeader，不要卡片套卡片"
+      ],
+      "rules": [
+        "每張卡片一個主題，標題用名詞",
+        "不要卡片套卡片",
+        "卡片內最多一個 primary 按鈕",
+        "可點的卡片要有可聚焦的標題按鈕或連結"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "白底、細邊框、radius.md"
+        },
+        {
+          "name": "interactive",
+          "meaning": "可點；滑過加深邊框"
+        },
+        {
+          "name": "selected",
+          "meaning": "目前在 inspector 顯示的對象"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題",
+            "default": "驗收條件"
+          },
+          "subtitle": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題旁的次要文字"
+          },
+          "actions": {
+            "x-ts": "ReactNode",
+            "description": "標頭右側動作"
+          },
+          "padding": {
+            "enum": [
+              "none",
+              "sm",
+              "md",
+              "lg"
+            ],
+            "default": "md",
+            "description": "內距"
+          },
+          "interactive": {
+            "type": "boolean",
+            "default": false,
+            "description": "可點的卡片"
+          },
+          "selected": {
+            "type": "boolean",
+            "default": false,
+            "description": "選中"
+          },
+          "as": {
+            "enum": [
+              "section",
+              "div",
+              "article",
+              "li"
+            ],
+            "default": "section",
+            "description": "輸出的元素"
+          },
+          "children": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "內容",
+            "default": "三個步驟合併為單頁"
+          }
+        },
+        "required": []
+      },
+      "tokens": [
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.accent",
+        "radius.md",
+        "border.style",
+        "motion.fast",
+        "color.shadow"
+      ],
+      "a11y": [
+        "預設 <section>，標題為 h3",
+        "interactive 卡片內需有可聚焦的按鈕或連結"
+      ],
+      "responsive": [
+        "寬度隨容器；KPI 列在窄寬度改為 2 欄"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.task-card",
+        "pactui.decision-card",
+        "pactui.section-header"
+      ],
+      "examples": [
+        {
+          "title": "inspector 卡片",
+          "code": "<Card title=\"相關 Run\"><ListItem label=\"Run #42 · 執行中\" meta=\"12 分\" /></Card>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.chip",
+      "name": "Chip",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "中性的小標籤：上下文（harness、環境）、任務標籤、篩選條件。",
+      "semantics": "描述屬性，不表示狀態；狀態一律用 Badge。可點時是篩選或挑選器，可移除時是可編輯的標籤。",
+      "whenToUse": [
+        "Project 卡片上的環境與 harness",
+        "Composer 的上下文 chips",
+        "任務標籤（可移除）",
+        "篩選條件（可切換）"
+      ],
+      "whenNotToUse": [
+        "狀態（執行中、失敗、待決） → Badge",
+        "主要動作 → Button"
+      ],
+      "rules": [
+        "中性色，不使用狀態色",
+        "文字簡短（≤ 16 字）",
+        "可移除的 chip 必須有含名稱的 aria-label"
+      ],
+      "variants": [
+        {
+          "name": "static",
+          "meaning": "純展示"
+        },
+        {
+          "name": "clickable",
+          "meaning": "可切換（aria-pressed）"
+        },
+        {
+          "name": "removable",
+          "meaning": "右側移除鍵"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "文字",
+            "default": "lab-gpu-01"
+          },
+          "icon": {
+            "x-ts": "ReactNode",
+            "description": "前置圖示"
+          },
+          "onClick": {
+            "x-ts": "(e: MouseEvent) => void",
+            "description": "提供時成為切換按鈕"
+          },
+          "selected": {
+            "type": "boolean",
+            "default": false,
+            "description": "切換狀態"
+          },
+          "onRemove": {
+            "x-ts": "() => void",
+            "description": "提供時顯示移除鍵"
+          },
+          "removeLabel": {
+            "type": "string",
+            "default": "移除",
+            "description": "移除鍵的標籤前綴"
+          }
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.surface2",
+        "color.hover",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "radius.full",
+        "font.ui"
+      ],
+      "a11y": [
+        "可點時為 button＋aria-pressed",
+        "移除鍵 aria-label 含標籤名稱"
+      ],
+      "responsive": [
+        "容器中自動換行（由父層 flex-wrap 控制）"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.badge",
+        "pactui.composer"
+      ],
+      "examples": [
+        {
+          "title": "上下文",
+          "code": "<Chip icon={<Server />}>ssh · lab-gpu-01</Chip>"
+        },
+        {
+          "title": "任務標籤",
+          "code": "<Chip onRemove={() => removeLabel(\"payment\")}>payment</Chip>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.kanban-column",
+      "name": "KanbanColumn",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "看板的一欄：同一狀態的任務卡集合，也是拖拉的放置區。",
+      "semantics": "欄＝任務狀態（TASK_BOARD_COLUMNS：待辦、進行中、受阻、審查中、完成）。放入另一欄＝要求轉移狀態，可能被拒（canTransition）。",
+      "whenToUse": [
+        "PM 看板（pactui.board）",
+        "任何依狀態分欄的集合"
+      ],
+      "whenNotToUse": [
+        "一般分組清單 → SectionHeader＋ListItem",
+        "表格資料 → Table"
+      ],
+      "rules": [
+        "欄順序依 TASK_BOARD_COLUMNS，不自行增減狀態",
+        "拖到不允許的欄時顯示 dropRejected；放開後卡片回原位並在原處說明原因（F-23 AC-2）",
+        "欄顏色點來自 color.task.*，不要自訂顏色",
+        "手機上一次顯示一欄，以分段控制或左右滑動切換"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "surface2 底"
+        },
+        {
+          "name": "dropActive",
+          "meaning": "可放置：邊框與底色帶狀態色"
+        },
+        {
+          "name": "dropRejected",
+          "meaning": "不允許的轉移：虛線 danger 邊框"
+        },
+        {
+          "name": "empty",
+          "meaning": "沒有任務時的虛線佔位"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "欄名",
+            "default": "進行中"
+          },
+          "status": {
+            "enum": [
+              "todo",
+              "in_progress",
+              "blocked",
+              "in_review",
+              "done",
+              "cancelled"
+            ],
+            "default": "in_progress",
+            "description": "狀態（決定顏色點）"
+          },
+          "count": {
+            "type": "number",
+            "default": 2,
+            "description": "任務數"
+          },
+          "action": {
+            "x-ts": "ReactNode",
+            "description": "欄標頭動作"
+          },
+          "footer": {
+            "x-ts": "ReactNode",
+            "description": "欄底部（新增任務）"
+          },
+          "dropActive": {
+            "type": "boolean",
+            "default": false,
+            "description": "拖拉中且可放置"
+          },
+          "dropRejected": {
+            "type": "boolean",
+            "default": false,
+            "description": "拖拉中但不允許"
+          },
+          "emptyLabel": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "空欄文字"
+          },
+          "listRef": {
+            "x-ts": "Ref<HTMLDivElement>",
+            "description": "卡片清單（放置區）的 ref"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "tokens": [
+        "color.surface2",
+        "color.line",
+        "color.ink",
+        "color.ink2",
+        "color.danger",
+        "color.task.todo",
+        "color.task.inProgress",
+        "color.task.blocked",
+        "color.task.inReview",
+        "color.task.done",
+        "color.task.cancelled",
+        "radius.md",
+        "radius.sm",
+        "motion.fast"
+      ],
+      "a11y": [
+        "<section> 以欄名為標題（h3）",
+        "拖拉需提供鍵盤替代（dnd-kit KeyboardSensor 或卡片的「移到…」）",
+        "拖拉結果以 aria-live 宣告"
+      ],
+      "responsive": [
+        "桌面並排；≤ 640px 一次一欄（85–100% 寬）並可左右滑動"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.task-card",
+        "pactui.badge"
+      ],
+      "examples": [
+        {
+          "title": "看板欄",
+          "code": "<KanbanColumn title=\"進行中\" status=\"in_progress\" count={tasks.length}>\n  {tasks.map((t) => <TaskCard key={t.id} number={t.number} title={t.title} />)}\n</KanbanColumn>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.progress",
+      "name": "Progress",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "顯示已知比例的完成度（Project 任務完成比例、驗收條件達成數）。",
+      "semantics": "確定的進度（0–100%）。不確定時間的等待用 Skeleton 或 spinner，不用 Progress。",
+      "whenToUse": [
+        "Project 卡片的任務完成度",
+        "驗收條件 n／m 達成"
+      ],
+      "whenNotToUse": [
+        "載入中 → Skeleton",
+        "Run 執行中 → RunStatus"
+      ],
+      "rules": [
+        "必須有 label（讀屏）",
+        "預設用 accent；ok 只在 100% 或全部達成時使用"
+      ],
+      "variants": [
+        {
+          "name": "accent",
+          "meaning": "預設"
+        },
+        {
+          "name": "ok",
+          "meaning": "已完成"
+        },
+        {
+          "name": "info",
+          "meaning": "執行中的工作量"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "default": 58,
+            "description": "0–100"
+          },
+          "label": {
+            "type": "string",
+            "description": "可存取名稱",
+            "default": "任務完成度"
+          },
+          "showValue": {
+            "type": "boolean",
+            "default": false,
+            "description": "顯示百分比"
+          },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "info"
+            ],
+            "default": "accent",
+            "description": "顏色"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
+      "tokens": [
+        "color.accent",
+        "color.ok",
+        "color.info",
+        "color.hover",
+        "color.ink2",
+        "radius.full",
+        "motion.normal"
+      ],
+      "a11y": [
+        "role=progressbar 搭配 aria-valuenow／min／max 與 aria-label"
+      ],
+      "responsive": [
+        "撐滿容器寬度"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.card",
+        "pactui.run-status"
+      ],
+      "examples": [
+        {
+          "title": "Project 完成度",
+          "code": "<Progress value={58} label=\"任務完成度\" showValue />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.table",
+      "name": "Table",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "多欄位的同類資料（觸發器、執行環境、成員、token）。",
+      "semantics": "每列一個對象、每欄一個屬性。點列＝在 inspector 顯示該對象（不跳頁）。",
+      "whenToUse": [
+        "設定頁的資源清單",
+        "需要比較多個屬性的資料"
+      ],
+      "whenNotToUse": [
+        "依狀態分組的任務 → KanbanColumn",
+        "左 sidebar 的對象清單 → ListItem",
+        "只有一兩個屬性 → 清單"
+      ],
+      "rules": [
+        "必須有 caption（可視覺隱藏）",
+        "窄容器隱藏次要欄（hideOnNarrow）或水平捲動，不要擠壓",
+        "列可點時要能用鍵盤（Enter）",
+        "沒有資料時用 EmptyState 並給下一步"
+      ],
+      "variants": [
+        {
+          "name": "comfortable",
+          "meaning": "預設列高"
+        },
+        {
+          "name": "compact",
+          "meaning": "密集列高"
+        },
+        {
+          "name": "clickable",
+          "meaning": "提供 onRowClick 時列可選取"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "x-ts": "TableColumn<T>[]",
+            "description": "{ key, header, render?, align?, width?, hideOnNarrow? }[]"
+          },
+          "rows": {
+            "type": "array",
+            "x-ts": "T[]",
+            "description": "資料列"
+          },
+          "rowKey": {
+            "x-ts": "(row: T) => string",
+            "description": "每列唯一鍵"
+          },
+          "caption": {
+            "type": "string",
+            "description": "表格標題（讀屏）",
+            "default": "觸發器"
+          },
+          "showCaption": {
+            "type": "boolean",
+            "default": false,
+            "description": "顯示標題"
+          },
+          "onRowClick": {
+            "x-ts": "(row: T) => void",
+            "description": "點列（在 inspector 顯示）"
+          },
+          "selectedKey": {
+            "type": "string",
+            "description": "選中的列"
+          },
+          "empty": {
+            "x-ts": "ReactNode",
+            "description": "沒有資料時顯示（EmptyState）"
+          },
+          "density": {
+            "enum": [
+              "comfortable",
+              "compact"
+            ],
+            "default": "comfortable",
+            "description": "列高"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "rowKey",
+          "caption"
+        ]
+      },
+      "tokens": [
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.hover",
+        "color.focus",
+        "font.ui"
+      ],
+      "a11y": [
+        "<caption> 與 th scope=col",
+        "可點列 tabIndex=0、Enter／Space 觸發、aria-selected"
+      ],
+      "responsive": [
+        "容器 ≤ 640px 隱藏 hideOnNarrow 欄，其餘水平捲動"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.empty-state",
+        "pactui.list-item"
+      ],
+      "examples": [
+        {
+          "title": "觸發器",
+          "code": "<Table caption=\"觸發器\" rows={triggers} rowKey={(t) => t.id}\n  columns={[{ key: \"name\", header: \"名稱\" }, { key: \"next\", header: \"下次\", hideOnNarrow: true }]}\n  onRowClick={(t) => select(t.id)} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.task-card",
+      "name": "TaskCard",
+      "category": "data-display",
+      "status": "stable",
+      "purpose": "看板上的一個任務：編號、標題、標籤、指派人與狀態徽章。",
+      "semantics": "點卡片＝在 inspector 打開 Task 詳情（stage 保持看板，不跳頁）。拖到別欄＝要求轉移狀態；被拒時卡片回原位並以 error 在原處說明原因。",
+      "whenToUse": [
+        "KanbanColumn 中的任務",
+        "任何以卡片呈現任務的清單"
+      ],
+      "whenNotToUse": [
+        "通用內容區塊 → Card",
+        "待決事項 → DecisionCard"
+      ],
+      "rules": [
+        "點擊或 Enter 打開 inspector 的詳情，不換頁（design-guidelines §1.1）",
+        "指派人用 Avatar：人圓形、Worker 方形",
+        "徽章只放狀態（Run 執行中＝info、待決＝warn），用 Badge",
+        "被拒的轉移以 error 顯示原因，數秒後自動消失或下次操作時清除",
+        "realtime 更新以 flash 短暫高亮，遵守 prefers-reduced-motion"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "一般"
+        },
+        {
+          "name": "selected",
+          "meaning": "目前在 inspector 顯示"
+        },
+        {
+          "name": "dragging／overlay",
+          "meaning": "拖拉中的原位佔位與跟隨游標的複本"
+        },
+        {
+          "name": "error",
+          "meaning": "被拒的轉移，在原處說明原因"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "number",
+            "default": 12,
+            "description": "Project 內的任務編號"
+          },
+          "title": {
+            "type": "string",
+            "description": "標題",
+            "default": "單頁結帳表單"
+          },
+          "assignee": {
+            "type": "object",
+            "x-ts": "{ kind: 'person' | 'worker'; name: string } | null",
+            "description": "指派人"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "標籤"
+          },
+          "badges": {
+            "x-ts": "ReactNode",
+            "description": "狀態徽章"
+          },
+          "selected": {
+            "type": "boolean",
+            "default": false,
+            "description": "選中"
+          },
+          "dragging": {
+            "type": "boolean",
+            "default": false,
+            "description": "拖拉中（原位）"
+          },
+          "overlay": {
+            "type": "boolean",
+            "default": false,
+            "description": "拖拉複本"
+          },
+          "error": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "被拒原因（F-23 AC-2）"
+          },
+          "flash": {
+            "type": "boolean",
+            "default": false,
+            "description": "realtime 更新高亮"
+          }
+        },
+        "required": [
+          "number",
+          "title"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.surface2",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.accent",
+        "color.focus",
+        "color.danger",
+        "color.info",
+        "radius.sm",
+        "radius.full",
+        "motion.fast",
+        "motion.normal",
+        "color.shadow"
+      ],
+      "a11y": [
+        "role=button、tabIndex=0、aria-pressed＝selected；Enter 打開詳情",
+        "拖拉的鍵盤操作：Space 開始、方向鍵移動、Space 放下、Esc 取消（dnd-kit）",
+        "error 以 role=alert 宣告"
+      ],
+      "responsive": [
+        "寬度隨欄；手機欄寬 85–100%",
+        "觸控時長按開始拖拉，避免與捲動衝突"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.kanban-column",
+        "pactui.avatar",
+        "pactui.badge",
+        "pactui.inspector"
+      ],
+      "examples": [
+        {
+          "title": "執行中的任務",
+          "code": "<TaskCard number={12} title=\"單頁結帳表單\" assignee={{ kind: \"worker\", name: \"前端開發 Worker\" }}\n  labels={[\"frontend\"]} badges={<Badge tone=\"info\">Run 執行中</Badge>} onClick={() => open(t.id)} />"
+        },
+        {
+          "title": "被拒的轉移",
+          "code": "<TaskCard number={7} title=\"運費規則\" error=\"無法從「待辦」直接移到「完成」\" />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.empty-state",
+      "name": "EmptyState",
+      "category": "feedback",
+      "status": "stable",
+      "purpose": "區域沒有資料時，說明為什麼空、下一步做什麼。",
+      "semantics": "「空」是正常狀態，不是錯誤；一定附上下一步（建立第一個、調整篩選）。",
+      "whenToUse": [
+        "沒有 Project、沒有任務、篩選後無結果",
+        "功能尚未提供（「M2 起提供」）",
+        "inspector 沒有選中對象"
+      ],
+      "whenNotToUse": [
+        "載入中 → Skeleton",
+        "請求失敗 → ErrorState",
+        "離線 → OfflineBanner"
+      ],
+      "rules": [
+        "每個區域都要有空狀態畫面（design-guidelines §7）",
+        "標題說事實，描述說原因，action 給一個下一步",
+        "action 最多一個 primary"
+      ],
+      "variants": [
+        {
+          "name": "md",
+          "meaning": "stage 主內容"
+        },
+        {
+          "name": "sm",
+          "meaning": "sidebar、inspector、看板欄等小區域"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題",
+            "default": "還沒有任務"
+          },
+          "description": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "原因與說明",
+            "default": "建立第一個任務，或在聊天中把訊息轉成任務。"
+          },
+          "icon": {
+            "x-ts": "ReactNode",
+            "description": "圖示"
+          },
+          "action": {
+            "x-ts": "ReactNode",
+            "description": "下一步（通常一個 Button）"
+          },
+          "size": {
+            "enum": [
+              "sm",
+              "md"
+            ],
+            "default": "md",
+            "description": "尺寸"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "tokens": [
+        "color.ink",
+        "color.ink2",
+        "color.surface2",
+        "radius.md",
+        "font.ui"
+      ],
+      "a11y": [
+        "純文字結構，標題可被讀屏讀到",
+        "action 為一般按鈕，可用鍵盤操作"
+      ],
+      "responsive": [
+        "置中、最大寬 420px；小區域用 sm"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.skeleton",
+        "pactui.error-state",
+        "pactui.offline-banner"
+      ],
+      "examples": [
+        {
+          "title": "沒有任務",
+          "code": "<EmptyState icon={<ListTodo />} title=\"還沒有任務\" description=\"建立第一個任務。\" action={<Button variant=\"primary\">＋ 任務</Button>} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.error-state",
+      "name": "ErrorState",
+      "category": "feedback",
+      "status": "stable",
+      "purpose": "區域內容載入失敗時，說明發生什麼事並提供重試。",
+      "semantics": "可恢復的錯誤：保留區域框架，只把內容換成錯誤說明與重試鍵；其他區域照常運作。",
+      "whenToUse": [
+        "API 請求失敗（5xx、逾時）",
+        "外掛區域當掉（顯示錯誤卡與停用鍵）"
+      ],
+      "whenNotToUse": [
+        "沒有資料 → EmptyState",
+        "整個連線中斷 → OfflineBanner",
+        "表單欄位錯誤 → TextField error",
+        "一次性操作失敗 → Toast"
+      ],
+      "rules": [
+        "只影響出錯的區域，不要整頁錯誤",
+        "標題說發生什麼，描述說使用者能做什麼",
+        "可重試時一定提供 onRetry；技術細節放 details"
+      ],
+      "variants": [
+        {
+          "name": "md",
+          "meaning": "stage"
+        },
+        {
+          "name": "sm",
+          "meaning": "sidebar、inspector"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題",
+            "default": "無法載入任務"
+          },
+          "description": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "說明",
+            "default": "伺服器暫時沒有回應，請稍後再試。"
+          },
+          "onRetry": {
+            "x-ts": "() => void",
+            "description": "提供時顯示重試鍵"
+          },
+          "retryLabel": {
+            "type": "string",
+            "description": "重試鍵文字"
+          },
+          "retrying": {
+            "type": "boolean",
+            "default": false,
+            "description": "重試中"
+          },
+          "details": {
+            "type": "string",
+            "description": "技術細節（錯誤碼、requestId）"
+          },
+          "size": {
+            "enum": [
+              "sm",
+              "md"
+            ],
+            "default": "md",
+            "description": "尺寸"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "tokens": [
+        "color.danger",
+        "color.surface",
+        "color.surface2",
+        "color.ink",
+        "color.ink2",
+        "radius.md",
+        "radius.sm"
+      ],
+      "a11y": [
+        "role=alert，出現時讀屏會宣告",
+        "重試鍵為一般按鈕；重試中設 aria-busy"
+      ],
+      "responsive": [
+        "置中、最大寬 420px"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.empty-state",
+        "pactui.offline-banner",
+        "pactui.toast"
+      ],
+      "examples": [
+        {
+          "title": "重試",
+          "code": "<ErrorState title=\"無法載入任務\" description=\"伺服器暫時沒有回應。\" onRetry={refetch} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.offline-banner",
+      "name": "OfflineBanner",
+      "category": "feedback",
+      "status": "stable",
+      "purpose": "連線中斷或依賴（Host Runner、執行環境）不可用時，在區域頂端持續標示並說明原因。",
+      "semantics": "danger＝離線（語意固定）；reconnecting 用 warn。畫面繼續顯示最後同步的資料，相關動作停用。",
+      "whenToUse": [
+        "瀏覽器離線或即時連線中斷（F-29 AC-2）",
+        "Host Runner 或環境離線時的 stage 頂端"
+      ],
+      "whenNotToUse": [
+        "單次請求失敗 → ErrorState 或 Toast",
+        "沒有資料 → EmptyState"
+      ],
+      "rules": [
+        "每個區域都要處理離線（design-guidelines §7）：顯示原因並停用相關動作",
+        "保留最後同步的資料，不要清空畫面",
+        "恢復後自動消失"
+      ],
+      "variants": [
+        {
+          "name": "offline",
+          "meaning": "離線（danger）"
+        },
+        {
+          "name": "reconnecting",
+          "meaning": "重新連線中（warn）"
+        },
+        {
+          "name": "unavailable",
+          "meaning": "依賴不可用（danger），訊息需說明是哪個資源"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "offline",
+              "reconnecting",
+              "unavailable"
+            ],
+            "default": "offline",
+            "description": "類型"
+          },
+          "message": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "原因與影響"
+          },
+          "onRetry": {
+            "x-ts": "() => void",
+            "description": "提供時顯示重試鍵"
+          },
+          "retryLabel": {
+            "type": "string",
+            "description": "重試鍵文字"
+          }
+        },
+        "required": []
+      },
+      "tokens": [
+        "color.danger",
+        "color.warn",
+        "color.surface",
+        "color.line",
+        "radius.sm"
+      ],
+      "a11y": [
+        "role=status＋aria-live=polite，狀態變化會被宣告",
+        "不只靠顏色：有圖示與文字"
+      ],
+      "responsive": [
+        "撐滿區域寬度，文字可換行"
+      ],
+      "zones": [
+        "stage",
+        "sidebar",
+        "inspector"
+      ],
+      "related": [
+        "pactui.error-state",
+        "pactui.toast"
+      ],
+      "examples": [
+        {
+          "title": "離線",
+          "code": "<OfflineBanner />"
+        },
+        {
+          "title": "Runner 離線",
+          "code": "<OfflineBanner kind=\"unavailable\" message=\"lab-gpu-01 離線，開始 Run 已停用\" onRetry={recheck} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.skeleton",
+      "name": "Skeleton",
+      "category": "feedback",
+      "status": "stable",
+      "purpose": "內容載入中時，以內容的形狀佔位，避免畫面跳動。",
+      "semantics": "「資料在路上」：形狀接近即將出現的內容（文字行、卡片、頭像）。",
+      "whenToUse": [
+        "首次載入清單、看板、inspector 詳情",
+        "切換 Project 時的 stage 內容"
+      ],
+      "whenNotToUse": [
+        "按鈕送出中 → Button loading",
+        "已知進度 → Progress",
+        "載入失敗 → ErrorState"
+      ],
+      "rules": [
+        "每個區域都要有載入畫面（design-guidelines §7）",
+        "形狀模仿真實內容，不用全頁轉圈",
+        "每個區域只設一次 label（role=status），其餘 Skeleton 純裝飾",
+        "prefers-reduced-motion 時停止閃爍"
+      ],
+      "variants": [
+        {
+          "name": "text",
+          "meaning": "文字行（lines 指定行數）"
+        },
+        {
+          "name": "block",
+          "meaning": "卡片或區塊"
+        },
+        {
+          "name": "circle",
+          "meaning": "頭像"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "enum": [
+              "text",
+              "block",
+              "circle"
+            ],
+            "default": "text",
+            "description": "形狀"
+          },
+          "width": {
+            "type": "string",
+            "description": "CSS 寬度"
+          },
+          "height": {
+            "type": "string",
+            "description": "CSS 高度"
+          },
+          "lines": {
+            "type": "number",
+            "default": 3,
+            "description": "文字行數"
+          },
+          "label": {
+            "type": "string",
+            "description": "設定時包成 role=status 並提供讀屏文字"
+          }
+        },
+        "required": []
+      },
+      "tokens": [
+        "color.hover",
+        "color.surface",
+        "radius.sm",
+        "radius.md",
+        "motion.normal"
+      ],
+      "a11y": [
+        "形狀本身 aria-hidden",
+        "區域層級用 label 宣告「載入中」（role=status）"
+      ],
+      "responsive": [
+        "寬度隨容器"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.empty-state",
+        "pactui.error-state"
+      ],
+      "examples": [
+        {
+          "title": "清單載入",
+          "code": "<Skeleton label=\"載入 Project\" lines={4} />"
+        },
+        {
+          "title": "卡片",
+          "code": "<Skeleton variant=\"block\" height=\"96px\" />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.toast",
+      "name": "Toast",
+      "category": "feedback",
+      "status": "stable",
+      "purpose": "一次性操作的短暫回饋（已儲存、建立失敗、可復原）。",
+      "semantics": "通知剛剛發生的事，會自動消失；重要且需要處理的事不能只靠 Toast（改用 Decision 或 ErrorState）。",
+      "whenToUse": [
+        "操作成功或失敗的回饋",
+        "提供「復原」的機會"
+      ],
+      "whenNotToUse": [
+        "需要人決定的事 → DecisionCard（Decision）",
+        "區域載入失敗 → ErrorState",
+        "持續性的狀態（離線） → OfflineBanner",
+        "確認對話框 → 不要自建，對外動作走 Decision"
+      ],
+      "rules": [
+        "透過 <ToastProvider> 與 useToast().show() 使用",
+        "標題一句話；最多一個 action",
+        "tone 沿用固定語意：ok 完成、warn 待決、danger 失敗、info 執行中",
+        "不得用 Toast 取代 alert/confirm 做決策"
+      ],
+      "variants": [
+        {
+          "name": "neutral",
+          "meaning": "一般訊息"
+        },
+        {
+          "name": "ok",
+          "meaning": "完成"
+        },
+        {
+          "name": "warn",
+          "meaning": "需要注意"
+        },
+        {
+          "name": "danger",
+          "meaning": "失敗（停留較久）"
+        },
+        {
+          "name": "info",
+          "meaning": "進行中"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "標題",
+            "default": "已建立任務 #53"
+          },
+          "description": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "說明"
+          },
+          "tone": {
+            "enum": [
+              "neutral",
+              "ok",
+              "warn",
+              "danger",
+              "info"
+            ],
+            "default": "neutral",
+            "description": "語意"
+          },
+          "action": {
+            "type": "object",
+            "x-ts": "{ label: string; onClick: () => void }",
+            "description": "一個動作（例如復原）"
+          },
+          "onDismiss": {
+            "x-ts": "() => void",
+            "description": "關閉"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "tokens": [
+        "color.surface",
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.hover",
+        "color.ok",
+        "color.warn",
+        "color.danger",
+        "color.info",
+        "radius.md",
+        "radius.sm",
+        "motion.normal",
+        "color.shadow"
+      ],
+      "a11y": [
+        "堆疊為 role=status＋aria-live=polite",
+        "關閉鍵有 aria-label",
+        "danger 預設停留 8 秒，其餘 5 秒"
+      ],
+      "responsive": [
+        "桌面右下；手機撐滿寬度並避開底部分頁"
+      ],
+      "zones": [
+        "stage"
+      ],
+      "related": [
+        "pactui.error-state",
+        "pactui.offline-banner",
+        "pactui.decision-card"
+      ],
+      "examples": [
+        {
+          "title": "成功回饋",
+          "code": "const toast = useToast();\ntoast.show({ title: \"已建立任務 #53\", tone: \"ok\" });"
+        }
+      ]
+    },
+    {
+      "id": "pactui.tooltip",
+      "name": "Tooltip",
+      "category": "feedback",
+      "status": "stable",
+      "purpose": "在滑過或聚焦時，為圖示按鈕或截斷文字補充一句說明。",
+      "semantics": "補充資訊，不是唯一資訊來源；內容消失後使用者仍能完成操作。",
+      "whenToUse": [
+        "rail 圖示的名稱",
+        "IconButton 的動作說明與快捷鍵",
+        "被截斷的長名稱"
+      ],
+      "whenNotToUse": [
+        "必要的說明或錯誤訊息 → 直接顯示在畫面上（TextField hint／error）",
+        "可互動的內容（按鈕、連結） → 用 Menu 或 Popover",
+        "觸控裝置上的主要說明（沒有 hover）"
+      ],
+      "rules": [
+        "內容一句話以內，不放互動元素",
+        "觸發元素必須可聚焦（button、a）",
+        "不要重複 aria-label 已經說過且畫面上可見的文字"
+      ],
+      "variants": [],
+      "props": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "提示文字",
+            "default": "切換 inspector"
+          },
+          "children": {
+            "x-ts": "ReactElement",
+            "description": "可聚焦的觸發元素"
+          },
+          "side": {
+            "enum": [
+              "top",
+              "right",
+              "bottom",
+              "left"
+            ],
+            "default": "top",
+            "description": "出現方向"
+          },
+          "delay": {
+            "type": "number",
+            "default": 400,
+            "description": "顯示延遲（毫秒）"
+          },
+          "shortcut": {
+            "type": "string",
+            "description": "快捷鍵，例如 ⌘K"
+          }
+        },
+        "required": [
+          "content",
+          "children"
+        ]
+      },
+      "tokens": [
+        "color.ink",
+        "color.bg",
+        "radius.sm",
+        "font.ui",
+        "motion.fast",
+        "color.shadow"
+      ],
+      "a11y": [
+        "Radix Tooltip：聚焦時也會出現，Esc 關閉",
+        "以 aria-describedby 連到觸發元素"
+      ],
+      "responsive": [
+        "觸控裝置不依賴 tooltip 傳達資訊"
+      ],
+      "zones": [
+        "rail",
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.icon-button",
+        "pactui.rail-item"
+      ],
+      "examples": [
+        {
+          "title": "圖示按鈕說明",
+          "code": "<Tooltip content=\"切換 inspector\" shortcut=\"⌘I\"><button aria-label=\"切換 inspector\">…</button></Tooltip>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.decision-card",
+      "name": "DecisionCard",
+      "category": "collaboration",
+      "status": "stable",
+      "purpose": "一件需要人決定的事（權限請求、提問、審查、對外動作）：類型、來源、問題、選項按鈕。",
+      "semantics": "Decision 是 PactUI 唯一的核准機制。回答由殼層處理；同一個 Decision 同時出現在多處（inspector、待決清單、編輯器）時同步，任一處先回答即生效（F-09 AC-3）。",
+      "whenToUse": [
+        "agent 的權限請求（F-09 AC-1）",
+        "Worker 提出的問題",
+        "審查退回需要人處理",
+        "任何宣告 effect: external 的動作（寄信、發 PR 留言、呼叫外部服務）的核准（D-0019）"
+      ],
+      "whenNotToUse": [
+        "一般表單確認 → Button",
+        "操作回饋 → Toast"
+      ],
+      "rules": [
+        "對外動作一律送出 Decision，用 DecisionCard 核准；套件不得自建確認對話框、alert／confirm 或核准流程",
+        "第一個選項為主要選項（primary），其餘 secondary；選項文字是動作（允許一次、總是允許、拒絕）",
+        "類型徽章固定為 warn（待決）；已回答顯示 ok，逾時顯示 dim",
+        "已回答或逾時後不能再回答（顯示結果，不顯示按鈕）",
+        "手機上從通知到回答不超過 2 次點擊（F-29 AC-4）"
+      ],
+      "variants": [
+        {
+          "name": "open",
+          "meaning": "待回答：顯示選項按鈕"
+        },
+        {
+          "name": "answered",
+          "meaning": "已回答：顯示選擇與回答者"
+        },
+        {
+          "name": "expired",
+          "meaning": "已逾時"
+        },
+        {
+          "name": "compact",
+          "meaning": "inspector 與清單中的小尺寸"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "kindLabel": {
+            "type": "string",
+            "description": "類型（權限、提問、審查、對外動作）",
+            "default": "權限"
+          },
+          "source": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "來源",
+            "default": "新版結帳流程 · Run #41"
+          },
+          "question": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "問題",
+            "default": "後端開發 Worker 要執行 npm install stripe"
+          },
+          "context": {
+            "x-ts": "ReactNode",
+            "description": "補充上下文（工具呼叫、政策）"
+          },
+          "options": {
+            "type": "array",
+            "x-ts": "DecisionOption[]",
+            "description": "{ id, label }[]；第一個為主要選項"
+          },
+          "onAnswer": {
+            "x-ts": "(optionId: string) => void",
+            "description": "回答（由殼層處理）"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "answered",
+              "expired"
+            ],
+            "default": "open",
+            "description": "狀態"
+          },
+          "answeredOptionId": {
+            "type": "string",
+            "description": "已選的選項"
+          },
+          "answeredBy": {
+            "type": "string",
+            "x-ts": "ReactNode",
+            "description": "回答者與時間"
+          },
+          "pendingOptionId": {
+            "type": "string",
+            "description": "送出中的選項"
+          },
+          "compact": {
+            "type": "boolean",
+            "default": false,
+            "description": "小尺寸"
+          }
+        },
+        "required": [
+          "kindLabel",
+          "question",
+          "options"
+        ]
+      },
+      "tokens": [
+        "color.warn",
+        "color.ok",
+        "color.line",
+        "color.ink",
+        "color.ink2",
+        "color.surface2",
+        "color.accent",
+        "color.accentInk",
+        "radius.sm",
+        "font.mono"
+      ],
+      "a11y": [
+        "<article>；選項為 role=group 並以問題命名",
+        "回答結果以 role=status 宣告",
+        "送出中的選項 aria-busy，其餘停用"
+      ],
+      "responsive": [
+        "手機上選項按鈕撐開，觸控 44px"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.badge",
+        "pactui.button",
+        "pactui.transcript-item"
+      ],
+      "examples": [
+        {
+          "title": "權限請求",
+          "code": "<DecisionCard kindLabel=\"權限\" source=\"新版結帳流程 · Run #41\"\n  question=\"後端開發 Worker 要執行 npm install stripe\"\n  options={[{ id: \"once\", label: \"允許一次\" }, { id: \"always\", label: \"總是允許\" }, { id: \"deny\", label: \"拒絕\" }]}\n  onAnswer={(id) => decisions.answer(dec.id, id)} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.markdown",
+      "name": "Markdown",
+      "category": "collaboration",
+      "status": "stable",
+      "purpose": "安全地顯示使用者或 agent 撰寫的 Markdown（訊息、想法、任務描述）。",
+      "semantics": "GitHub 風格 Markdown（表格、核取清單、刪除線）；原始 HTML 一律移除；@名稱 以 mention 黃底標示；連結開新分頁。",
+      "whenToUse": [
+        "TranscriptItem 的訊息與想法內文（已內建）",
+        "任務描述、驗收條件、Decision 說明"
+      ],
+      "whenNotToUse": [
+        "一行純文字 → 直接輸出文字",
+        "程式碼差異 → TranscriptItem kind=diff",
+        "可編輯內容 → TextField multiline"
+      ],
+      "rules": [
+        "永遠不要用 dangerouslySetInnerHTML 顯示使用者內容，改用 Markdown",
+        "標題層級在卡片內最多 h3 的視覺大小",
+        "長程式碼區塊水平捲動，不撐開版面"
+      ],
+      "variants": [
+        {
+          "name": "default",
+          "meaning": "內文樣式繼承容器字級"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "children": {
+            "type": "string",
+            "description": "Markdown 原文",
+            "default": "請 @小林 確認 **驗收條件**：\n\n- [x] 單頁表單\n- [ ] 錯誤提示"
+          }
+        },
+        "required": [
+          "children"
+        ]
+      },
+      "tokens": [
+        "color.ink",
+        "color.ink2",
+        "color.line",
+        "color.surface2",
+        "color.mention",
+        "color.accent",
+        "font.mono",
+        "radius.sm"
+      ],
+      "a11y": [
+        "輸出語意化 HTML（清單、表格、標題）",
+        "外部連結加 rel=noreferrer noopener"
+      ],
+      "responsive": [
+        "表格與程式碼區塊在窄寬度下水平捲動"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.transcript-item"
+      ],
+      "examples": [
+        {
+          "title": "任務描述",
+          "code": "<Markdown>{task.description}</Markdown>"
+        }
+      ]
+    },
+    {
+      "id": "pactui.presence-dots",
+      "name": "PresenceDots",
+      "category": "collaboration",
+      "status": "stable",
+      "purpose": "顯示此刻還有誰（人或 Worker）在看同一個 Project、任務或文件。",
+      "semantics": "即時在線狀態（WS presence）。綠點＝活躍，灰點＝閒置。只表示「在看」，不表示權限。",
+      "whenToUse": [
+        "stage 標頭右側（同一畫面還有誰）",
+        "任務詳情（還有誰在編輯）"
+      ],
+      "whenNotToUse": [
+        "指派人 → TaskCard 的 assignee",
+        "成員清單 → ListItem＋Avatar"
+      ],
+      "rules": [
+        "最多顯示 3 個頭像，其餘用 +N",
+        "人圓形、Worker 方形（沿用 Avatar）",
+        "不要放在 stage 標頭最右側（那是 inspector 鍵）"
+      ],
+      "variants": [
+        {
+          "name": "xs",
+          "meaning": "20px，標頭與卡片"
+        },
+        {
+          "name": "sm",
+          "meaning": "24px"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "array",
+            "x-ts": "PresenceUser[]",
+            "description": "{ id, name, kind?, src?, idle? }[]"
+          },
+          "max": {
+            "type": "number",
+            "default": 3,
+            "description": "顯示的頭像數"
+          },
+          "size": {
+            "enum": [
+              "xs",
+              "sm"
+            ],
+            "default": "xs",
+            "description": "尺寸"
+          }
+        },
+        "required": [
+          "users"
+        ]
+      },
+      "tokens": [
+        "color.ok",
+        "color.ink2",
+        "color.bg",
+        "color.surface2",
+        "color.accent",
+        "radius.full",
+        "radius.sm"
+      ],
+      "a11y": [
+        "整體 role=img，aria-label 列出人數與名字"
+      ],
+      "responsive": [
+        "手機上可只顯示 +N"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.avatar",
+        "pactui.stage-header"
+      ],
+      "examples": [
+        {
+          "title": "標頭",
+          "code": "<PresenceDots users={[{ id: \"u1\", name: \"chiayu\" }, { id: \"w1\", name: \"PM Worker\", kind: \"worker\" }]} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.run-status",
+      "name": "RunStatus",
+      "category": "collaboration",
+      "status": "stable",
+      "purpose": "顯示一個 Run（agent 執行）的狀態。",
+      "semantics": "狀態對應固定語意：running＝info（紫色，脈動）、waiting_decision＝warn、completed＝ok、failed＝danger、pending／cancelled＝dim。",
+      "whenToUse": [
+        "Run 清單、Worker 清單的狀態",
+        "任務卡上的「Run 執行中」",
+        "stage 標頭的目前 Run 狀態"
+      ],
+      "whenNotToUse": [
+        "任務狀態 → KanbanColumn 的欄位與 Badge",
+        "一般狀態詞 → Badge"
+      ],
+      "rules": [
+        "不要自己挑顏色，一律用 RunStatus 對應",
+        "dot 變體必須有可存取名稱（元件已提供）",
+        "running 的脈動遵守 prefers-reduced-motion"
+      ],
+      "variants": [
+        {
+          "name": "badge",
+          "meaning": "膠囊＋文字"
+        },
+        {
+          "name": "inline",
+          "meaning": "點＋文字（清單列）"
+        },
+        {
+          "name": "dot",
+          "meaning": "只有點（sidebar 項目右側）"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "waiting_decision",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "default": "running",
+            "description": "Run 狀態"
+          },
+          "variant": {
+            "enum": [
+              "badge",
+              "dot",
+              "inline"
+            ],
+            "default": "badge",
+            "description": "外觀"
+          },
+          "label": {
+            "type": "string",
+            "description": "覆寫文字（例如「Run 執行中」）"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "tokens": [
+        "color.ok",
+        "color.warn",
+        "color.danger",
+        "color.info",
+        "color.ink2",
+        "color.surface",
+        "radius.full",
+        "motion.normal"
+      ],
+      "a11y": [
+        "文字表達狀態；dot 變體以 role=img＋aria-label 提供名稱",
+        "脈動在 reduced-motion 下停止"
+      ],
+      "responsive": [
+        "固定尺寸"
+      ],
+      "zones": [
+        "sidebar",
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.badge",
+        "pactui.task-card",
+        "pactui.transcript-item"
+      ],
+      "examples": [
+        {
+          "title": "任務卡徽章",
+          "code": "<RunStatus status=\"running\" label=\"Run 執行中\" />"
+        },
+        {
+          "title": "清單右側",
+          "code": "<ListItem label=\"PM Worker\" meta={<RunStatus status=\"waiting_decision\" variant=\"dot\" />} />"
+        }
+      ]
+    },
+    {
+      "id": "pactui.transcript-item",
+      "name": "TranscriptItem",
+      "category": "collaboration",
+      "status": "stable",
+      "purpose": "Run transcript 與聊天中的一則內容：訊息、思考（預設折疊）、工具卡、diff、計畫、系統訊息。",
+      "semantics": "kind 決定呈現：message＝markdown 訊息；thought＝agent 的思考，預設折疊；tool＝一次工具呼叫及狀態（等待核准時內嵌 DecisionCard）；diff＝檔案變更；plan＝步驟清單；system＝置中的系統事件。",
+      "whenToUse": [
+        "Run 檢視的即時 transcript（F-11、F-23）",
+        "聊天頻道的訊息與系統事件"
+      ],
+      "whenNotToUse": [
+        "一般內容區塊 → Card",
+        "待決清單 → DecisionCard"
+      ],
+      "rules": [
+        "思考預設折疊（design-guidelines §5）",
+        "markdown 一律經 rehype-sanitize，不允許原始 HTML",
+        "@提及以 color.mention 底色標示",
+        "工具狀態沿用固定語意：執行中 info、完成 ok、失敗 danger、等待核准 warn",
+        "權限請求的核准按鈕放在工具卡內的 DecisionCard，不自製按鈕",
+        "閱讀型內容最大寬 860px 置中（由 stage 容器控制）"
+      ],
+      "variants": [
+        {
+          "name": "message",
+          "meaning": "訊息（markdown）"
+        },
+        {
+          "name": "thought",
+          "meaning": "思考，預設折疊"
+        },
+        {
+          "name": "tool",
+          "meaning": "工具呼叫卡"
+        },
+        {
+          "name": "diff",
+          "meaning": "檔案 diff"
+        },
+        {
+          "name": "plan",
+          "meaning": "計畫步驟"
+        },
+        {
+          "name": "system",
+          "meaning": "系統事件"
+        }
+      ],
+      "props": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "message",
+              "thought",
+              "tool",
+              "diff",
+              "plan",
+              "system"
+            ],
+            "default": "message",
+            "description": "內容類型"
+          },
+          "actor": {
+            "type": "object",
+            "x-ts": "{ kind: 'user' | 'worker' | 'agent' | 'system'; name: string; meta?: string }",
+            "description": "發言者"
+          },
+          "time": {
+            "type": "string",
+            "description": "時間",
+            "default": "20:58"
+          },
+          "text": {
+            "type": "string",
+            "description": "message／thought／system 的文字（markdown）",
+            "default": "@PM Worker 手機結帳轉換率昨天上線後掉了，先看 **diff** 與埋點。"
+          },
+          "defaultOpen": {
+            "type": "boolean",
+            "default": false,
+            "description": "thought 預設展開"
+          },
+          "tool": {
+            "type": "string",
+            "description": "工具名稱（tool）"
+          },
+          "target": {
+            "type": "string",
+            "description": "工具對象（檔案、指令）"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "done",
+              "failed",
+              "waiting"
+            ],
+            "description": "工具狀態"
+          },
+          "output": {
+            "type": "string",
+            "description": "工具輸出"
+          },
+          "children": {
+            "x-ts": "ReactNode",
+            "description": "工具卡內嵌內容（DecisionCard）"
+          },
+          "file": {
+            "type": "string",
+            "description": "diff 的檔名"
+          },
+          "diff": {
+            "type": "string",
+            "description": "unified diff 內容"
+          },
+          "additions": {
+            "type": "number",
+            "description": "新增行數"
+          },
+          "deletions": {
+            "type": "number",
+            "description": "刪除行數"
+          },
+          "steps": {
+            "type": "array",
+            "x-ts": "{ text: string; done: boolean }[]",
+            "description": "計畫步驟"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "tokens": [
+        "color.ink",
+        "color.ink2",
+        "color.surface",
+        "color.surface2",
+        "color.line",
+        "color.mention",
+        "color.ok",
+        "color.warn",
+        "color.danger",
+        "color.info",
+        "color.actor.user",
+        "color.actor.worker",
+        "color.actor.agent",
+        "color.actor.system",
+        "color.syntax.comment",
+        "color.syntax.function",
+        "font.mono",
+        "radius.sm",
+        "radius.md",
+        "motion.fast"
+      ],
+      "a11y": [
+        "思考用原生 <details>／<summary>，鍵盤可展開",
+        "計畫步驟以文字標示完成與否（不只靠圖示）",
+        "頭像在名字旁為 decorative"
+      ],
+      "responsive": [
+        "程式碼與 diff 水平捲動，不擠壓",
+        "手機上頭像欄縮窄"
+      ],
+      "zones": [
+        "stage",
+        "inspector"
+      ],
+      "related": [
+        "pactui.composer",
+        "pactui.decision-card",
+        "pactui.run-status",
+        "pactui.avatar"
+      ],
+      "examples": [
+        {
+          "title": "訊息",
+          "code": "<TranscriptItem kind=\"message\" actor={{ kind: \"user\", name: \"chiayu\" }} time=\"20:58\" text=\"@PM Worker 先看 diff。\" />"
+        },
+        {
+          "title": "思考",
+          "code": "<TranscriptItem kind=\"thought\" actor={{ kind: \"worker\", name: \"後端開發 Worker\" }} text=\"先讀現有驗證邏輯…\" />"
+        },
+        {
+          "title": "等待核准的工具",
+          "code": "<TranscriptItem kind=\"tool\" tool=\"terminal\" target=\"npm install stripe\" status=\"waiting\">\n  <DecisionCard kindLabel=\"權限\" question=\"允許執行 npm install stripe？\" options={opts} onAnswer={answer} compact />\n</TranscriptItem>"
+        }
+      ]
+    }
+  ],
+  "tokens": {
+    "semantic": [
+      {
+        "path": "color.bg",
+        "cssVar": "--pactui-color-bg",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "stage 底色"
+      },
+      {
+        "path": "color.surface",
+        "cssVar": "--pactui-color-surface",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "卡片、輸入框、inspector 底色"
+      },
+      {
+        "path": "color.surface2",
+        "cssVar": "--pactui-color-surface2",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "左 sidebar、看板欄、次要區塊底色"
+      },
+      {
+        "path": "color.hover",
+        "cssVar": "--pactui-color-hover",
+        "kind": "color",
+        "tier": "core",
+        "description": "滑過與選中的清單項目底色"
+      },
+      {
+        "path": "color.ink",
+        "cssVar": "--pactui-color-ink",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "主要文字"
+      },
+      {
+        "path": "color.ink2",
+        "cssVar": "--pactui-color-ink2",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "次要文字（說明、麵包屑、計數）"
+      },
+      {
+        "path": "color.line",
+        "cssVar": "--pactui-color-line",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "邊框與分隔線"
+      },
+      {
+        "path": "color.accent",
+        "cssVar": "--pactui-color-accent",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "主要動作底色（每個 stage 標頭最多一個）"
+      },
+      {
+        "path": "color.accentInk",
+        "cssVar": "--pactui-color-accent-ink",
+        "kind": "color",
+        "tier": "core",
+        "recommended": true,
+        "description": "主要動作上的文字與圖示"
+      },
+      {
+        "path": "color.rail",
+        "cssVar": "--pactui-color-rail",
+        "kind": "color",
+        "tier": "core",
+        "description": "rail 底色"
+      },
+      {
+        "path": "color.railInk",
+        "cssVar": "--pactui-color-rail-ink",
+        "kind": "color",
+        "tier": "core",
+        "description": "rail 圖示與文字"
+      },
+      {
+        "path": "color.railActive",
+        "cssVar": "--pactui-color-rail-active",
+        "kind": "color",
+        "tier": "core",
+        "description": "rail 選中項目底色"
+      },
+      {
+        "path": "color.railActiveInk",
+        "cssVar": "--pactui-color-rail-active-ink",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink",
+        "description": "rail 選中項目圖示"
+      },
+      {
+        "path": "color.railHover",
+        "cssVar": "--pactui-color-rail-hover",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.hover",
+        "description": "rail 項目滑過底色"
+      },
+      {
+        "path": "color.railLine",
+        "cssVar": "--pactui-color-rail-line",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.line",
+        "description": "rail 與 sidebar 之間的分隔線"
+      },
+      {
+        "path": "color.mention",
+        "cssVar": "--pactui-color-mention",
+        "kind": "color",
+        "tier": "core",
+        "description": "@提及底色"
+      },
+      {
+        "path": "color.focus",
+        "cssVar": "--pactui-color-focus",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.accent",
+        "description": "鍵盤焦點外框"
+      },
+      {
+        "path": "color.scrim",
+        "cssVar": "--pactui-color-scrim",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "base: light → 黑 32%，dark → 黑 55%",
+        "description": "浮層與抽屜後方的遮罩"
+      },
+      {
+        "path": "color.shadow",
+        "cssVar": "--pactui-color-shadow",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "base: light → 黑 8%，dark → 黑 40%",
+        "description": "陰影顏色"
+      },
+      {
+        "path": "color.ok",
+        "cssVar": "--pactui-color-ok",
+        "kind": "color",
+        "tier": "core",
+        "description": "完成（語意固定，不可挪用）"
+      },
+      {
+        "path": "color.warn",
+        "cssVar": "--pactui-color-warn",
+        "kind": "color",
+        "tier": "core",
+        "description": "待決、等待核准（語意固定，不可挪用）"
+      },
+      {
+        "path": "color.danger",
+        "cssVar": "--pactui-color-danger",
+        "kind": "color",
+        "tier": "core",
+        "description": "失敗與離線（語意固定，不可挪用）"
+      },
+      {
+        "path": "color.info",
+        "cssVar": "--pactui-color-info",
+        "kind": "color",
+        "tier": "core",
+        "description": "執行中與任務徽章（語意固定，不可挪用）"
+      },
+      {
+        "path": "color.task.todo",
+        "cssVar": "--pactui-color-task-todo",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink2",
+        "description": "看板：待辦"
+      },
+      {
+        "path": "color.task.inProgress",
+        "cssVar": "--pactui-color-task-in-progress",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.info",
+        "description": "看板：進行中"
+      },
+      {
+        "path": "color.task.blocked",
+        "cssVar": "--pactui-color-task-blocked",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.danger",
+        "description": "看板：受阻"
+      },
+      {
+        "path": "color.task.inReview",
+        "cssVar": "--pactui-color-task-in-review",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.warn",
+        "description": "看板：審查中"
+      },
+      {
+        "path": "color.task.done",
+        "cssVar": "--pactui-color-task-done",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ok",
+        "description": "看板：完成"
+      },
+      {
+        "path": "color.task.cancelled",
+        "cssVar": "--pactui-color-task-cancelled",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink2",
+        "description": "看板：已取消"
+      },
+      {
+        "path": "color.actor.user",
+        "cssVar": "--pactui-color-actor-user",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink",
+        "description": "transcript：人"
+      },
+      {
+        "path": "color.actor.worker",
+        "cssVar": "--pactui-color-actor-worker",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.accent",
+        "description": "transcript：Worker"
+      },
+      {
+        "path": "color.actor.agent",
+        "cssVar": "--pactui-color-actor-agent",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.info",
+        "description": "transcript：agent"
+      },
+      {
+        "path": "color.actor.system",
+        "cssVar": "--pactui-color-actor-system",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink2",
+        "description": "transcript：系統訊息"
+      },
+      {
+        "path": "color.syntax.keyword",
+        "cssVar": "--pactui-color-syntax-keyword",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.info",
+        "description": "程式碼：關鍵字"
+      },
+      {
+        "path": "color.syntax.string",
+        "cssVar": "--pactui-color-syntax-string",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ok",
+        "description": "程式碼：字串"
+      },
+      {
+        "path": "color.syntax.comment",
+        "cssVar": "--pactui-color-syntax-comment",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink2",
+        "description": "程式碼：註解"
+      },
+      {
+        "path": "color.syntax.number",
+        "cssVar": "--pactui-color-syntax-number",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.warn",
+        "description": "程式碼：數字"
+      },
+      {
+        "path": "color.syntax.function",
+        "cssVar": "--pactui-color-syntax-function",
+        "kind": "color",
+        "tier": "derived",
+        "derivedFrom": "color.ink",
+        "description": "程式碼：函式名"
+      },
+      {
+        "path": "radius.sm",
+        "cssVar": "--pactui-radius-sm",
+        "kind": "length",
+        "tier": "core",
+        "description": "按鈕、清單項目、輸入框圓角"
+      },
+      {
+        "path": "radius.md",
+        "cssVar": "--pactui-radius-md",
+        "kind": "length",
+        "tier": "core",
+        "description": "卡片、看板欄、浮層圓角"
+      },
+      {
+        "path": "radius.lg",
+        "cssVar": "--pactui-radius-lg",
+        "kind": "length",
+        "tier": "derived",
+        "derivedFrom": "radius.md + 4px",
+        "description": "Composer 等大型容器圓角"
+      },
+      {
+        "path": "radius.full",
+        "cssVar": "--pactui-radius-full",
+        "kind": "length",
+        "tier": "derived",
+        "derivedFrom": "999px（radius.md 為 0 時為 0）",
+        "description": "膠囊形（chip、徽章、圓形按鈕）"
+      },
+      {
+        "path": "border.style",
+        "cssVar": "--pactui-border-style",
+        "kind": "borderStyle",
+        "tier": "core",
+        "description": "邊框樣式（solid／dashed）"
+      },
+      {
+        "path": "border.width",
+        "cssVar": "--pactui-border-width",
+        "kind": "length",
+        "tier": "derived",
+        "derivedFrom": "1px",
+        "description": "邊框寬度"
+      },
+      {
+        "path": "font.ui",
+        "cssVar": "--pactui-font-ui",
+        "kind": "fontFamily",
+        "tier": "core",
+        "description": "介面字型"
+      },
+      {
+        "path": "font.mono",
+        "cssVar": "--pactui-font-mono",
+        "kind": "fontFamily",
+        "tier": "core",
+        "description": "程式碼、工具卡字型"
+      },
+      {
+        "path": "font.display",
+        "cssVar": "--pactui-font-display",
+        "kind": "fontFamily",
+        "tier": "core",
+        "description": "左 sidebar 大標題字型"
+      },
+      {
+        "path": "density",
+        "cssVar": "--pactui-density",
+        "kind": "number",
+        "tier": "core",
+        "description": "整體縮放（1 = 14px 基準）"
+      },
+      {
+        "path": "motion.fast",
+        "cssVar": "--pactui-motion-fast",
+        "kind": "duration",
+        "tier": "core",
+        "description": "短動畫（滑過、按壓）；prefers-reduced-motion 時為 0"
+      },
+      {
+        "path": "motion.normal",
+        "cssVar": "--pactui-motion-normal",
+        "kind": "duration",
+        "tier": "core",
+        "description": "一般動畫（抽屜、浮層）；prefers-reduced-motion 時為 0"
+      }
+    ],
+    "derived": [
+      {
+        "name": "--pactui-text-xs",
+        "description": "11.5px × density：徽章、計數"
+      },
+      {
+        "name": "--pactui-text-sm",
+        "description": "12.5px × density：說明、麵包屑"
+      },
+      {
+        "name": "--pactui-text-md",
+        "description": "14px × density：內文基準"
+      },
+      {
+        "name": "--pactui-text-lg",
+        "description": "16px × density：stage 標題"
+      },
+      {
+        "name": "--pactui-text-xl",
+        "description": "20px × density：KPI 數字"
+      },
+      {
+        "name": "--pactui-text-display",
+        "description": "24.5px × density：sidebar 大標題（1.75em）"
+      },
+      {
+        "name": "--pactui-space-1",
+        "description": "4px × density"
+      },
+      {
+        "name": "--pactui-space-2",
+        "description": "8px × density"
+      },
+      {
+        "name": "--pactui-space-3",
+        "description": "12px × density"
+      },
+      {
+        "name": "--pactui-space-4",
+        "description": "16px × density"
+      },
+      {
+        "name": "--pactui-space-5",
+        "description": "20px × density"
+      },
+      {
+        "name": "--pactui-space-6",
+        "description": "24px × density"
+      },
+      {
+        "name": "--pactui-space-8",
+        "description": "32px × density"
+      },
+      {
+        "name": "--pactui-space-10",
+        "description": "40px × density"
+      },
+      {
+        "name": "--pactui-control-height",
+        "description": "32px × density：按鈕與輸入框高度（觸控裝置 44px）"
+      },
+      {
+        "name": "--pactui-control-height-sm",
+        "description": "28px × density：小型控制項"
+      },
+      {
+        "name": "--pactui-border",
+        "description": "border.width + border.style + color.line 的組合"
+      },
+      {
+        "name": "--pactui-shadow-sm",
+        "description": "卡片微陰影"
+      },
+      {
+        "name": "--pactui-shadow-md",
+        "description": "浮動選單、Composer"
+      },
+      {
+        "name": "--pactui-shadow-lg",
+        "description": "抽屜、對話框"
+      }
+    ]
+  },
+  "themes": [
+    {
+      "id": "light",
+      "name": "簡潔淺色",
+      "base": "light",
+      "description": "白色 stage、暖淺灰 rail 與 sidebar、近黑主要按鈕；紫色只用在任務與執行中徽章。",
+      "contrast": {
+        "failing": 0,
+        "checked": 36
+      },
+      "tokens": {
+        "color": {
+          "bg": "#ffffff",
+          "surface": "#ffffff",
+          "surface2": "#f6f6f4",
+          "hover": "#edece9",
+          "ink": "#1f1f1e",
+          "ink2": "#62625d",
+          "line": "#e5e4e0",
+          "accent": "#1f1f1e",
+          "accentInk": "#ffffff",
+          "rail": "#f6f6f4",
+          "railInk": "#55554f",
+          "railActive": "#ffffff",
+          "mention": "#fbefc5",
+          "ok": "#2a7348",
+          "warn": "#965506",
+          "danger": "#b53229",
+          "info": "#6350cc",
+          "railActiveInk": "#1f1f1e",
+          "railHover": "#edece9",
+          "railLine": "#e2e1dd",
+          "focus": "#1f1f1e",
+          "scrim": "rgba(20, 20, 18, 0.32)",
+          "shadow": "rgba(20, 20, 18, 0.08)",
+          "task": {
+            "todo": "#62625d",
+            "inProgress": "#6350cc",
+            "blocked": "#b53229",
+            "inReview": "#965506",
+            "done": "#2a7348",
+            "cancelled": "#62625d"
+          },
+          "actor": {
+            "user": "#1f1f1e",
+            "worker": "#1f1f1e",
+            "agent": "#6350cc",
+            "system": "#62625d"
+          },
+          "syntax": {
+            "keyword": "#6350cc",
+            "string": "#2a7348",
+            "comment": "#62625d",
+            "number": "#965506",
+            "function": "#1f1f1e"
+          }
+        },
+        "radius": {
+          "sm": "8px",
+          "md": "12px",
+          "lg": "16px",
+          "full": "999px"
+        },
+        "border": {
+          "style": "solid",
+          "width": "1px"
+        },
+        "font": {
+          "ui": "\"Inter\", \"Noto Sans TC\", \"PingFang TC\", \"Microsoft JhengHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+          "mono": "\"JetBrains Mono\", \"Cascadia Code\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "display": "Georgia, \"Noto Serif TC\", \"Songti TC\", serif"
+        },
+        "density": 1,
+        "motion": {
+          "fast": "120ms",
+          "normal": "200ms"
+        }
+      }
+    },
+    {
+      "id": "dark",
+      "name": "簡潔深色",
+      "base": "dark",
+      "description": "深灰 stage 與 sidebar、淺色主要按鈕；狀態色提高明度以維持對比。",
+      "contrast": {
+        "failing": 0,
+        "checked": 40
+      },
+      "tokens": {
+        "color": {
+          "bg": "#141414",
+          "surface": "#1c1c1c",
+          "surface2": "#181818",
+          "hover": "#272727",
+          "ink": "#ececea",
+          "ink2": "#a6a6a2",
+          "line": "#2e2e2d",
+          "accent": "#ececea",
+          "accentInk": "#141414",
+          "rail": "#181818",
+          "railInk": "#bdbdb9",
+          "railActive": "#2c2c2c",
+          "mention": "#4a3f17",
+          "ok": "#5fc68a",
+          "warn": "#f0b44c",
+          "danger": "#f2786e",
+          "info": "#a99bff",
+          "railActiveInk": "#ffffff",
+          "railHover": "#232323",
+          "railLine": "#2a2a29",
+          "focus": "#ececea",
+          "scrim": "rgba(0, 0, 0, 0.55)",
+          "shadow": "rgba(0, 0, 0, 0.4)",
+          "task": {
+            "todo": "#a6a6a2",
+            "inProgress": "#a99bff",
+            "blocked": "#f2786e",
+            "inReview": "#f0b44c",
+            "done": "#5fc68a",
+            "cancelled": "#a6a6a2"
+          },
+          "actor": {
+            "user": "#ececea",
+            "worker": "#ececea",
+            "agent": "#a99bff",
+            "system": "#a6a6a2"
+          },
+          "syntax": {
+            "keyword": "#a99bff",
+            "string": "#5fc68a",
+            "comment": "#a6a6a2",
+            "number": "#f0b44c",
+            "function": "#ececea"
+          }
+        },
+        "radius": {
+          "sm": "8px",
+          "md": "12px",
+          "lg": "16px",
+          "full": "999px"
+        },
+        "border": {
+          "style": "solid",
+          "width": "1px"
+        },
+        "font": {
+          "ui": "\"Inter\", \"Noto Sans TC\", \"PingFang TC\", \"Microsoft JhengHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+          "mono": "\"JetBrains Mono\", \"Cascadia Code\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "display": "Georgia, \"Noto Serif TC\", \"Songti TC\", serif"
+        },
+        "density": 1,
+        "motion": {
+          "fast": "120ms",
+          "normal": "200ms"
+        }
+      }
+    },
+    {
+      "id": "high-contrast",
+      "name": "高對比",
+      "base": "dark",
+      "description": "純黑底、白色邊框、黃色主要動作、直角，整體放大 8%。",
+      "contrast": {
+        "failing": 0,
+        "checked": 36
+      },
+      "tokens": {
+        "color": {
+          "bg": "#000000",
+          "surface": "#000000",
+          "surface2": "#0d0d0d",
+          "hover": "#262626",
+          "ink": "#ffffff",
+          "ink2": "#e0e0e0",
+          "line": "#ffffff",
+          "accent": "#ffd400",
+          "accentInk": "#000000",
+          "rail": "#000000",
+          "railInk": "#ffffff",
+          "railActive": "#ffd400",
+          "mention": "#554400",
+          "ok": "#00e676",
+          "warn": "#ffd400",
+          "danger": "#ff7070",
+          "info": "#66ccff",
+          "railActiveInk": "#000000",
+          "railHover": "#262626",
+          "railLine": "#ffffff",
+          "focus": "#ffd400",
+          "scrim": "rgba(0, 0, 0, 0.7)",
+          "shadow": "rgba(0, 0, 0, 0)",
+          "task": {
+            "todo": "#e0e0e0",
+            "inProgress": "#66ccff",
+            "blocked": "#ff7070",
+            "inReview": "#ffd400",
+            "done": "#00e676",
+            "cancelled": "#bdbdbd"
+          },
+          "actor": {
+            "user": "#ffffff",
+            "worker": "#ffd400",
+            "agent": "#66ccff",
+            "system": "#e0e0e0"
+          },
+          "syntax": {
+            "keyword": "#66ccff",
+            "string": "#00e676",
+            "comment": "#e0e0e0",
+            "number": "#ffd400",
+            "function": "#ffffff"
+          }
+        },
+        "radius": {
+          "sm": "0px",
+          "md": "0px",
+          "lg": "0px",
+          "full": "0px"
+        },
+        "border": {
+          "style": "solid",
+          "width": "1px"
+        },
+        "font": {
+          "ui": "\"Inter\", \"Noto Sans TC\", \"PingFang TC\", \"Microsoft JhengHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+          "mono": "\"JetBrains Mono\", \"Cascadia Code\", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          "display": "\"Inter\", \"Noto Sans TC\", \"PingFang TC\", \"Microsoft JhengHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "density": 1.08,
+        "motion": {
+          "fast": "100ms",
+          "normal": "160ms"
+        }
+      }
+    }
+  ]
+}

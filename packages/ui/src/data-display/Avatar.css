@@ -1,0 +1,47 @@
+@layer pactui-ui {
+  .pui-avatar {
+    --pui-av: 24px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--pui-av);
+    height: var(--pui-av);
+    overflow: hidden;
+    border: var(--pactui-border-width) var(--pactui-border-style) var(--pactui-color-line);
+    border-radius: 50%;
+    background: var(--pactui-color-surface2);
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: calc(var(--pui-av) * 0.44);
+    font-weight: 600;
+    line-height: 1;
+    user-select: none;
+  }
+
+  .pui-avatar[data-size="xs"] {
+    --pui-av: 20px;
+  }
+
+  .pui-avatar[data-size="md"] {
+    --pui-av: 32px;
+  }
+
+  .pui-avatar[data-size="lg"] {
+    --pui-av: 40px;
+  }
+
+  .pui-avatar[data-kind="worker"] {
+    border-color: var(--pactui-color-accent);
+    border-radius: calc(var(--pactui-radius-sm) * 0.7);
+    background: var(--pactui-color-accent);
+    color: var(--pactui-color-accent-ink);
+  }
+
+  .pui-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}

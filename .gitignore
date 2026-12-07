@@ -13,3 +13,7 @@ test-results/
 playwright-report/
 .DS_Store
 .claude/worktrees/
+
+# apps/web: the data layer source and the (secret-free) mock mode file are not runtime data / secrets
+!apps/web/src/data/
+!apps/web/.env.mock

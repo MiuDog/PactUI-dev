@@ -1,0 +1,106 @@
+@layer pactui-ui {
+  .pui-kanban-col {
+    --pui-col-tone: var(--pactui-color-task-todo);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--pactui-space-2);
+    border: var(--pactui-border-width) var(--pactui-border-style) transparent;
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface2);
+    transition:
+      border-color var(--pactui-motion-fast) ease,
+      background-color var(--pactui-motion-fast) ease;
+  }
+
+  .pui-kanban-col[data-status="in_progress"] {
+    --pui-col-tone: var(--pactui-color-task-in-progress);
+  }
+
+  .pui-kanban-col[data-status="blocked"] {
+    --pui-col-tone: var(--pactui-color-task-blocked);
+  }
+
+  .pui-kanban-col[data-status="in_review"] {
+    --pui-col-tone: var(--pactui-color-task-in-review);
+  }
+
+  .pui-kanban-col[data-status="done"] {
+    --pui-col-tone: var(--pactui-color-task-done);
+  }
+
+  .pui-kanban-col[data-status="cancelled"] {
+    --pui-col-tone: var(--pactui-color-task-cancelled);
+  }
+
+  .pui-kanban-col[data-drop="active"] {
+    border-color: color-mix(in srgb, var(--pui-col-tone) 55%, transparent);
+    background: color-mix(in srgb, var(--pui-col-tone) 7%, var(--pactui-color-surface2));
+  }
+
+  .pui-kanban-col[data-drop="rejected"] {
+    border-color: color-mix(in srgb, var(--pactui-color-danger) 50%, transparent);
+    border-style: dashed;
+  }
+
+  .pui-kanban-col__head {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-height: 28px;
+    padding: var(--pactui-space-1) var(--pactui-space-1) var(--pactui-space-2);
+  }
+
+  .pui-kanban-col__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pui-col-tone);
+    flex: none;
+  }
+
+  .pui-kanban-col__title {
+    margin: 0;
+    font-size: calc(var(--pactui-text-md) * 0.93);
+    font-weight: 650;
+  }
+
+  .pui-kanban-col__count {
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pui-kanban-col__action {
+    margin-left: auto;
+    display: inline-flex;
+  }
+
+  .pui-kanban-col__list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--pactui-space-2);
+    min-height: 64px;
+    overflow-y: auto;
+    /* room for the card focus ring (2px outline + 2px offset) inside the scroll box */
+    padding: 4px;
+    margin: -4px;
+  }
+
+  .pui-kanban-col__empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 64px;
+    border: var(--pactui-border-width) dashed var(--pactui-color-line);
+    border-radius: var(--pactui-radius-sm);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-kanban-col__footer {
+    padding-top: var(--pactui-space-2);
+  }
+}

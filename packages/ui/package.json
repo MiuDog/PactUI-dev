@@ -1,0 +1,48 @@
+{
+  "name": "@pactui/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "PactUI component library. Every component has a sibling *.meta.ts (semantic reference for agents).",
+  "exports": {
+    ".": { "types": "./src/index.ts", "default": "./src/index.ts" },
+    "./meta": { "types": "./src/meta/index.ts", "default": "./src/meta/index.ts" },
+    "./styles.css": "./src/styles/base.css"
+  },
+  "sideEffects": ["**/*.css"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint:tokens": "node scripts/lint-tokens.mjs src",
+    "catalog:build": "tsx scripts/build-catalog.ts"
+  },
+  "dependencies": {
+    "@pactui/tokens": "workspace:*",
+    "lucide-react": "^1.88.0",
+    "radix-ui": "^1.8.3",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,81 @@
+@layer pactui-ui {
+  .pui-search {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    height: var(--pactui-control-height);
+    padding: 0 var(--pactui-space-2) 0 var(--pactui-space-3);
+    border: var(--pactui-border-width) var(--pactui-border-style) var(--pactui-color-line);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink2);
+    transition: border-color var(--pactui-motion-fast) ease;
+  }
+
+  .pui-search:focus-within {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: 0;
+    border-color: var(--pactui-color-focus);
+  }
+
+  .pui-search__icon {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+
+  .pui-search__input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+  }
+
+  .pui-search__input::placeholder {
+    color: var(--pactui-color-ink2);
+    opacity: 0.9;
+  }
+
+  .pui-search__input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .pui-search__clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pactui-color-ink2);
+    cursor: pointer;
+  }
+
+  .pui-search__clear:hover {
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-search__clear svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (pointer: coarse) {
+    .pui-search {
+      height: 44px;
+    }
+
+    .pui-search__input {
+      font-size: max(16px, var(--pactui-text-md));
+    }
+  }
+}

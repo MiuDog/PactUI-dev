@@ -1,0 +1,39 @@
+@layer pactui-ui {
+  .pui-progress {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+  }
+
+  .pui-progress__track {
+    flex: 1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--pactui-radius-full);
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-progress__bar {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pactui-color-accent);
+    transition: width var(--pactui-motion-normal) ease;
+  }
+
+  .pui-progress__track[data-tone="ok"] .pui-progress__bar {
+    background: var(--pactui-color-ok);
+  }
+
+  .pui-progress__track[data-tone="info"] .pui-progress__bar {
+    background: var(--pactui-color-info);
+  }
+
+  .pui-progress__value {
+    min-width: 3ch;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}

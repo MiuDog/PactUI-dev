@@ -14,6 +14,8 @@
     "dev:web": "pnpm --filter @pactui/web dev",
     "dev:catalog": "pnpm --filter @pactui/catalog dev",
     "seed:dev": "pnpm --filter @pactui/server seed:dev",
-    "docker:build": "docker build -f docker/Dockerfile -t pactui:dev ."
+    "docker:build": "docker build -f docker/Dockerfile -t pactui:dev .",
+    "catalog:build": "pnpm --filter @pactui/ui catalog:build",
+    "lint:tokens": "pnpm -r --if-present run lint:tokens"
   }
 }

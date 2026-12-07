@@ -1,0 +1,256 @@
+@layer pactui-ui {
+  .pui-composer {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--pactui-space-2);
+    width: 100%;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: var(--pactui-space-3) var(--pactui-space-3) var(--pactui-space-2) var(--pactui-space-4);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-lg);
+    background: var(--pactui-color-surface);
+    box-shadow: var(--pactui-shadow-sm);
+    transition:
+      border-color var(--pactui-motion-fast) ease,
+      box-shadow var(--pactui-motion-fast) ease;
+  }
+
+  .pui-composer:focus-within {
+    border-color: color-mix(in srgb, var(--pactui-color-ink2) 55%, var(--pactui-color-line));
+    box-shadow: var(--pactui-shadow-md);
+  }
+
+  .pui-composer[data-disabled] {
+    opacity: 0.6;
+  }
+
+  .pui-composer__input {
+    display: block;
+    width: 100%;
+    min-height: 1.5em;
+    padding: var(--pactui-space-1) 0;
+    border: 0;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+    line-height: 1.55;
+  }
+
+  .pui-composer__input::placeholder {
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-composer__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    min-width: 0;
+  }
+
+  .pui-composer__tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--pactui-radius-sm);
+    background: transparent;
+    color: var(--pactui-color-ink2);
+    cursor: pointer;
+  }
+
+  .pui-composer__tool:hover:not(:disabled) {
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-composer__tool svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .pui-composer__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pactui-space-1);
+    min-width: 0;
+    margin-left: var(--pactui-space-1);
+  }
+
+  .pui-composer__grow {
+    flex: 1;
+  }
+
+  .pui-composer__send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    margin-left: var(--pactui-space-1);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--pactui-color-accent);
+    color: var(--pactui-color-accent-ink);
+    cursor: pointer;
+    transition:
+      opacity var(--pactui-motion-fast) ease,
+      transform var(--pactui-motion-fast) ease;
+  }
+
+  .pui-composer__send svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pui-composer__send:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  .pui-composer__send:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .pui-composer__suggest {
+    position: absolute;
+    left: var(--pactui-space-3);
+    bottom: calc(100% + var(--pactui-space-2));
+    z-index: 30;
+    width: min(360px, calc(100% - var(--pactui-space-6)));
+    max-height: 280px;
+    margin: 0;
+    padding: var(--pactui-space-1);
+    overflow: auto;
+    list-style: none;
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface);
+    box-shadow: var(--pactui-shadow-md);
+    animation: pui-pop-in var(--pactui-motion-fast) ease-out;
+  }
+
+  .pui-composer__option {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-height: var(--pactui-control-height);
+    padding: 0 var(--pactui-space-2);
+    border-radius: var(--pactui-radius-sm);
+    cursor: pointer;
+  }
+
+  .pui-composer__option[aria-selected="true"] {
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-composer__option-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--pactui-color-surface2);
+    color: var(--pactui-color-ink2);
+    flex: none;
+  }
+
+  .pui-composer__option-icon[data-kind="worker"] {
+    border-radius: calc(var(--pactui-radius-sm) * 0.6);
+    background: var(--pactui-color-accent);
+    color: var(--pactui-color-accent-ink);
+  }
+
+  .pui-composer__option-icon svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .pui-composer__option-label {
+    font-weight: 500;
+  }
+
+  .pui-composer__option-desc {
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-composer__atts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pactui-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pui-composer__att {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    max-width: 240px;
+    height: 26px;
+    padding: 0 var(--pactui-space-1) 0 var(--pactui-space-2);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-composer__att[data-status="error"] {
+    border-color: var(--pactui-color-danger);
+    color: var(--pactui-color-danger);
+  }
+
+  .pui-composer__att svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+
+  .pui-composer__att-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-composer__att button {
+    display: inline-flex;
+    padding: 2px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pactui-color-ink2);
+    cursor: pointer;
+  }
+
+  @media (pointer: coarse) {
+    .pui-composer__tool {
+      width: 44px;
+      height: 44px;
+    }
+
+    .pui-composer__send {
+      width: 44px;
+      height: 44px;
+    }
+
+    .pui-composer__input {
+      font-size: max(16px, var(--pactui-text-md));
+    }
+  }
+}

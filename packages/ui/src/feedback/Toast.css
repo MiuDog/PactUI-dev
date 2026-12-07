@@ -1,0 +1,122 @@
+@layer pactui-ui {
+  .pui-toast-stack {
+    position: fixed;
+    right: var(--pactui-space-4);
+    bottom: var(--pactui-space-4);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--pactui-space-2);
+    pointer-events: none;
+  }
+
+  .pui-toast {
+    --pui-tone: var(--pactui-color-ink2);
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pactui-space-2);
+    width: min(380px, calc(100vw - 32px));
+    padding: var(--pactui-space-3);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+    box-shadow: var(--pactui-shadow-md);
+    pointer-events: auto;
+    animation: pui-pop-in var(--pactui-motion-normal) ease-out;
+  }
+
+  .pui-toast[data-tone="ok"] {
+    --pui-tone: var(--pactui-color-ok);
+  }
+
+  .pui-toast[data-tone="warn"] {
+    --pui-tone: var(--pactui-color-warn);
+  }
+
+  .pui-toast[data-tone="danger"] {
+    --pui-tone: var(--pactui-color-danger);
+    border-color: color-mix(in srgb, var(--pactui-color-danger) 40%, var(--pactui-color-line));
+  }
+
+  .pui-toast[data-tone="info"] {
+    --pui-tone: var(--pactui-color-info);
+  }
+
+  .pui-toast__icon {
+    display: inline-flex;
+    margin-top: 1px;
+    color: var(--pui-tone);
+  }
+
+  .pui-toast__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pui-toast__body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pui-toast__title {
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .pui-toast__desc {
+    margin-top: 2px;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    line-height: 1.45;
+  }
+
+  .pui-toast__action {
+    flex: none;
+    padding: 2px var(--pactui-space-2);
+    border: 0;
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+    font-size: var(--pactui-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .pui-toast__close {
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
+    border: 0;
+    border-radius: var(--pactui-radius-sm);
+    background: transparent;
+    color: var(--pactui-color-ink2);
+    cursor: pointer;
+  }
+
+  .pui-toast__close:hover {
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-toast__close svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  @media (max-width: 640px) {
+    .pui-toast-stack {
+      right: var(--pactui-space-2);
+      left: var(--pactui-space-2);
+      bottom: calc(var(--pactui-space-2) + 64px + env(safe-area-inset-bottom));
+      align-items: stretch;
+    }
+
+    .pui-toast {
+      width: auto;
+    }
+  }
+}
