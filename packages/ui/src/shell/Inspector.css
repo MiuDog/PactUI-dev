@@ -27,6 +27,27 @@
     flex: 1;
   }
 
+  /* Tabs fill the header and shrink so 3–4 short labels fit in 280px. */
+  .pui-inspector__head > .pui-tabs {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pui-inspector__head > .pui-tabs + .pui-inspector__grow {
+    display: none;
+  }
+
+  .pui-inspector__head > .pui-tabs .pui-tabs__list {
+    align-self: stretch;
+  }
+
+  .pui-inspector__head > .pui-tabs .pui-tabs__trigger {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 var(--pactui-space-2);
+    font-size: var(--pactui-text-sm);
+  }
+
   .pui-inspector__body {
     display: flex;
     flex: 1;
