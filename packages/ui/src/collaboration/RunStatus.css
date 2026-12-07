@@ -1,0 +1,69 @@
+@layer pactui-ui {
+  .pui-run-status--plain {
+    --pui-tone: var(--pactui-color-ink2);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--pui-tone);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-run-status--plain[data-tone="ok"] {
+    --pui-tone: var(--pactui-color-ok);
+  }
+
+  .pui-run-status--plain[data-tone="warn"] {
+    --pui-tone: var(--pactui-color-warn);
+  }
+
+  .pui-run-status--plain[data-tone="danger"] {
+    --pui-tone: var(--pactui-color-danger);
+  }
+
+  .pui-run-status--plain[data-tone="info"] {
+    --pui-tone: var(--pactui-color-info);
+  }
+
+  .pui-run-status__dot {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pui-tone);
+    flex: none;
+  }
+
+  .pui-run-status[data-status="running"] .pui-run-status__dot::after,
+  .pui-run-status[data-status="running"] .pui-badge__dot {
+    animation: pui-pulse 1.6s ease-out infinite;
+  }
+
+  .pui-run-status[data-status="running"] .pui-run-status__dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: inherit;
+  }
+
+  @keyframes pui-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--pactui-color-info) 50%, transparent);
+    }
+
+    70% {
+      box-shadow: 0 0 0 5px transparent;
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pui-run-status[data-status="running"] .pui-run-status__dot::after,
+    .pui-run-status[data-status="running"] .pui-badge__dot {
+      animation: none;
+    }
+  }
+}

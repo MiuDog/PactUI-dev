@@ -1,0 +1,62 @@
+@layer pactui-ui {
+  .pui-presence {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .pui-presence__item {
+    position: relative;
+    display: inline-flex;
+    margin-left: -6px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--pactui-color-bg);
+  }
+
+  .pui-presence__item:first-child {
+    margin-left: 0;
+  }
+
+  .pui-presence__item[data-idle] {
+    opacity: 0.55;
+  }
+
+  .pui-presence__item .pui-avatar[data-kind="worker"] {
+    border-radius: calc(var(--pactui-radius-sm) * 0.7);
+  }
+
+  .pui-presence__dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 7px;
+    height: 7px;
+    border: 1.5px solid var(--pactui-color-bg);
+    border-radius: 50%;
+    background: var(--pactui-color-ok);
+  }
+
+  .pui-presence__item[data-idle] .pui-presence__dot {
+    background: var(--pactui-color-ink2);
+  }
+
+  .pui-presence__more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: -6px;
+    padding: 0 4px;
+    border-radius: var(--pactui-radius-full);
+    background: var(--pactui-color-surface2);
+    box-shadow: 0 0 0 2px var(--pactui-color-bg);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-xs);
+    font-weight: 600;
+  }
+
+  .pui-presence__more[data-size="sm"] {
+    height: 24px;
+    min-width: 24px;
+  }
+}

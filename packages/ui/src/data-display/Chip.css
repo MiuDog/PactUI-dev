@@ -1,0 +1,86 @@
+@layer pactui-ui {
+  .pui-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    height: calc(24px * var(--pactui-density));
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-full);
+    background: var(--pactui-color-surface2);
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-sm);
+    line-height: 1;
+    flex: none;
+  }
+
+  .pui-chip[data-selected] {
+    border-color: var(--pactui-color-ink);
+    background: var(--pactui-color-surface);
+    font-weight: 600;
+  }
+
+  .pui-chip__main {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    min-width: 0;
+    height: 100%;
+    padding: 0 var(--pactui-space-2);
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  .pui-chip[data-clickable] .pui-chip__main {
+    cursor: pointer;
+  }
+
+  .pui-chip[data-clickable]:hover {
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-chip__icon {
+    display: inline-flex;
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-chip__icon svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .pui-chip__text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-chip__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 2px;
+    margin-left: -4px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pactui-color-ink2);
+    cursor: pointer;
+  }
+
+  .pui-chip__remove:hover {
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-chip__remove svg {
+    width: 12px;
+    height: 12px;
+  }
+}

@@ -1,0 +1,219 @@
+@layer pactui-ui {
+  .pui-shell {
+    container: pactui-shell / inline-size;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--pactui-color-bg);
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+    line-height: 1.5;
+  }
+
+  .pui-shell__banner {
+    flex: none;
+  }
+
+  .pui-shell__frame {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .pui-shell__rail {
+    display: flex;
+    flex: none;
+    width: 56px;
+    min-height: 0;
+  }
+
+  .pui-shell__sidebar {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--pui-sb-w, 248px);
+    min-height: 0;
+    background: var(--pactui-color-surface2);
+    border-left: var(--pactui-border-width) var(--pactui-border-style) var(--pactui-color-rail-line);
+    border-right: var(--pactui-border);
+    outline: none;
+  }
+
+  .pui-shell__stage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--pactui-color-bg);
+  }
+
+  .pui-shell__inspector {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--pui-insp-w, 300px);
+    min-height: 0;
+    background: var(--pactui-color-surface);
+    border-left: var(--pactui-border);
+    outline: none;
+  }
+
+  .pui-shell[data-inspector-docked="closed"] .pui-shell__inspector,
+  .pui-shell[data-inspector-docked="closed"] .pui-shell__resizer[data-edge="inspector"] {
+    display: none;
+  }
+
+  /* resizers */
+  .pui-shell__resizer {
+    position: relative;
+    z-index: 6;
+    flex: none;
+    width: 0;
+    outline: none;
+  }
+
+  .pui-shell__resizer::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    width: 6px;
+    cursor: col-resize;
+    transition: background-color var(--pactui-motion-fast) ease;
+  }
+
+  .pui-shell__resizer:hover::before,
+  .pui-shell__resizer:focus-visible::before {
+    background: color-mix(in srgb, var(--pactui-color-focus) 45%, transparent);
+  }
+
+  .pui-shell__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    display: none;
+    background: var(--pactui-color-scrim);
+    animation: pui-fade-in var(--pactui-motion-normal) ease-out;
+  }
+
+  .pui-shell__tabs {
+    display: none;
+  }
+
+  /* ---------- 901–1180: inspector becomes an overlay ---------- */
+  @container pactui-shell (max-width: 1180px) {
+    .pui-shell__resizer[data-edge="inspector"] {
+      display: none;
+    }
+
+    .pui-shell[data-inspector-docked] .pui-shell__inspector {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      display: flex;
+      width: min(340px, 92%);
+      box-shadow: var(--pactui-shadow-lg);
+      transform: translateX(105%);
+      visibility: hidden;
+      transition:
+        transform var(--pactui-motion-normal) ease,
+        visibility 0s linear var(--pactui-motion-normal);
+    }
+
+    .pui-shell[data-inspector-docked][data-inspector-open] .pui-shell__inspector {
+      transform: none;
+      visibility: visible;
+      transition: transform var(--pactui-motion-normal) ease;
+    }
+
+    .pui-shell[data-inspector-open] .pui-shell__scrim {
+      display: block;
+    }
+  }
+
+  /* ---------- 641–900: sidebar also becomes an overlay ---------- */
+  @container pactui-shell (max-width: 900px) {
+    .pui-shell__resizer[data-edge="sidebar"] {
+      display: none;
+    }
+
+    .pui-shell__sidebar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 56px;
+      z-index: 20;
+      width: min(288px, 86%);
+      border-left: 0;
+      box-shadow: var(--pactui-shadow-lg);
+      transform: translateX(-110%);
+      visibility: hidden;
+      transition:
+        transform var(--pactui-motion-normal) ease,
+        visibility 0s linear var(--pactui-motion-normal);
+    }
+
+    .pui-shell[data-sidebar-open] .pui-shell__sidebar {
+      transform: none;
+      visibility: visible;
+      transition: transform var(--pactui-motion-normal) ease;
+    }
+
+    .pui-shell[data-sidebar-open] .pui-shell__scrim {
+      display: block;
+    }
+  }
+
+  /* ---------- ≤ 640: bottom tabs, left drawer, bottom-sheet inspector ---------- */
+  @container pactui-shell (max-width: 640px) {
+    .pui-shell__rail {
+      display: none;
+    }
+
+    .pui-shell__sidebar {
+      left: 0;
+      width: min(320px, 86%);
+      border-radius: 0 var(--pactui-radius-lg) var(--pactui-radius-lg) 0;
+    }
+
+    .pui-shell[data-inspector-docked] .pui-shell__inspector {
+      top: auto;
+      left: 0;
+      width: auto;
+      height: 72%;
+      border-left: 0;
+      border-top: var(--pactui-border);
+      border-radius: var(--pactui-radius-lg) var(--pactui-radius-lg) 0 0;
+      transform: translateY(105%);
+    }
+
+    .pui-shell[data-inspector-docked] .pui-shell__inspector::before {
+      content: "";
+      align-self: center;
+      flex: none;
+      width: 36px;
+      height: 4px;
+      margin-top: var(--pactui-space-2);
+      border-radius: var(--pactui-radius-full);
+      background: var(--pactui-color-line);
+    }
+
+    .pui-shell[data-has-tabs] .pui-shell__tabs {
+      display: block;
+      flex: none;
+      border-top: var(--pactui-border);
+      background: var(--pactui-color-surface);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
+}

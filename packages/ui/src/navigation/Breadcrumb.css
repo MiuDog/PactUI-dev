@@ -1,0 +1,48 @@
+@layer pactui-ui {
+  .pui-breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--pactui-color-ink2);
+    font-size: calc(var(--pactui-text-md) * 0.82);
+    line-height: 1.4;
+  }
+
+  .pui-breadcrumb li {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .pui-breadcrumb a,
+  .pui-breadcrumb button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    border-radius: var(--pactui-radius-sm);
+  }
+
+  .pui-breadcrumb a:hover,
+  .pui-breadcrumb button:hover {
+    color: var(--pactui-color-ink);
+    text-decoration: underline;
+  }
+
+  .pui-breadcrumb__sep {
+    padding: 0 var(--pactui-space-1);
+    opacity: 0.7;
+  }
+
+  .pui-breadcrumb span[aria-current] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

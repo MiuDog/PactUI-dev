@@ -1,0 +1,85 @@
+@layer pactui-ui {
+  .pui-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pactui-space-2);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-checkbox[data-disabled] {
+    opacity: 0.55;
+  }
+
+  .pui-checkbox__box-wrap {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    margin-top: 0.15em;
+  }
+
+  .pui-checkbox__input {
+    position: absolute;
+    inset: -6px;
+    width: calc(100% + 12px);
+    height: calc(100% + 12px);
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .pui-checkbox__box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: var(--pactui-border-width) var(--pactui-border-style) color-mix(in srgb, var(--pactui-color-ink2) 60%, var(--pactui-color-line));
+    border-radius: calc(var(--pactui-radius-sm) / 2);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-accent-ink);
+    transition: background-color var(--pactui-motion-fast) ease;
+  }
+
+  .pui-checkbox__box svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 3;
+  }
+
+  .pui-checkbox__input:checked + .pui-checkbox__box,
+  .pui-checkbox__input:indeterminate + .pui-checkbox__box {
+    background: var(--pactui-color-accent);
+    border-color: var(--pactui-color-accent);
+  }
+
+  .pui-checkbox__input:focus-visible + .pui-checkbox__box {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: 2px;
+  }
+
+  .pui-checkbox__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .pui-checkbox__label {
+    cursor: pointer;
+  }
+
+  .pui-checkbox__desc {
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  @media (pointer: coarse) {
+    .pui-checkbox {
+      min-height: 44px;
+      align-items: center;
+    }
+
+    .pui-checkbox__box-wrap {
+      margin-top: 0;
+    }
+  }
+}

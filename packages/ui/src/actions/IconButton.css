@@ -1,0 +1,86 @@
+@layer pactui-ui {
+  .pui-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: calc(var(--pactui-control-height) + var(--pactui-space-1) / 2);
+    height: calc(var(--pactui-control-height) + var(--pactui-space-1) / 2);
+    padding: 0;
+    border: var(--pactui-border-width) var(--pactui-border-style) var(--pactui-color-line);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    cursor: pointer;
+    transition:
+      background-color var(--pactui-motion-fast) ease,
+      color var(--pactui-motion-fast) ease,
+      transform var(--pactui-motion-fast) ease;
+  }
+
+  .pui-icon-button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pui-icon-button:hover:not(:disabled) {
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-icon-button:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .pui-icon-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .pui-icon-button[aria-pressed="true"] {
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-icon-button[data-variant="ghost"] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-icon-button[data-variant="ghost"]:hover:not(:disabled) {
+    color: var(--pactui-color-ink);
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-icon-button[data-variant="primary"] {
+    border-color: var(--pactui-color-accent);
+    background: var(--pactui-color-accent);
+    color: var(--pactui-color-accent-ink);
+  }
+
+  .pui-icon-button[data-variant="primary"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--pactui-color-accent) 86%, var(--pactui-color-bg));
+  }
+
+  .pui-icon-button[data-size="sm"] {
+    width: var(--pactui-control-height-sm);
+    height: var(--pactui-control-height-sm);
+  }
+
+  .pui-icon-button[data-size="sm"] svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pui-icon-button[data-shape="round"] {
+    border-radius: 50%;
+  }
+
+  @media (pointer: coarse) {
+    .pui-icon-button,
+    .pui-icon-button[data-size="sm"] {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+}

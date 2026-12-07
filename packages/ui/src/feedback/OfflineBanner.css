@@ -1,0 +1,49 @@
+@layer pactui-ui {
+  .pui-offline {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-height: 36px;
+    padding: var(--pactui-space-1) var(--pactui-space-4);
+    border-bottom: var(--pactui-border-width) var(--pactui-border-style) color-mix(in srgb, var(--pactui-color-danger) 30%, var(--pactui-color-line));
+    background: color-mix(in srgb, var(--pactui-color-danger) 9%, var(--pactui-color-surface));
+    color: var(--pactui-color-danger);
+    font-size: var(--pactui-text-sm);
+    font-weight: 500;
+  }
+
+  .pui-offline[data-kind="reconnecting"] {
+    border-bottom-color: color-mix(in srgb, var(--pactui-color-warn) 30%, var(--pactui-color-line));
+    background: color-mix(in srgb, var(--pactui-color-warn) 9%, var(--pactui-color-surface));
+    color: var(--pactui-color-warn);
+  }
+
+  .pui-offline > svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  .pui-offline__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pui-offline__retry {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    padding: 2px var(--pactui-space-2);
+    border: var(--pactui-border-width) var(--pactui-border-style) currentColor;
+    border-radius: var(--pactui-radius-sm);
+    background: transparent;
+    color: inherit;
+    font-size: var(--pactui-text-sm);
+    cursor: pointer;
+  }
+
+  .pui-offline__retry svg {
+    width: 13px;
+    height: 13px;
+  }
+}

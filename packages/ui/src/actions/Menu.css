@@ -1,0 +1,86 @@
+@layer pactui-ui {
+  .pui-menu {
+    z-index: 70;
+    min-width: 200px;
+    max-width: 320px;
+    padding: var(--pactui-space-1);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+    box-shadow: var(--pactui-shadow-md);
+    animation: pui-pop-in var(--pactui-motion-fast) ease-out;
+  }
+
+  .pui-menu__item {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-height: var(--pactui-control-height);
+    padding: 0 var(--pactui-space-2);
+    border-radius: var(--pactui-radius-sm);
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+  }
+
+  .pui-menu__item[data-highlighted] {
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-menu__item[data-disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .pui-menu__item[data-danger] {
+    color: var(--pactui-color-danger);
+  }
+
+  .pui-menu__icon {
+    display: inline-flex;
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-menu__item[data-danger] .pui-menu__icon {
+    color: inherit;
+  }
+
+  .pui-menu__icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pui-menu__text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-menu__shortcut {
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-xs);
+  }
+
+  .pui-menu__label {
+    padding: var(--pactui-space-2) var(--pactui-space-2) var(--pactui-space-1);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-menu__sep {
+    height: 1px;
+    margin: var(--pactui-space-1) 0;
+    background: var(--pactui-color-line);
+  }
+
+  @media (pointer: coarse) {
+    .pui-menu__item {
+      min-height: 44px;
+    }
+  }
+}

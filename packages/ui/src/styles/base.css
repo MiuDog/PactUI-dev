@@ -1,0 +1,130 @@
+/*
+ * PactUI base layer. Import once at the app root: `import "@pactui/ui/styles.css"`.
+ * Layer order: base < ui (components) < app (first-party screens) < theme (advancedCss, F-27 AC-6).
+ * Everything reads semantic tokens (`var(--pactui-*)`) written by `applyTheme` from @pactui/tokens.
+ */
+@layer pactui-base, pactui-ui, pactui-app, pactui-theme;
+
+@layer pactui-base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .pui-root,
+  :root[data-pactui-theme] body {
+    margin: 0;
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+    line-height: 1.5;
+    color: var(--pactui-color-ink);
+    background: var(--pactui-color-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  :where(button, input, textarea, select) {
+    font: inherit;
+    color: inherit;
+  }
+
+  :where(h1, h2, h3, h4, p) {
+    margin: 0;
+  }
+
+  :where(code, kbd, pre, samp) {
+    font-family: var(--pactui-font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--pactui-color-info) 24%, transparent);
+  }
+
+  .pui-visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .pui-kbd {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 var(--pactui-space-1);
+    min-width: 1.6em;
+    justify-content: center;
+    border: var(--pactui-border);
+    border-bottom-width: 2px;
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink2);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-xs);
+    line-height: 1.6;
+  }
+
+  .pui-spinner {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: pui-spin 0.7s linear infinite;
+    flex: none;
+  }
+
+  @keyframes pui-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes pui-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pui-pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+
+  @keyframes pui-highlight {
+    from {
+      background-color: color-mix(in srgb, var(--pactui-color-info) 16%, transparent);
+    }
+  }
+
+  /* Recently-updated items (realtime events) flash briefly; disabled with reduced motion. */
+  .pui-flash {
+    animation: pui-highlight 1.2s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

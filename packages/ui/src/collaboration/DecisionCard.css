@@ -1,0 +1,94 @@
+@layer pactui-ui {
+  .pui-decision {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pactui-space-2);
+    padding: var(--pactui-space-1) 0 var(--pactui-space-1) var(--pactui-space-3);
+    border-left: 3px solid var(--pactui-color-warn);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-decision[data-status="answered"] {
+    border-left-color: var(--pactui-color-ok);
+  }
+
+  .pui-decision[data-status="expired"] {
+    border-left-color: var(--pactui-color-line);
+  }
+
+  .pui-decision__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-width: 0;
+  }
+
+  .pui-decision__source {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-decision__question {
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  .pui-decision[data-status="answered"] .pui-decision__question,
+  .pui-decision[data-status="expired"] .pui-decision__question {
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-decision__context {
+    padding: var(--pactui-space-2);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface2);
+    font-family: var(--pactui-font-mono);
+    font-size: var(--pactui-text-sm);
+    overflow-x: auto;
+  }
+
+  .pui-decision__options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pactui-space-2);
+  }
+
+  .pui-decision__result {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    color: var(--pactui-color-ok);
+    font-size: var(--pactui-text-sm);
+    font-weight: 500;
+  }
+
+  .pui-decision[data-status="expired"] .pui-decision__result {
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-decision__result svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .pui-decision__by {
+    color: var(--pactui-color-ink2);
+    font-weight: 400;
+  }
+
+  .pui-decision[data-compact] {
+    gap: var(--pactui-space-1);
+  }
+
+  @media (pointer: coarse) {
+    .pui-decision__options .pui-button {
+      flex: 1 1 auto;
+    }
+  }
+}

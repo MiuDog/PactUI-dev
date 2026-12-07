@@ -1,0 +1,137 @@
+@layer pactui-ui {
+  .pui-task-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pactui-space-2);
+    padding: var(--pactui-space-2) var(--pactui-space-3) var(--pactui-space-3);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    font-size: calc(var(--pactui-text-md) * 0.95);
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    transition:
+      border-color var(--pactui-motion-fast) ease,
+      box-shadow var(--pactui-motion-fast) ease,
+      opacity var(--pactui-motion-fast) ease;
+  }
+
+  .pui-task-card:hover {
+    border-color: color-mix(in srgb, var(--pactui-color-ink2) 40%, var(--pactui-color-line));
+    box-shadow: var(--pactui-shadow-sm);
+  }
+
+  .pui-task-card[data-selected] {
+    outline: 2px solid var(--pactui-color-accent);
+    outline-offset: -1px;
+  }
+
+  .pui-task-card:focus-visible {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: 2px;
+  }
+
+  .pui-task-card[data-dragging] {
+    opacity: 0.4;
+  }
+
+  .pui-task-card[data-overlay] {
+    box-shadow: var(--pactui-shadow-lg);
+    transform: rotate(1.5deg);
+    cursor: grabbing;
+  }
+
+  .pui-task-card[data-error] {
+    border-color: color-mix(in srgb, var(--pactui-color-danger) 55%, var(--pactui-color-line));
+  }
+
+  .pui-task-card__title {
+    line-height: 1.45;
+    word-break: break-word;
+  }
+
+  .pui-task-card__num {
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pui-task-card__labels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pactui-space-1);
+  }
+
+  .pui-task-card__label {
+    padding: 1px var(--pactui-space-2);
+    border-radius: var(--pactui-radius-full);
+    background: var(--pactui-color-surface2);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-xs);
+  }
+
+  .pui-task-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-width: 0;
+  }
+
+  .pui-task-card__who {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-task-card__who-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-task-card__nobody {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: var(--pactui-border-width) dashed var(--pactui-color-line);
+    border-radius: 50%;
+    font-size: var(--pactui-text-xs);
+    flex: none;
+  }
+
+  .pui-task-card__badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--pactui-space-1);
+    margin-left: auto;
+  }
+
+  .pui-task-card__error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pactui-space-1);
+    padding: var(--pactui-space-1) var(--pactui-space-2);
+    border-radius: var(--pactui-radius-sm);
+    background: color-mix(in srgb, var(--pactui-color-danger) 10%, var(--pactui-color-surface));
+    color: var(--pactui-color-danger);
+    font-size: var(--pactui-text-sm);
+    line-height: 1.4;
+    animation: pui-pop-in var(--pactui-motion-normal) ease-out;
+  }
+
+  .pui-task-card__error svg {
+    width: 14px;
+    height: 14px;
+    margin-top: 2px;
+    flex: none;
+  }
+}

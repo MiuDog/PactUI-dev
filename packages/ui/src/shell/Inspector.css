@@ -1,0 +1,47 @@
+@layer pactui-ui {
+  .pui-inspector {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-inspector__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-height: 60px;
+    padding: var(--pactui-space-2) var(--pactui-space-3) var(--pactui-space-2) var(--pactui-space-4);
+  }
+
+  .pui-inspector__title {
+    margin: 0;
+    font-size: calc(var(--pactui-text-md) * 1.02);
+    font-weight: 700;
+  }
+
+  .pui-inspector__grow {
+    flex: 1;
+  }
+
+  .pui-inspector__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--pactui-space-3);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--pactui-space-1) var(--pactui-space-4) var(--pactui-space-5);
+  }
+
+  .pui-inspector__body[data-state="inactive"] {
+    display: none;
+  }
+
+  .pui-inspector__body:focus-visible {
+    outline-offset: -2px;
+  }
+}
