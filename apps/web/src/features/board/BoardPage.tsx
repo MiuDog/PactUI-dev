@@ -45,16 +45,19 @@ function applyFilter(tasks: Task[], filter: Filter | null, label: string | null,
 /** Opens the inspector when a card is selected, and clears the selection when it is closed (inside the Shell). */
 function InspectorSync({ selectedId, onClosed }: { selectedId: string | null; onClosed: () => void }) {
   const shell = useShell();
-  const wasVisible = useRef(shell.inspectorVisible);
+  const prev = useRef({ visible: shell.inspectorVisible, layout: shell.layout });
+  // Show the inspector for a selection, also after the layout changes (docked <-> overlay).
   useEffect(() => {
     if (selectedId) shell.showInspector();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId]);
+  }, [selectedId, shell.layout]);
+  // The user closed the inspector: drop the selection. A layout switch is not a close.
   useEffect(() => {
-    if (wasVisible.current && !shell.inspectorVisible && selectedId) onClosed();
-    wasVisible.current = shell.inspectorVisible;
+    const before = prev.current;
+    if (before.layout === shell.layout && before.visible && !shell.inspectorVisible && selectedId) onClosed();
+    prev.current = { visible: shell.inspectorVisible, layout: shell.layout };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shell.inspectorVisible]);
+  }, [shell.inspectorVisible, shell.layout]);
   return null;
 }
 

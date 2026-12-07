@@ -70,6 +70,7 @@ export const zhHant = {
     inProgressCount: "{{count}} 進行中",
     blockedCount: "{{count}} 受阻",
     progressLabel: "{{name}} 完成度",
+    loadError: "無法載入 Project",
     noProjectsTitle: "還沒有 Project",
     noProjectsBody: "建立第一個 Project，開始追蹤任務。",
     noMatchTitle: "找不到 Project",

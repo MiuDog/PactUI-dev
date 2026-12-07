@@ -273,12 +273,12 @@
     padding: var(--pactui-space-3) var(--pactui-space-4) var(--pactui-space-4);
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--pactui-space-4);
   }
 
   .web-board__col {
-    flex: 1 0 240px;
-    max-width: 360px;
-    overflow: hidden;
+    flex: 1 0 200px;
+    max-width: 320px;
   }
 
   .web-board__col--skeleton {
@@ -306,8 +306,13 @@
     display: none;
   }
 
+  .web-board[data-mobile] {
+    scroll-padding-inline: var(--pactui-space-3);
+  }
+
+  /* One column at a time; the next one peeks so swiping is discoverable. */
   .web-board[data-mobile] > .web-board__col {
-    flex: 0 0 100%;
+    flex: 0 0 calc(100% - var(--pactui-space-8));
     max-width: none;
     scroll-snap-align: start;
     scroll-snap-stop: always;
@@ -366,6 +371,9 @@
   }
 
   .web-task__blocked {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
     padding: var(--pactui-space-2) var(--pactui-space-3);
     border-left: 3px solid var(--pactui-color-task-blocked);
     border-radius: var(--pactui-radius-sm);
@@ -398,22 +406,8 @@
   }
 
   .web-task__label-input {
-    flex: 1 1 120px;
+    flex: 1 1 140px;
     min-width: 0;
-    height: var(--pactui-control-height-sm);
-    padding: 0 var(--pactui-space-2);
-    border: var(--pactui-border-width) dashed var(--pactui-color-line);
-    border-radius: var(--pactui-radius-full);
-    background: transparent;
-    color: var(--pactui-color-ink);
-    font: inherit;
-    font-size: var(--pactui-text-xs);
-  }
-
-  .web-task__label-input:focus-visible {
-    border-style: solid;
-    border-color: var(--pactui-color-focus);
-    outline: none;
   }
 
   .web-task__meta {
@@ -486,6 +480,10 @@
     font-size: var(--pactui-text-xl, var(--pactui-text-lg));
   }
 
+  .web-auth__body {
+    margin-top: var(--pactui-space-3);
+  }
+
   .web-auth__hint {
     margin: 0;
     padding: var(--pactui-space-2) var(--pactui-space-3);
@@ -549,9 +547,6 @@
   }
 
   .web-theme-option__radio {
-    position: absolute;
-    top: var(--pactui-space-3);
-    right: var(--pactui-space-3);
     margin: 0;
     accent-color: var(--pactui-color-accent);
   }

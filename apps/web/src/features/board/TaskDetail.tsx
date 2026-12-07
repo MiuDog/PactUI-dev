@@ -121,7 +121,7 @@ export function TaskDetail({ task, projectId, readOnly }: { task: Task | undefin
 
       {task.status === "blocked" && (
         <div className="web-task__blocked" role="note">
-          <AlertTriangle aria-hidden="true" />
+          <AlertTriangle aria-hidden="true" size={16} color="var(--pactui-color-task-blocked)" />
           {t("task.blocked")}
         </div>
       )}

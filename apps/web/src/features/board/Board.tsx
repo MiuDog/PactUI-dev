@@ -119,6 +119,8 @@ export function Board({ projectId, tasks, selectedId, onSelect, onAdd, readOnly 
       id,
       setTimeout(() => setErrors(({ [id]: _gone, ...rest }) => rest), 6000),
     );
+    // Drag auto-scroll may have moved the card out of view: bring it (and its reason) back.
+    requestAnimationFrame(() => document.querySelector(`[data-task-id="${id}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }));
   }, []);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -218,18 +220,31 @@ export function Board({ projectId, tasks, selectedId, onSelect, onAdd, readOnly 
     const el = scroller.current;
     if (!mobile || !el) return;
     const onScroll = () => {
-      const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
-      const s = TASK_BOARD_COLUMNS[Math.min(TASK_BOARD_COLUMNS.length - 1, Math.max(0, i))]!;
+      // The column whose left edge is nearest the scroll position (columns peek, so not width-based).
+      const cols = [...el.querySelectorAll<HTMLElement>("[data-column]")];
+      const first = cols[0]?.offsetLeft ?? 0;
+      let best: HTMLElement | undefined;
+      for (const c of cols) if (!best || Math.abs(c.offsetLeft - first - el.scrollLeft) < Math.abs(best.offsetLeft - first - el.scrollLeft)) best = c;
+      const s = (best?.dataset.column as TaskStatus | undefined) ?? TASK_BOARD_COLUMNS[0]!;
       setVisibleCol((v) => (v === s ? v : s));
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, [mobile]);
-  const showColumn = (s: TaskStatus) => {
+  const showColumn = useCallback((s: TaskStatus, instant = false) => {
     setVisibleCol(s);
-    const el = scroller.current?.querySelector<HTMLElement>(`[data-column="${s}"]`);
-    el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "start", block: "nearest" });
-  };
+    const el = scroller.current;
+    const col = el?.querySelector<HTMLElement>(`[data-column="${s}"]`);
+    const first = el?.querySelector<HTMLElement>("[data-column]");
+    if (!el || !col || !first) return;
+    const reduce = instant || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: col.offsetLeft - first.offsetLeft, behavior: reduce ? "auto" : "smooth" });
+  }, []);
+  // A deep-linked or newly selected card brings its column into view on phones.
+  const selectedStatus = selectedId ? byId.get(selectedId)?.status : undefined;
+  useEffect(() => {
+    if (mobile && selectedStatus) showColumn(selectedStatus, true);
+  }, [mobile, selectedStatus, showColumn]);
 
   const dropStateFor = (s: TaskStatus): "active" | "rejected" | null => {
     if (!active || overStatus !== s) return null;

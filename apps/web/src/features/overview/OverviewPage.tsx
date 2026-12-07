@@ -177,7 +177,7 @@ export function OverviewPage() {
       </div>
     );
   } else if (projects.error) {
-    body = <ErrorState title={t("errors.generic")} description={errorMessage(projects.error, t("errors.network"))} details={errorDetails(projects.error)} onRetry={() => void projects.refetch()} retrying={projects.isFetching} />;
+    body = <ErrorState title={t("overview.loadError")} description={errorMessage(projects.error, t("errors.network"))} details={errorDetails(projects.error)} onRetry={() => void projects.refetch()} retrying={projects.isFetching} />;
   } else if (!list.length) {
     body = (
       <EmptyState

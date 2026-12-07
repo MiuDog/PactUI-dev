@@ -1,5 +1,5 @@
 import { PactApiError } from "@pactui/sdk";
-import { Button, Card, ErrorState, Skeleton, TextField } from "@pactui/ui";
+import { Button, ErrorState, Skeleton, TextField } from "@pactui/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +21,7 @@ function AuthLayout({ title, lead, children }: { title: string; lead: string; ch
         </div>
         <h1 className="web-auth__title">{title}</h1>
         <p className="web-muted">{lead}</p>
-        <Card padding="lg">{children}</Card>
+        <div className="web-auth__body">{children}</div>
       </div>
     </main>
   );

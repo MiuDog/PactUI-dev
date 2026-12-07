@@ -68,6 +68,7 @@ export const en: Messages = {
     inProgressCount: "{{count}} in progress",
     blockedCount: "{{count}} blocked",
     progressLabel: "{{name}} progress",
+    loadError: "Could not load projects",
     noProjectsTitle: "No projects yet",
     noProjectsBody: "Create your first project to start tracking tasks.",
     noMatchTitle: "No matching projects",

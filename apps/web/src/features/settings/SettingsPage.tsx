@@ -44,10 +44,10 @@ function ThemeOption({ value, label, description, current }: { value: ThemePrefe
   const { effective } = useThemePreference();
   return (
     <label className="web-theme-option" data-current={current ? "" : undefined}>
-      <input type="radio" name="theme" value={value} checked={current} onChange={() => setThemePreference(value)} className="web-theme-option__radio" />
       <ThemeSwatch id={value === "system" ? effective : value} />
       <span className="web-theme-option__text">
         <span className="web-theme-option__label">
+          <input type="radio" name="theme" value={value} checked={current} onChange={() => setThemePreference(value)} className="web-theme-option__radio" />
           {label}
           {current && <Badge tone="ok">{t("settings.current")}</Badge>}
         </span>
@@ -85,7 +85,9 @@ function Appearance() {
       <section className="web-settings__section" aria-labelledby="motion-h">
         <h2 id="motion-h" className="web-h2">{t("settings.motion")}</h2>
         <p className="web-muted">{t("settings.motionBody")}</p>
-        <Badge tone={reduced ? "info" : "dim"}>{reduced ? t("settings.motionOn") : t("settings.motionOff")}</Badge>
+        <div>
+          <Badge tone="dim" dot>{reduced ? t("settings.motionOn") : t("settings.motionOff")}</Badge>
+        </div>
       </section>
 
       <Card title={t("settings.catalogHeading")}>
