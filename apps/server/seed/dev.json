@@ -1,0 +1,18 @@
+{
+  "orgName": "Personal",
+  "teamName": "Dev Team",
+  "owner": {
+    "email": "owner@pactui.test",
+    "displayName": "Dev Owner",
+    "password": "pactui-dev-owner"
+  },
+  "viewer": {
+    "email": "viewer@pactui.test",
+    "displayName": "Dev Viewer",
+    "password": "pactui-dev-viewer"
+  },
+  "project": {
+    "name": "PactUI demo",
+    "goal": "Ship the **M1 core**: event log, projections, board with live sync."
+  }
+}
