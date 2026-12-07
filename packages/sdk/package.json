@@ -5,16 +5,21 @@
   "type": "module",
   "license": "Apache-2.0",
   "exports": {
-    ".": { "types": "./src/index.ts", "default": "./src/index.ts" }
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@pactui/protocol": "workspace:*"
   },
   "devDependencies": {
+    "@pactui/server": "workspace:*",
+    "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
