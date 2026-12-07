@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PactUI 介面草圖</title>
+<style>
+/* VOICE: 低保真但乾淨的產品線框，給規劃與審閱用
+   IDEA: 一張看圖桌，桌上放一台 PactUI；框內是四區殼層（rail、sidebar、stage、inspector）
+   PICTURE: 框內的 PactUI 本體；裝置寬度、theme、區域標示可即時切換
+   COLOUR and TYPE: 看圖桌固定中性灰；框內只吃 theme token，預設「簡潔淺色」
+   LAYOUT: 上方工具列，下方裝置框；框內以 container query 依寬度收合各區 */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e7e7e4;color:#1d1d1b;font:15px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+.desk{padding:16px max(2vw,12px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.bar h1{font-size:20px;margin:0 6px 0 0}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{border:1px solid #9a9a95;background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;min-height:36px}
+.seg button[aria-pressed=true]{background:#1d1d1b;color:#fff;border-color:#1d1d1b}
+.lbl{font-size:13px;color:#55554f}
+.screens{display:flex;gap:2px;overflow-x:auto;margin-bottom:12px}
+.screens button{flex:none;border:0;background:transparent;border-bottom:3px solid transparent;padding:6px 10px;cursor:pointer;min-height:36px}
+.screens button[aria-pressed=true]{border-color:#1d1d1b;font-weight:700}
+.stage-wrap{display:flex;justify-content:center}
+.frame{width:100%;max-width:1440px;height:840px;border:10px solid #2b2b28;border-radius:14px;overflow:hidden;container-type:inline-size;transition:max-width .25s;position:relative}
+.frame.laptop{max-width:1080px}.frame.tablet{max-width:820px;height:1000px}
+.frame.phone{max-width:400px;height:820px;border-radius:34px;border-width:12px}
+@media (prefers-reduced-motion:reduce){.frame{transition:none}}
+.legend{max-width:1440px;margin:14px auto 0;font-size:13px;color:#55554f}
+
+/* ===== 殼層：rail | sidebar | stage | inspector ===== */
+.app{height:100%;display:grid;grid-template-columns:56px 248px minmax(0,1fr) 300px;background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:calc(14px * var(--scale));position:relative}
+.app.no-insp{grid-template-columns:56px 248px minmax(0,1fr) 0}
+.app.no-insp .insp{display:none}
+.rail{grid-column:1;background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;overflow:auto}
+.rail .logo{width:34px;height:34px;border-radius:var(--r-md);background:var(--accent);color:var(--accent-ink);display:flex;align-items:center;justify-content:center;font-weight:800;margin-bottom:6px}
+.rail .team{width:34px;height:34px;border-radius:var(--r-md);border:1px solid var(--rail-line);display:flex;align-items:center;justify-content:center;font-size:.8em;margin-bottom:8px}
+.ri{width:40px;height:40px;border:0;background:transparent;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;color:inherit;opacity:.78}
+.ri:hover{opacity:1;background:var(--rail-hover)}
+.ri[aria-current=true]{opacity:1;background:var(--rail-active);color:var(--rail-active-ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.ri .n{position:absolute;top:3px;right:2px;background:var(--danger);color:#fff;border-radius:99px;font-size:10px;padding:0 4px;line-height:15px}
+.rail hr{width:24px;border:0;border-top:1px solid var(--rail-line);margin:6px 0}
+.sb{grid-column:2;background:var(--surface2);border-right:1px var(--bs) var(--line);border-left:1px var(--bs) var(--rail-line);display:flex;flex-direction:column;overflow:hidden}
+.sbh{padding:18px 16px 10px;display:flex;align-items:center;gap:8px}
+.sbh b{font-family:var(--font-display);font-size:1.75em;font-weight:500;letter-spacing:-.01em}
+.itabs{display:flex;gap:2px;background:var(--surface2);border-radius:var(--r-sm);padding:3px}
+.itabs button{border:0;background:transparent;border-radius:calc(var(--r-sm) - 2px);padding:4px 12px;cursor:pointer;min-height:30px;color:var(--ink2)}
+.itabs button[aria-selected=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.insp .sbh b{font-family:var(--font-ui);font-size:1.02em;font-weight:700}
+.sbb{flex:1;overflow:auto;padding:4px 8px 12px}
+.st{grid-column:3;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.sth{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px var(--bs) var(--line);background:var(--bg);flex-wrap:wrap;min-height:60px}
+.sth h2{margin:0;font-size:1.12em}
+.crumb{font-size:.82em;color:var(--ink2)}
+.stb{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.insp{grid-column:4;background:var(--surface);border-left:1px var(--bs) var(--line);display:flex;flex-direction:column;overflow:hidden}
+.insp .sbb{padding:4px 14px 14px;display:flex;flex-direction:column;gap:12px}
+.grow{flex:1}
+.iconbtn{width:34px;height:34px;border:1px var(--bs) var(--line);background:var(--surface);border-radius:var(--r-sm);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.only-narrow{display:none!important}
+.scrim{display:none}
+
+/* 共用元件 */
+.card{background:var(--surface);border:1px var(--bs) var(--line);border-radius:var(--r-md);padding:12px}
+.card h3{margin:0 0 8px;font-size:.98em}
+.muted{color:var(--ink2);font-size:.88em}
+.btn{border:1px var(--bs) var(--line);background:var(--surface);border-radius:var(--r-sm);padding:5px 11px;cursor:pointer;min-height:32px}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.badge{display:inline-flex;align-items:center;font-size:.76em;padding:2px 9px;border:1px solid color-mix(in srgb,currentColor 25%,transparent);border-radius:99px;white-space:nowrap;background:color-mix(in srgb,currentColor 12%,transparent)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.danger{color:var(--danger)}.info{color:var(--info)}.dim{color:var(--ink2)}
+.item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:var(--r-sm);cursor:pointer;width:100%;border:0;background:transparent;text-align:left;min-height:34px}
+.item:hover{background:var(--hover)}
+.item.on{background:var(--hover);font-weight:600}
+.item .c{margin-left:auto;font-size:.8em;color:var(--ink2)}
+.sec{font-size:.84em;color:var(--ink2);padding:14px 8px 4px;font-weight:500}
+.search{display:flex;align-items:center;gap:6px;border:1px var(--bs) var(--line);border-radius:var(--r-sm);padding:6px 9px;background:var(--surface);color:var(--ink2);margin:0 0 6px;font-size:.9em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi b{display:block;font-size:1.55em}
+.bar2{height:6px;background:var(--surface2);border-radius:9px;margin:10px 0}.bar2 i{display:block;height:100%;background:var(--accent);border-radius:9px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:.8em;border:1px var(--bs) var(--line);border-radius:99px;padding:2px 9px;background:var(--surface2)}
+.board{display:grid;grid-template-columns:repeat(5,minmax(180px,1fr));gap:10px;overflow-x:auto;flex:1;min-height:320px}
+.col{background:var(--surface2);border-radius:var(--r-md);padding:8px;display:flex;flex-direction:column;gap:8px}
+.col h4{margin:0;font-size:.84em;display:flex;justify-content:space-between;padding:2px 4px}
+.tk{background:var(--surface);border:1px var(--bs) var(--line);border-radius:var(--r-sm);padding:9px;font-size:.9em;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left}
+.tk.on{outline:2px solid var(--accent)}
+.tk .badge{align-self:flex-start}
+.who{display:inline-flex;align-items:center;gap:6px;font-size:.82em;color:var(--ink2)}
+.av{width:20px;height:20px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:.7em;color:var(--ink);flex:none}
+.av.w{border-radius:5px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.dec{border-left:3px solid var(--warn);padding:2px 0 2px 10px;display:flex;flex-direction:column;gap:6px}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.tx{display:flex;flex-direction:column;gap:10px;max-width:820px;width:100%;margin:0 auto}
+.msg{display:flex;gap:10px}
+.bubble{flex:1;background:var(--surface);border:1px var(--bs) var(--line);border-radius:var(--r-md);padding:8px 10px}
+.tool{border:1px var(--bs) var(--line);border-radius:var(--r-sm);font-family:var(--font-mono);font-size:.82em;background:var(--surface)}
+.tool .h{padding:6px 10px;display:flex;gap:8px;align-items:center}
+.tool .h+div{border-top:1px var(--bs) var(--line)}
+.diff{padding:6px 10px;white-space:pre;overflow-x:auto;line-height:1.45}
+.add{color:var(--ok)}
+.prompt{padding:8px 16px 14px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.comp{border:1px var(--bs) var(--line);border-radius:calc(var(--r-md) + 4px);padding:12px 14px 8px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.04);display:flex;flex-direction:column;gap:10px;max-width:860px;width:100%;margin:0 auto}
+.comp .ph2{color:var(--ink2);min-height:24px}
+.comp .ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.send{width:34px;height:34px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center}
+.mention{background:var(--mention);border-radius:4px;padding:0 3px}
+.chat{display:flex;flex-direction:column;gap:14px;max-width:860px;width:100%;margin:0 auto}
+.cm{display:flex;gap:12px}.cm .av{width:34px;height:34px;font-size:.85em}
+.cm .meta{display:flex;gap:8px;align-items:baseline}.cm .meta span{font-size:.82em;color:var(--ink2)}
+.sys{text-align:center;font-size:.84em;color:var(--ink2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--info);margin-left:auto;flex:none}
+.list{display:flex;flex-direction:column}
+.li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px var(--bs) var(--line)}
+.li:last-child{border-bottom:0}
+.swap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.swap>div{border:1px dashed var(--line);border-radius:var(--r-sm);padding:8px;background:var(--surface2)}
+.swap>.keep{border-style:solid;background:var(--surface)}
+.tl{border-left:2px solid var(--line);margin-left:4px;padding-left:12px;display:flex;flex-direction:column;gap:8px;font-size:.85em}
+code{font-family:var(--font-mono);font-size:.9em}
+table{width:100%;border-collapse:collapse;font-size:.88em}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px var(--bs) var(--line);vertical-align:top}
+th{color:var(--ink2);font-weight:500}
+.tw{overflow-x:auto}
+.code{font-family:var(--font-mono);font-size:.8em;background:var(--surface2);border:1px var(--bs) var(--line);border-radius:var(--r-sm);padding:8px;white-space:pre;overflow:auto}
+textarea.code{width:100%;min-height:170px;resize:vertical;color:var(--ink)}
+.sw{display:inline-flex;gap:3px;vertical-align:middle}
+.sw i{width:18px;height:18px;border-radius:4px;border:1px solid rgba(127,127,127,.4)}
+.check{color:var(--ok)}
+.slotmap{display:grid;grid-template-columns:44px 1fr 2.4fr 1.2fr;gap:6px;height:120px}
+.slotmap div{border:1px dashed var(--line);border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;font-size:.75em;color:var(--ink2);background:var(--surface2);text-align:center;padding:2px}
+.slotmap .p{border-style:solid;border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+
+/* 註解與區域標示 */
+.note{background:#fff3a6;color:#3a3200;border:1px solid #d9c64d;border-radius:4px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:2px 3px 0 rgba(0,0,0,.12);font-family:"Noto Sans TC",system-ui,sans-serif}
+.note b{display:block;margin-bottom:2px}
+.hide-notes .note{display:none}
+.show-slots [data-slot]{outline:2px dashed #e0457b;outline-offset:-2px;position:relative}
+.show-slots [data-slot]::after{content:attr(data-slot);position:absolute;top:4px;right:4px;background:#e0457b;color:#fff;font:600 11px/1.2 system-ui,sans-serif;padding:3px 6px;border-radius:4px;z-index:5;pointer-events:none;white-space:nowrap}
+.show-slots .rail[data-slot]::after{writing-mode:vertical-rl;top:auto;bottom:60px;right:2px}
+.tabbar{display:none}
+
+/* ===== 收合規則 ===== */
+/* 筆電：inspector 改為浮層 */
+@container (max-width:1180px){
+  .app,.app.no-insp{grid-template-columns:56px 232px minmax(0,1fr)}
+  .insp{position:absolute;top:0;right:0;bottom:0;width:320px;z-index:20;box-shadow:-8px 0 24px rgba(0,0,0,.18);display:none}
+  .app.insp-open .insp{display:flex}
+  .app.insp-open .scrim{display:block;position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:15}
+  .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 平板：左 sidebar 也改為浮層 */
+@container (max-width:900px){
+  .app,.app.no-insp{grid-template-columns:56px minmax(0,1fr)}
+  .st{grid-column:2}
+  .sb{position:absolute;top:0;bottom:0;left:56px;width:272px;z-index:20;box-shadow:8px 0 24px rgba(0,0,0,.18);display:none}
+  .app.sb-open .sb{display:flex}
+  .app.sb-open .scrim{display:block;position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:15}
+  .only-narrow{display:inline-flex!important}
+}
+/* 手機：rail 改為底部分頁，inspector 改為底部抽屜 */
+@container (max-width:640px){
+  .app,.app.no-insp{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .rail{display:none}
+  .st{grid-column:1}
+  .sb{left:0;width:86%}
+  .insp{top:auto;left:0;right:0;width:auto;height:72%;border-radius:16px 16px 0 0;border-left:0;box-shadow:0 -8px 24px rgba(0,0,0,.2)}
+  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px var(--bs) var(--line);background:var(--surface);padding:4px 2px 8px}
+  .tabbar button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.72em;padding:6px 0;min-height:48px;cursor:pointer;position:relative;color:var(--ink2)}
+  .tabbar button[aria-current=true]{color:var(--accent);font-weight:700}
+  .tabbar .n{position:absolute;top:2px;right:22%;background:var(--danger);color:#fff;border-radius:99px;font-size:.85em;padding:0 5px}
+  .board{grid-template-columns:repeat(5,85%);scroll-snap-type:x mandatory}
+  .board .col{scroll-snap-align:start}
+  .stb{padding:12px}.sth{padding:10px 12px}
+  .swap{grid-template-columns:minmax(0,1fr)}
+  .hide-phone{display:none!important}
+}
+</style>
+</head>
+<body>
+<div class="desk">
+  <div class="bar">
+    <h1>PactUI 介面草圖 v0.5</h1>
+    <span class="lbl">裝置</span><div class="seg" id="dev"></div>
+    <span class="lbl">Theme</span><div class="seg" id="thm"></div>
+    <div class="seg"><button id="wbBtn" aria-pressed="false">示意：已裝白板模組</button><button id="slotsBtn" aria-pressed="false">區域標示</button><button id="notesBtn" aria-pressed="true">設計註解</button></div>
+  </div>
+  <nav class="screens" id="scr" aria-label="畫面"></nav>
+  <div class="stage-wrap"><div class="frame" id="frame"><div class="app" id="app"></div></div></div>
+  <p class="legend">低保真草圖，資料為示意。殼層固定四區：rail（全域導覽）、左 sidebar、中央 stage、inspector。Project 裝了白板模組時，inspector 第一個分頁是所有 agent 共享的白板（工具列可切換示意）。每個 rail 項目是一個套件，由套件提供左 sidebar、stage 與 inspector 的內容。打開「區域標示」可看到每一區由誰提供。</p>
+</div>
+<script>
+{
+const ICON={
+ grid:'<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/>',img:'<rect x="4" y="5" width="16" height="14"/><circle cx="9" cy="10" r="1.5"/><path d="M20 16l-5-5-8 8"/>',clip:'<path d="M16 8l-6.5 6.5a2 2 0 003 3L19 11a4 4 0 00-6-6l-7 7a6 6 0 008 8l5-5"/>',sendi:'<path d="M4 12l16-8-6 16-2-6z"/>',
+ home:'<path d="M3 11l9-7 9 7v9H3z"/>',board:'<rect x="3" y="4" width="5" height="16"/><rect x="10" y="4" width="5" height="10"/><rect x="17" y="4" width="4" height="13"/>',
+ inbox:'<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',run:'<path d="M4 4h16v16H4z"/><path d="M8 9l3 3-3 3M13 15h3"/>',
+ worker:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',mem:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 2 16 2 16 0V6M4 12c0 2 16 2 16 0"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+ theme:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor"/>',more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+ plug:'<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',panel:'<rect x="3" y="4" width="18" height="16"/><path d="M15 4v16"/>',
+ search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/>',user:'<circle cx="12" cy="9" r="4"/><path d="M5 21c1-4 13-4 14 0"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'
+};
+const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+/* ---------- Theme：manifest + 語意 token ---------- */
+const F={ui:'"Inter","Noto Sans TC",system-ui,sans-serif',mono:'"JetBrains Mono",ui-monospace,Consolas,monospace'};
+const THEMES=[
+ {id:'clean-light',name:'簡潔淺色',base:'light',tokens:{color:{bg:'#ffffff',surface:'#ffffff',surface2:'#f6f6f4',hover:'#ecebe8',ink:'#1f1f1e',ink2:'#6f6f6b',line:'#e7e6e2',accent:'#1f1f1e',accentInk:'#ffffff',rail:'#f6f6f4',railInk:'#55554f',railLine:'#e2e1dd',railHover:'#ecebe8',railActive:'#ffffff',railActiveInk:'#1f1f1e',mention:'#fbefc5',ok:'#2f7d4f',warn:'#a15c07',danger:'#d1453b',info:'#6b5bd2'},radius:{sm:'8px',md:'12px'},border:{style:'solid'},font:{...F,display:'Georgia,"Noto Serif TC",serif'},density:1}},
+ {id:'clean-dark',name:'簡潔深色',base:'dark',tokens:{color:{bg:'#141414',surface:'#1b1b1b',surface2:'#1b1b1b',hover:'#262626',ink:'#ececea',ink2:'#a3a3a0',line:'#2c2c2b',accent:'#ececea',accentInk:'#141414',rail:'#1b1b1b',railInk:'#bdbdb9',railLine:'#2c2c2b',railHover:'#262626',railActive:'#2e2e2e',railActiveInk:'#ffffff',mention:'#4a3f17',ok:'#5fc68a',warn:'#f0b44c',danger:'#f2786e',info:'#a99bff'},radius:{sm:'8px',md:'12px'},border:{style:'solid'},font:{...F,display:'Georgia,"Noto Serif TC",serif'},density:1}},
+ {id:'sketch',name:'草圖',base:'light',tokens:{color:{bg:'#fafaf8',surface:'#ffffff',surface2:'#f0f0ec',hover:'#e8e8e3',ink:'#222220',ink2:'#6b6b66',line:'#9c9c96',accent:'#3a3a37',accentInk:'#ffffff',rail:'#f0f0ec',railInk:'#3a3a37',railLine:'#9c9c96',railHover:'#e3e3de',railActive:'#3a3a37',railActiveInk:'#ffffff',mention:'#f3e9b5',ok:'#2f6b2f',warn:'#8a5a00',danger:'#b0302a',info:'#2b5c8a'},radius:{sm:'3px',md:'4px'},border:{style:'dashed'},font:{ui:'"Noto Sans TC",system-ui,sans-serif',mono:'ui-monospace,monospace'},density:1}},
+ {id:'contrast',name:'高對比',base:'dark',tokens:{color:{bg:'#000',surface:'#000',surface2:'#111',hover:'#222',ink:'#fff',ink2:'#e0e0e0',line:'#fff',accent:'#ffd400',accentInk:'#000',rail:'#000',railInk:'#fff',railLine:'#fff',railHover:'#222',railActive:'#ffd400',railActiveInk:'#000',mention:'#554400',ok:'#00ff7f',warn:'#ffd400',danger:'#ff5c5c',info:'#66ccff'},radius:{sm:'0px',md:'0px'},border:{style:'solid'},font:F,density:1.08}}
+];
+const TOKMAP={bg:'--bg',surface:'--surface',surface2:'--surface2',hover:'--hover',ink:'--ink',ink2:'--ink2',line:'--line',accent:'--accent',accentInk:'--accent-ink',rail:'--rail',railInk:'--rail-ink',railLine:'--rail-line',railHover:'--rail-hover',railActive:'--rail-active',railActiveInk:'--rail-active-ink',mention:'--mention',ok:'--ok',warn:'--warn',danger:'--danger',info:'--info'};
+let custom=null;
+const S={wb:false,itab:'detail',screen:'overview',device:'desktop',theme:'clean-light',notes:true,slots:false,insp:true,sbOpen:false,inspOpen:false,task:2};
+try{const o=JSON.parse(localStorage.getItem('pactui-wf2')||'{}');for(const k of ['device','theme','notes','slots','wb'])if(k in o)S[k]=o[k]}catch(e){}
+const save=()=>{try{localStorage.setItem('pactui-wf2',JSON.stringify({device:S.device,theme:S.theme==='custom'?'clean-light':S.theme,notes:S.notes,slots:S.slots,wb:S.wb}))}catch(e){}};
+const curTheme=()=>S.theme==='custom'&&custom?custom:(THEMES.find(t=>t.id===S.theme)||THEMES[0]);
+function applyTheme(t){
+ const base=THEMES.find(x=>x.base===t.base)||THEMES[0],c={...base.tokens.color,...t.tokens.color},st=document.getElementById('app').style;
+ for(const k in TOKMAP) st.setProperty(TOKMAP[k],c[k]);
+ st.setProperty('--r-sm',t.tokens.radius?.sm||'6px');st.setProperty('--r-md',t.tokens.radius?.md||'10px');
+ st.setProperty('--bs',t.tokens.border?.style||'solid');
+ st.setProperty('--font-ui',t.tokens.font?.ui||F.ui);st.setProperty('--font-display',t.tokens.font?.display||t.tokens.font?.ui||F.ui);st.setProperty('--font-mono',t.tokens.font?.mono||F.mono);
+ st.setProperty('--scale',t.tokens.density||1);st.colorScheme=t.base;
+}
+
+/* ---------- 示意資料 ---------- */
+const PROJECTS=[
+ {n:'新版結帳流程',g:'三步驟結帳改為單頁，轉換率 +5%',env:'local',h:'多角色協作 v2',run:2,dec:3,p:58},
+ {n:'訂單 API 重構',g:'v1 → v2，保留相容層六個月',env:'ssh · lab-gpu-01',h:'單 agent 專注 v1',run:1,dec:0,p:31},
+ {n:'推薦模型實驗',g:'比較三種 embedding 的召回率',env:'runner · Colab T4',h:'實驗 harness v0.3',run:0,dec:1,p:12},
+ {n:'官網改版 2026Q3',g:'已結案，候選沉澱 4 筆',env:'local',h:'多角色協作 v1',run:0,dec:0,p:100,arc:1}
+];
+const TASKS=[
+ ['todo','串接金流 sandbox','後端開發 Worker','w'],['todo','結帳頁 a11y 檢查','未指派',''],
+ ['in_progress','單頁結帳表單','前端開發 Worker','w',1],['in_progress','地址自動完成','chiayu','u'],
+ ['blocked','運費規則','PM Worker','w'],['in_review','優惠碼驗證 API','審查 Worker','w'],
+ ['done','結帳流程拆解','PM Worker','w'],['done','埋點規格','chiayu','u']];
+const COLN={todo:'待辦',in_progress:'進行中',blocked:'受阻',in_review:'審查中',done:'完成'};
+const DECS=[
+ {k:'權限',t:'後端開發 Worker 要執行 npm install stripe',src:'新版結帳流程 · Run #41',o:['允許一次','總是允許','拒絕']},
+ {k:'提問',t:'免運門檻要用 NT$800 還是 NT$1000？',src:'新版結帳流程 · PM Worker',o:['800','1000','我來回覆']},
+ {k:'審查',t:'審查 Worker 退回 3 次，需要人看「優惠碼驗證 API」',src:'新版結帳流程 · 多角色協作',o:['看 diff','接手']},
+ {k:'提問',t:'評估資料集要不要排除 2024 年以前的資料？',src:'推薦模型實驗 · 實驗 Worker',o:['排除','保留']}
+];
+const WORKERS=[
+ ['PM Worker','running','ok','Claude Agent'],['後端開發 Worker','waiting_decision','warn','Codex CLI'],
+ ['前端開發 Worker','running','ok','Claude Agent'],['審查 Worker','idle','dim','Ollama · qwen3-coder']];
+const MEMS=[
+ ['慣例','API 欄位一律 snake_case；錯誤格式依 RFC 9457','Team','accepted','chiayu'],
+ ['決策','金流先接 Stripe，綠界放第二階段','Project','accepted','PM Worker · Run #33'],
+ ['技能','如何跑 e2e：pnpm test:e2e --project=chromium','Project','proposed','後端開發 Worker · Run #41'],
+ ['教訓','優惠碼要先驗證幣別，否則跨幣別折扣會算錯','Project','proposed','審查 Worker · Run #39'],
+ ['摘要','Run #38：完成地址表單驗證，剩郵遞區號邊界','Worker','accepted','前端開發 Worker']];
+const EVENTS=[['21:21','task.status_changed','單頁結帳表單 → in_progress'],['21:19','decision.created','npm install stripe 權限'],['21:12','memory.proposed','跨幣別折扣教訓'],['21:05','run.started','Run #41'],['20:58','message.posted','「@PM Worker 免運門檻…」']];
+const WB_NOTES=[['結帳 API 一律回傳金額的最小單位（分）','PM Worker',1],['lab-gpu-01 今晚 23:00 重開機','chiayu',0]];
+const WB_BOUNTY=[
+ ['找出手機版轉換率下降的原因','open','high','','驗收：指出至少一個可重現的原因'],
+ ['補上優惠碼跨幣別的 e2e 測試','claimed','normal','審查 Worker',''],
+ ['整理 Stripe webhook 重送策略','submitted','normal','後端開發 Worker','']];
+const BST={open:['開放','info'],claimed:['已認領','warn'],submitted:['待確認','warn'],accepted:['已完成','ok']};
+const whiteboard=()=>`<div class="muted">本 Project 所有 Worker 與成員共享的上下文。agent 每次 Run 都會讀到釘選的筆記與開放中的懸賞。</div>
+ <div class="card"><h3>筆記 <span class="muted" style="font-weight:400">· builtin.whiteboard</span></h3><div class="list">${WB_NOTES.map(n=>`<div class="li"><div class="grow"><div>${n[2]?'<span class="badge dim">釘選</span> ':''}${n[0]}</div><div class="muted">${n[1]}</div></div></div>`).join('')}</div><div class="search" style="margin:8px 0 0">貼一則筆記…</div></div>
+ <div class="card"><h3>懸賞 <span class="muted" style="font-weight:400">· builtin.bounty</span></h3><div class="list">${WB_BOUNTY.map(b=>`<div class="li" style="flex-direction:column;gap:6px"><div class="row" style="gap:6px"><span class="badge ${BST[b[1]][1]}">${BST[b[1]][0]}</span>${b[2]==='high'?'<span class="badge danger">高優先</span>':''}</div><div>${b[0]}</div>${b[4]?`<div class="muted">${b[4]}</div>`:''}${b[3]?`<div class="who"><span class="av w">W</span>${b[3]}</div>`:''}<div class="opts">${b[1]==='open'?'<button class="btn pri">認領</button><button class="btn">指派給 Worker</button>':b[1]==='submitted'?'<button class="btn pri">確認</button><button class="btn">退回</button>':'<button class="btn">查看進度</button>'}<button class="btn">升級為 Task</button></div></div>`).join('')}</div><button class="btn" style="margin-top:8px">＋ 發布懸賞</button></div>
+ ${note('註解 12：inspector 第一分頁是白板','白板與懸賞屬於 harness（D-0014）：Project 預設不裝任何模組（D-0015），裝了白板模組（builtin.whiteboard）後這個分頁才出現並固定在第一個。懸賞卡片的狀態與按鈕由懸賞模組（builtin.bounty）提供，按鈕呼叫模組動作；沒裝懸賞模組時只有筆記。形狀依 Q30 建議，可能調整。')}`;
+const PLUGINS=[
+ ['pactui.overview','總覽','第一方',[1,1,1,1]],['pactui.sessions','Session 總覽','第一方',[1,1,1,1]],['pactui.chat','聊天','第一方',[1,1,1,1]],['pactui.board','看板','第一方',[1,1,1,1]],['pactui.decisions','待決','第一方',[1,1,1,1]],
+ ['pactui.runs','Run（開發者）','第一方',[1,1,1,1]],['pactui.workers','Worker','第一方',[1,1,1,1]],['pactui.memory','記憶與狀態','第一方',[1,1,1,1]],
+ ['acme.timeline','時間軸','第三方',[1,0,1,0]],['pactui.whiteboard','白板','第一方 · panel',[0,0,0,1]],['acme.cost','成本面板','第三方',[0,0,0,1]]];
+
+/* ---------- 片段 ---------- */
+const note=(t,b)=>`<div class="note"><b>${t}</b>${b}</div>`;
+const decCard=d=>`<div class="dec"><div class="row" style="gap:6px"><span class="badge warn">${d.k}</span><span class="muted">${d.src}</span></div><div>${d.t}</div><div class="opts">${d.o.map((o,j)=>`<button class="btn ${j===0?'pri':''}">${o}</button>`).join('')}</div></div>`;
+const items=(arr,on=0)=>arr.map((x,i)=>`<button class="item ${i===on?'on':''}">${x[0]}${x[1]!=null?`<span class="c">${x[1]}</span>`:''}</button>`).join('');
+const head=(crumb,title,actions='')=>`<div class="sth"><button class="iconbtn only-narrow" data-act="sb" aria-label="開啟側欄">${ic('menu')}</button><div><div class="crumb">${crumb}</div><h2>${title}</h2></div><div class="grow"></div>${actions}<button class="iconbtn" data-act="insp" aria-label="切換 inspector">${ic('panel')}</button></div>`;
+
+const comp=(ph,ctl,right='')=>`<div class="prompt"><div class="comp"><div class="ph2">${ph}</div><div class="ctl"><button class="iconbtn" style="border:0" aria-label="附加圖片">${ic('img',16)}</button><button class="iconbtn" style="border:0" aria-label="附加檔案">${ic('clip',16)}</button>${ctl}<span class="grow"></span>${right}<button class="send" aria-label="送出">${ic('sendi',16)}</button></div></div></div>`;
+
+/* 每個畫面 = 一個套件，回傳 {plugin, title, sb, st, insp} */
+const P={};
+const SET=[['settings','執行環境',3],['modules','Project 模組',S=>S.wb?1:0],['triggers','觸發器與監看',3],['_','Agent 來源',3],['_','工具權限',''],['_','成員',4]];
+const SETME=[['theme','外觀 Theme',''],['notify','通知',''],['plugins','套件',8],['_','存取 Token','']];
+const setSb=cur=>`<div class="sec">Team ／ Project</div>${SET.map(x=>`<button class="item ${x[0]===cur?'on':''}" ${x[0]!=='_'?`data-go="${x[0]}"`:''}>${x[1]}<span class="c">${typeof x[2]==='function'?x[2](S):x[2]}</span></button>`).join('')}<div class="sec">個人</div>${SETME.map(x=>`<button class="item ${x[0]===cur?'on':''}" ${x[0]!=='_'?`data-go="${x[0]}"`:''}>${x[1]}<span class="c">${x[2]}</span></button>`).join('')}`;
+const SESS=[
+ ['#41 優惠碼驗證 API','後端開發 Worker','Codex CLI','web','waiting_decision','warn','要求執行 npm install stripe','#52 比對上線 diff',1],
+ ['#45 結帳頁 a11y','—','Claude Code','external_session','running','info','正在修正 aria-label（外部 session，唯讀鏡像）','',0],
+ ['#42 單頁結帳表單','前端開發 Worker','Claude Agent','web','running','info','表單驗證完成，處理郵遞區號','單頁結帳表單',0],
+ ['#43 編輯器對話','chiayu','Zed · Claude Agent','editor','running','info','重構 CouponError 類別','',0],
+ ['#40 每日依賴檢查','審查 Worker','Ollama','trigger','failed','danger','npm audit 逾時（lab-gpu-01 離線）','',1],
+ ['#39 優惠碼審查','審查 Worker','Ollama','web','completed','ok','完成，等待確認合併','優惠碼驗證 API',1],
+ ['#38 地址表單','前端開發 Worker','Claude Agent','web','completed','ok','完成，等待確認','地址自動完成',1],
+ ['#44 金流漏斗分析','後端開發 Worker','Codex CLI','web','running','info','比對小螢幕族群的事件','#52',0]];
+const ORIG={web:'網頁',external_session:'外部 session',editor:'編輯器',trigger:'觸發器'};
+P.overview=()=>({plugin:'pactui.overview',title:'Team',
+ sb:`<div class="search">${ic('search',14)}搜尋 Project</div><div class="sec">進行中</div>${items(PROJECTS.filter(p=>!p.arc).map(p=>[p.n,p.dec?p.dec+' 待決':'']),-1)}<div class="sec">已封存</div>${items([['官網改版 2026Q3','']],-1)}<div class="sec">Team 資產</div>${items([['Harness 範本',5],['Worker 範本',4],['技能',23],['通用知識',61]],-1)}`,
+ st:head('Acme 產品組','Project 總覽','<button class="btn pri">＋ 新 Project</button>')+`<div class="stb">
+  <div class="kpi">${[['進行中 Project','3'],['執行中 Run','3'],['待你決定','4'],['Host Runner','2 在線']].map(k=>`<div class="card"><span class="muted">${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+  <div class="grid">${PROJECTS.map(p=>`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${p.n}</h3>${p.arc?'<span class="badge dim">已封存</span>':''}</div><div class="muted" style="margin-top:4px">${p.g}</div><div class="bar2"><i style="width:${p.p}%"></i></div><div class="chips"><span class="chip">${p.env}</span><span class="chip">${p.h}</span></div><div class="row" style="margin-top:8px;gap:6px"><span class="badge info">${p.run} Run</span>${p.dec?`<span class="badge warn">${p.dec} 待決</span>`:''}</div></div>`).join('')}</div>
+  ${note('註解 1：四區各司其職','rail 換「功能」，左 sidebar 換「對象」（哪個 Project、哪個 Run），stage 做事，inspector 看細節與上下文。所有套件都遵守這個分工，使用者換套件時不用重新學。')}</div>`,
+ insp:`<div class="card"><h3>待你決定 (4)</h3>${DECS.slice(0,2).map(decCard).join('<div style="height:10px"></div>')}<button class="btn" data-go="inbox" style="margin-top:10px">全部待決</button></div><div class="card"><h3>沉澱審核 (2)</h3><div class="muted">官網改版 → 表單驗證 SOP<br>推薦模型實驗 → 評估腳本模板</div></div>`});
+
+P.board=()=>{const t=TASKS[S.task]||TASKS[0];return {plugin:'pactui.board',title:'新版結帳流程',
+ sb:`<div class="sec">檢視</div>${items([['看板',''],['清單',''],['時間軸','acme.timeline']])}<div class="sec">篩選</div>${items([['我負責的',2],['Worker 執行中',3],['受阻',1],['待決',3]],-1)}<div class="sec">標籤</div>${items([['frontend',4],['payment',3],['a11y',1]],-1)}<div class="sec">頻道</div>${items([['# 一般',''],['# 金流','2']],-1)}`,
+ st:head('新版結帳流程','看板','<button class="btn hide-phone">聊天</button><button class="btn pri">＋ 任務</button>')+`<div class="stb"><div class="chips"><span class="chip">目標：三步驟結帳改為單頁，轉換率 +5%</span><span class="chip">harness：多角色協作 v2</span></div>
+  <div class="board">${Object.keys(COLN).map(k=>`<div class="col"><h4><span>${COLN[k]}</span><span class="muted">${TASKS.filter(x=>x[0]===k).length}</span></h4>${TASKS.map((x,i)=>x[0]!==k?'':`<button class="tk ${i===S.task?'on':''}" data-task="${i}"><span>${x[1]}</span><span class="who"><span class="av ${x[3]}">${x[3]==='w'?'W':x[3]==='u'?'C':'?'}</span>${x[2]}</span>${x[4]?'<span class="badge info">Run 執行中</span>':''}${k==='blocked'?'<span class="badge warn">待決</span>':''}</button>`).join('')}</div>`).join('')}</div>
+  ${note('註解 2：點卡片，inspector 就是 Task 詳情','stage 保持看板不跳頁；詳情、驗收條件、相關 Run 都在 inspector。方形頭像是 Worker，圓形是人。')}</div>`,
+ insp:`<div><div class="crumb">任務</div><b style="font-size:1.1em">${t[1]}</b></div><div class="row" style="gap:6px"><span class="badge info">${COLN[t[0]]}</span><span class="who"><span class="av ${t[3]}">${t[3]==='w'?'W':t[3]==='u'?'C':'?'}</span>${t[2]}</span></div>
+  <div class="card"><h3>驗收條件</h3><span class="check">✓</span> 三個步驟合併為單頁<br>○ 表單錯誤即時提示<br>○ Lighthouse a11y ≥ 95</div>
+  <div class="card"><h3>相關 Run</h3><button class="item" data-go="runs">Run #42 · 執行中<span class="c">12 分</span></button><button class="item">Run #38 · 完成<span class="c">昨天</span></button></div>
+  <div class="card"><h3>討論</h3><div class="muted">PM Worker：地址欄位改用自動完成，見子任務。</div></div>`};};
+
+P.chat=()=>({plugin:'pactui.chat',title:'聊天',
+ sb:`${items([['已收藏','']],-1)}<div class="sec">頻道</div>${items([['# 一般',''],['# 金流','2'],['# 設計','']])}<div class="sec">Worker 私訊</div>${WORKERS.map(w=>`<button class="item"><span class="av w">W</span>${w[0]}${w[1]==='running'?'<span class="dot"></span>':''}</button>`).join('')}<div class="sec">成員</div>${items([['chiayu',''],['小林','']],-1)}`,
+ st:head('新版結帳流程','# 一般','<span class="chip hide-phone">對話</span><span class="muted hide-phone">任務</span><span class="muted hide-phone">檔案</span>')+`<div class="stb"><div class="chat">
+  <div class="cm"><span class="av">C</span><div><div class="meta"><b>chiayu</b><span>owner · 20:58</span></div><span class="mention">@PM Worker</span> 手機結帳轉換率昨天上線後掉了，先看 diff、埋點和小螢幕回報。</div></div>
+  <div class="cm"><span class="av w">W</span><div><div class="meta"><b>PM Worker</b><span>Worker · Claude Agent · 20:59</span></div>收到。我先拆成兩個任務：比對上線 diff、比對小螢幕族群的金流漏斗。</div></div>
+  <div class="sys">從這則訊息建立任務 #52，指派給後端開發 Worker</div>
+  <div class="row" style="gap:6px;padding-left:46px"><span class="badge info">#52 進行中 · 後端開發 Worker</span><span class="badge dim">4 則回覆</span></div>
+  <div class="sys">後端開發 Worker 在 lab-gpu-01 開始 Run #44</div>
+  ${note('註解 11：對話就是工作入口','參考 open-tag 的頻道設計：@Worker 會以該 Worker 的綁定建立 Run（F-08），訊息可直接轉成任務，任務狀態以徽章回到對話中。')}
+ </div></div>${comp('輸入訊息（@ 提及 Worker 會在它的執行環境開始工作）','','<label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox"> 作為任務</label>')}`,
+ insp:`<div class="crumb">討論串</div><b>#52 比對上線 diff</b><div class="card"><div class="cm"><span class="av w">W</span><div><b>後端開發 Worker</b><div class="muted">找到 3 個與結帳相關的變更，正在逐一比對埋點。</div></div></div></div><div class="card"><h3>頻道成員</h3><div class="muted">2 位成員 · 4 個 Worker</div></div>`});
+
+P.inbox=()=>({plugin:'pactui.decisions',title:'待決',
+ sb:`<div class="sec">類型</div>${items([['全部',4],['權限',1],['提問',2],['審查',1]])}<div class="sec">Project</div>${items([['新版結帳流程',3],['推薦模型實驗',1]],-1)}<div class="sec">狀態</div>${items([['已解決',''],['已逾時','']],-1)}`,
+ st:head('所有 Project','待決 (4)')+`<div class="stb"><div class="card" style="display:flex;flex-direction:column;gap:16px">${DECS.map(decCard).join('')}</div>${note('註解 3：行動版的主入口','手機遠端操作的核心是核准、回答、看進度，所以待決在底部第二個分頁並支援推播。編輯器裡的同一個 Decision 也會出現在這裡，任一端回答即生效。')}</div>`,
+ insp:`<div class="crumb">背景</div><b>npm install stripe</b><div class="card"><h3>Run #41 最近動作</h3><div class="tl"><div>讀取 package.json</div><div>修改 coupon.service.ts</div><div class="warn">要求執行 npm install stripe</div></div></div><div class="card"><h3>toolPolicy</h3><div class="muted">終端機指令：每次詢問<br>選「總是允許」只對此 Worker、此 Project 生效</div></div>`});
+
+P.runs=()=>({plugin:'pactui.runs',title:'Run',
+ sb:`<div class="search">${ic('search',14)}搜尋 Run</div><div class="sec">執行中</div>${items([['#41 優惠碼驗證 API','等待'],['#42 單頁結帳表單','12 分'],['#43 編輯器對話 · Zed','即時']])}<div class="sec">最近</div>${items([['#40 埋點規格','完成'],['#39 優惠碼審查','退回'],['#38 地址表單','完成']],-1)}`,
+ st:`<div class="sth"><button class="iconbtn only-narrow" data-act="sb" aria-label="開啟側欄">${ic('menu')}</button><div><div class="crumb">新版結帳流程 / Run #41</div><h2>優惠碼驗證 API</h2></div><div class="grow"></div><span class="badge warn">waiting_decision</span><button class="btn hide-phone">在 Zed 開啟</button><button class="iconbtn" data-act="insp" aria-label="切換 inspector">${ic('panel')}</button></div>
+ <div class="stb"><div class="tx">
+  <div class="msg"><span class="av">C</span><div class="bubble">把優惠碼驗證改成先檢查幣別，參考記憶裡的教訓。</div></div>
+  <div class="msg"><span class="av w">W</span><div class="bubble"><details><summary class="muted">思考（已折疊）</summary><div class="muted">先讀 coupon.service.ts，再補測試。</div></details><div style="margin-top:6px">計畫<br><span class="check">✓</span> 讀取現有驗證邏輯<br>○ 加入幣別檢查<br>○ 補兩個測試案例</div></div></div>
+  <div class="tool"><div class="h">read · src/coupon/coupon.service.ts<span class="grow"></span><span class="ok">完成</span></div></div>
+  <div class="tool"><div class="h">edit · coupon.service.ts<span class="grow"></span><span class="ok">+3</span></div><div class="diff">   if (coupon.expired) throw new CouponError('expired')
+<span class="add">+  if (coupon.currency !== cart.currency) {</span>
+<span class="add">+    throw new CouponError('currency_mismatch')</span>
+<span class="add">+  }</span></div></div>
+  <div class="tool"><div class="h">terminal · npm install stripe<span class="grow"></span><span class="warn">等待核准</span></div><div class="opts" style="padding:8px 10px;font-family:var(--font-ui)"><button class="btn pri">允許一次</button><button class="btn">總是允許</button><button class="btn">拒絕</button></div></div>
+  ${note('註解 4：開發者集中介面','stage 只放一條對話，左 inspector 可收起變成全寬專注模式。多數開發者會從 Zed／JetBrains 經 ACP 進來，這裡是同一個 Run 的網頁版，同步顯示、可接手。')}
+ </div></div>
+ ${comp('輸入訊息，@ 引用記憶或檔案，/ 指令','<span class="chip">單 agent 專注 ▾</span><span class="chip">Codex CLI ▾</span><span class="chip hide-phone">lab-gpu-01 ▾</span>')}`,
+ insp:`<div class="muted">harness 本次注入的上下文</div><div class="card"><h3>任務驗收條件</h3><span class="check">✓</span> 過期碼回 422<br>○ 跨幣別回 currency_mismatch<br>○ 測試覆蓋 ≥ 90%</div><div class="card"><h3>引用的記憶 (3)</h3><div class="muted">教訓 · 先驗證幣別<br>慣例 · snake_case（Team）<br>技能 · 跑 e2e</div></div><div class="card"><h3>執行</h3><div class="muted">Worker：後端開發<br>來源：Codex CLI<br>環境：ssh · lab-gpu-01<br>18.2k tokens · 4 分 12 秒</div></div>`});
+
+P.workers=()=>({plugin:'pactui.workers',title:'Worker',
+ sb:`<div class="sec">本 Project</div>${WORKERS.map((w,i)=>`<button class="item ${i===1?'on':''}"><span class="av w">W</span>${w[0]}<span class="c ${w[2]}">●</span></button>`).join('')}<div class="sec">Team 範本</div>${items([['後端開發 v3',''],['審查 v2',''],['PM v4','']],-1)}`,
+ st:head('新版結帳流程 / Worker','後端開發 Worker','<button class="btn">暫停</button>')+`<div class="stb">
+  <div class="card"><h3>職責</h3>API、資料庫、金流串接。不處理前端樣式。<div class="muted" style="margin-top:6px">範本：Team「後端開發」v3</div></div>
+  <div class="card"><h3>綁定（可替換）</h3><div class="swap"><div>Agent 來源<br><b>Codex CLI ▾</b></div><div>Harness<br><b>多角色 · dev ▾</b></div><div>執行環境<br><b>lab-gpu-01 ▾</b></div></div>
+   <h3 style="margin-top:14px">替換後保留在 PactUI</h3><div class="swap"><div class="keep">身分</div><div class="keep">職責</div><div class="keep">個人記憶 112 筆</div></div></div>
+  <div class="card"><h3>最近 Run</h3><div class="list">${[['#41 優惠碼驗證 API','waiting_decision','warn'],['#36 訂單 webhook','completed','ok'],['#31 Stripe 試接','completed','ok']].map(r=>`<div class="li"><span class="grow">${r[0]}</span><span class="badge ${r[2]}">${r[1]}</span></div>`).join('')}</div></div>
+  ${note('註解 5：可換與不變並排','虛線框是可替換的綁定，實線框是留在 PactUI 的身分與記憶（D-0006）。')}</div>`,
+ insp:`<div class="card"><h3>個人記憶</h3><div class="muted">技能 · Stripe webhook 驗簽<br>慣例 · migration 先寫 down<br>教訓 · 測試 DB 要重置序號</div></div><div class="card"><h3>用量（30 天）</h3><div class="muted">41 Run · 1.9M tokens</div></div>`});
+
+P.memory=()=>({plugin:'pactui.memory',title:'記憶',
+ sb:`<div class="search">${ic('search',14)}搜尋記憶</div><div class="sec">範圍</div>${items([['Project ＋ Team',''],['只有 Project',''],['Worker 個人','']])}<div class="sec">種類</div>${items([['決策',14],['慣例',22],['技能',9],['教訓',6],['摘要',31]],-1)}<div class="sec">狀態</div>${items([['proposed',5],['已過期','']],-1)}`,
+ st:head('新版結帳流程','記憶','<button class="btn hide-phone">提出沉澱</button><button class="btn pri">＋ 記憶</button>')+`<div class="stb"><div class="card"><div class="list">${MEMS.map(m=>`<div class="li"><span class="badge info">${m[0]}</span><div class="grow"><div>${m[1]}</div><div class="muted">來源：${m[4]} · ${m[2]}</div></div><span class="badge ${m[3]==='accepted'?'ok':'warn'}">${m[3]}</span></div>`).join('')}</div></div>${note('註解 6：每條記憶都看得到來源','agent 寫入預設 proposed，人或 harness 才能 accept；來源由伺服器填入，不可偽造。')}</div>`,
+ insp:`<div><b>即時事件流</b><div class="muted">本 scope 的事件日誌，任何介面寫入都會出現</div></div><div class="tl">${EVENTS.map(e=>`<div><span class="muted">${e[0]}</span> <code>${e[1]}</code><br>${e[2]}</div>`).join('')}</div>`});
+
+P.settings=()=>({plugin:'pactui.settings',title:'設定',
+ sb:setSb('settings'),
+ st:head('Team 設定','執行環境','<button class="btn pri">配對 Host Runner</button>')+`<div class="stb"><div class="card"><div class="tw"><table><thead><tr><th>名稱</th><th>類型</th><th class="hide-phone">驅動者</th><th class="hide-phone">偵測到</th><th>狀態</th></tr></thead><tbody>
+  <tr><td>chiayu-desktop</td><td>local</td><td class="hide-phone">Host Runner v0.4</td><td class="hide-phone">claude-agent-acp、codex-acp、Ollama</td><td><span class="badge ok">available</span></td></tr>
+  <tr><td>lab-gpu-01</td><td>ssh</td><td class="hide-phone">經 chiayu-desktop 代理</td><td class="hide-phone">RTX 4090、claude-agent-acp</td><td><span class="badge ok">available</span></td></tr>
+  <tr><td>colab-t4</td><td>runner</td><td class="hide-phone">pactui runner（臨時）</td><td class="hide-phone">T4 16GB</td><td><span class="badge danger">unavailable</span></td></tr></tbody></table></div></div>
+  <div class="card"><h3>Harness</h3><div class="list">${[['多角色協作','v2','3 個 Project 使用'],['單 agent 專注','v1','內建'],['實驗 harness','v0.3','推薦模型實驗']].map(h=>`<div class="li"><b>${h[0]}</b><span class="chip">${h[1]}</span><span class="grow muted">${h[2]}</span></div>`).join('')}</div></div>
+  ${note('註解 7：SSH 主機只顯示不新增','SSH 環境來自使用者主機的設定檔，金鑰不進容器（D-0010），所以沒有新增表單。')}</div>`,
+ insp:`<div class="card"><h3>配對 Host Runner</h3><div class="muted">在主機執行：</div><div class="code" style="margin-top:6px">pactui runner pair 7KQ-29X</div><div class="muted" style="margin-top:6px">10 分鐘內有效</div></div><div class="card"><h3>lab-gpu-01</h3><div class="muted">OS：Ubuntu 24.04<br>GPU：RTX 4090 24GB<br>Ollama：在線<br>最後檢查：21:20</div></div>`});
+
+P.plugins=()=>({plugin:'pactui.settings',title:'設定',
+ sb:setSb('plugins'),
+ st:head('個人設定','套件與版面','<button class="btn pri">安裝套件</button>')+`<div class="stb">
+  <div class="card"><h3>套件可以提供哪些區域</h3><div class="slotmap"><div>rail<br>圖示</div><div class="p">左 sidebar</div><div class="p">stage</div><div class="p">inspector</div></div><div class="muted" style="margin-top:8px">rail 圖示由套件宣告、殼層繪製；藍框是套件自己繪製的區域。另可提供指令、inspector 分頁、狀態徽章。</div></div>
+  <div class="card"><div class="tw"><table><thead><tr><th>套件</th><th>來源</th><th>rail</th><th>左 sidebar</th><th>stage</th><th>inspector</th></tr></thead><tbody>${PLUGINS.map(p=>`<tr><td><b>${p[1]}</b><div class="muted"><code>${p[0]}</code></div></td><td>${p[2]}</td>${p[3].map(v=>`<td>${v?'<span class="check">✓</span>':'<span class="dim">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+  ${note('註解 8：第三方套件的兩種形態','完整套件（如時間軸）佔一個 rail 項目並提供 sidebar＋stage；面板套件（如成本面板）只往其他套件的 inspector 加一個分頁。規範見 docs/ui/design-guidelines.md，manifest 格式見 docs/sdk/ui.md。')}</div>`,
+ insp:`<div><div class="crumb">acme.timeline</div><b>時間軸</b></div><div class="card"><h3>要求的能力</h3><div class="muted">task:read<br>run:read<br>subscribe:project</div></div><div class="card"><h3>貢獻</h3><div class="muted">rail 項目 · 左 sidebar · stage<br>看板的「檢視」清單多一個項目</div></div><button class="btn">停用</button>`});
+
+P.theme=()=>{const t=curTheme(),c={...(THEMES.find(x=>x.base===t.base)||THEMES[0]).tokens.color,...t.tokens.color};return {plugin:'pactui.settings',title:'設定',
+ sb:setSb('theme')+`<div class="sec">Theme</div>${[...THEMES,...(custom?[custom]:[])].map(x=>`<button class="item ${x.id===S.theme?'on':''}" data-th="${x.id}"><span class="sw">${['bg','rail','accent'].map(k=>`<i style="background:${x.tokens.color[k]||c[k]}"></i>`).join('')}</span>${x.name}</button>`).join('')}`,
+ st:head('個人設定','外觀 Theme')+`<div class="stb">
+  <div class="card"><h3>目前：${t.name}（${t.base}）</h3><div class="tw"><table><thead><tr><th>語意 token</th><th>值</th><th>用途</th></tr></thead><tbody>${[['bg','頁面底色'],['surface','卡片、stage 標頭、inspector'],['surface2','左 sidebar、次要區塊'],['ink','主要文字'],['ink2','次要文字'],['line','分隔線、邊框'],['accent','主要動作、選取'],['rail','rail 底色'],['warn','待決、等待核准'],['danger','失敗、離線']].map(r=>`<tr><td><code>color.${r[0]}</code></td><td><span class="sw"><i style="background:${c[r[0]]}"></i></span> <code>${c[r[0]]}</code></td><td class="muted">${r[1]}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h3>匯入自訂 theme</h3><textarea class="code" id="thJson" aria-label="theme JSON">${JSON.stringify({id:'forest',name:'森林',base:'light',tokens:{color:{bg:'#f3f6f1',surface:'#ffffff',surface2:'#e8efe4',ink:'#1b2a1e',ink2:'#557060',line:'#d2ddcf',accent:'#2f6b3a',accentInk:'#ffffff',rail:'#1f3a26',railInk:'#dbe8dc',railActive:'#cfe8c9',railActiveInk:'#1f3a26'},radius:{sm:'8px',md:'14px'}}},null,1)}</textarea><div class="row" style="margin-top:8px"><button class="btn pri" id="thApply">套用</button><span class="muted" id="thMsg">缺少的 token 會回退到同 base 的預設 theme</span></div></div>
+  ${note('註解 9：Theme 是外掛','一份 theme ＝ manifest ＋ 語意 token。殼層與所有套件只引用語意 token，不寫死色碼，所以第三方 theme 不用改程式。')}</div>`,
+ insp:`<div class="card"><h3>預覽元件</h3><div class="opts"><button class="btn pri">主要</button><button class="btn">次要</button></div><div class="row" style="gap:6px;margin-top:10px"><span class="badge ok">完成</span><span class="badge warn">待決</span><span class="badge danger">失敗</span><span class="badge info">執行中</span></div></div><div class="card"><h3>對比檢查</h3><div class="muted">ink / bg、ink2 / surface、accentInk / accent 需達 WCAG AA 4.5:1</div></div>`};};
+
+P.sessions=()=>{const q=SESS.filter(x=>x[8]);return {plugin:'pactui.sessions',title:'Session',
+ sb:`<div class="sec">Project</div>${items([['新版結帳流程',8],['訂單 API 重構',2],['全部 Project','']])}<div class="sec">來源</div>${items([['網頁',5],['編輯器',1],['外部 session',1],['觸發器',1]],-1)}<div class="sec">狀態</div>${items([['等人',4],['執行中',4],['失敗',1]],-1)}`,
+ st:head('新版結帳流程','Session 總覽','<span class="muted hide-phone">8 個 Run · 4 個執行中</span>')+`<div class="stb">
+  <div class="card"><h3>注意力佇列</h3><div class="list">${[...q.filter(x=>x[4]==='waiting_decision'),...q.filter(x=>x[4]==='failed'),...q.filter(x=>x[4]==='completed')].map(x=>`<button class="item" data-go="runs"><span class="badge ${x[5]}">${x[4]==='waiting_decision'?'等人決定':x[4]==='failed'?'失敗':'完成待確認'}</span><span>${x[0]}</span><span class="c hide-phone">${x[6]}</span></button>`).join('')}</div></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">${SESS.map(x=>`<button class="card tk" data-go="runs" style="padding:12px"><div class="row" style="gap:6px;justify-content:space-between;width:100%"><b>${x[0]}</b><span class="badge ${x[5]}">${x[4]}</span></div><div class="who">${x[1]!=='—'?`<span class="av ${x[1]==='chiayu'?'':'w'}">${x[1]==='chiayu'?'C':'W'}</span>${x[1]} · `:''}${x[2]}</div><div class="muted" style="min-height:2.6em">${x[6]}</div><div class="chips"><span class="chip">${ORIG[x[3]]}</span>${x[7]?`<span class="chip">認領：${x[7]}</span>`:''}${x[8]?'<span class="badge warn">等你</span>':''}</div></button>`).join('')}</div>
+  ${note('註解 13：多 session 總覽（F-44）','給同時開很多 agent 的人：一眼看到每個 Run 在做什麼、誰在等人。注意力佇列依「等人決定 → 失敗 → 完成待確認」排序，點擊跳到該 Run。外部 session（例如自己終端機裡的 Claude Code）也會出現，標為唯讀鏡像。')}</div>`,
+ insp:`<div><div class="crumb">選中</div><b>#41 優惠碼驗證 API</b></div><div class="card"><h3>等你決定</h3>${decCard(DECS[0])}</div><div class="card"><h3>最近 3 則</h3><div class="tl"><div>修改 coupon.service.ts</div><div>讀取 package.json</div><div class="warn">要求執行 npm install stripe</div></div></div>`};};
+
+P.modules=()=>({plugin:'pactui.settings',title:'設定',sb:setSb('modules'),
+ st:head('新版結帳流程 / 設定','Project 模組','<span class="muted hide-phone">由 Project lead 安裝</span>')+`<div class="stb">
+  <div class="card"><h3>已安裝</h3>${S.wb?'<div class="list"><div class="li"><span class="badge info">上下文</span><div class="grow"><b>白板</b> <code>builtin.whiteboard</code><div class="muted">提供 context.board@1 · inspector 白板分頁</div></div><button class="btn" id="wbBtn2">移除</button></div></div>':'<div class="muted">尚未安裝任何模組。Run 由核心直通 agent，agent 只拿到核心 MCP 工具，inspector 只顯示詳情。</div>'}</div>
+  <div class="card"><h3>可安裝</h3><div class="list">${[['上下文','白板','builtin.whiteboard','提供 context.board@1','wb'],['指揮流程','懸賞（自主認領）','builtin.bounty','需要 context.board@1',''],['指揮流程','多角色協作','builtin.trio','PM＋開發＋審查',''],['迴圈','單 agent 專注','builtin.focus','',''] ].filter(m=>!(m[4]==='wb'&&S.wb)).map(m=>`<div class="li"><span class="badge dim">${m[0]}</span><div class="grow"><b>${m[1]}</b> <code>${m[2]}</code><div class="muted">${m[3]}${m[2]==='builtin.bounty'&&!S.wb?' · <span class="warn">缺少依賴，請先裝白板</span>':''}</div></div><button class="btn ${m[4]?'pri':''}" ${m[4]?'id="wbBtn3"':''} ${m[2]==='builtin.bounty'&&!S.wb?'disabled':''}>安裝</button></div>`).join('')}</div></div>
+  ${note('註解 14：模組決定這個 Project 的工作方式（F-37）','模組分上下文、指揮流程、迴圈三層。安裝時檢查 requires，缺少依賴會拒絕並列出可提供的模組。')}</div>`,
+ insp:`<div class="card"><h3>安裝紀錄</h3><div class="muted">${S.wb?'21:40 chiayu 安裝 builtin.whiteboard':'尚無'}</div></div>`});
+
+const TRIG=[['每日依賴檢查','排程','0 9 * * 1-5 · Asia/Taipei','審查 Worker','今天 09:00 · 失敗','明天 09:00'],['GitHub PR 開啟','webhook','簽章驗證 · HMAC','審查 Worker','20:31 · 已建立 Run #37','—'],['Stripe 文件變更','監看','每 6 小時 · 與上次比較','後端開發 Worker','18:00 · 無變更（略過）','00:00']];
+P.triggers=()=>({plugin:'pactui.settings',title:'設定',sb:setSb('triggers'),
+ st:head('新版結帳流程 / 設定','觸發器與監看','<button class="btn pri">＋ 觸發器</button>')+`<div class="stb"><div class="card"><div class="tw"><table><thead><tr><th>名稱</th><th>類型</th><th class="hide-phone">條件</th><th class="hide-phone">交給</th><th>上次</th><th class="hide-phone">下次</th></tr></thead><tbody>${TRIG.map(t=>`<tr><td><b>${t[0]}</b></td><td><span class="chip">${t[1]}</span></td><td class="hide-phone muted">${t[2]}</td><td class="hide-phone">${t[3]}</td><td class="muted">${t[4]}</td><td class="hide-phone muted">${t[5]}</td></tr>`).join('')}</tbody></table></div></div>
+  ${note('註解 15：觸發器只建立 Run（F-38）','到點、收到 webhook 或監看到變化時，建立一個 origin=trigger 的 Run 交給指定 Worker，本身不執行 agent。每次觸發都有冪等鍵；監看以版本號去重，同一筆內容不會觸發兩次。對外動作仍需 Decision 核准。')}</div>`,
+ insp:`<div><div class="crumb">排程</div><b>每日依賴檢查</b></div><div class="card"><h3>設定</h3><div class="muted">cron：<code>0 9 * * 1-5</code><br>時區：Asia/Taipei · 跳過國定假日<br>錯過時：補跑一次<br>建立 Run：審查 Worker · lab-gpu-01</div></div><div class="card"><h3>最近觸發</h3><div class="tl"><div class="danger">今天 09:00 · Run #40 失敗</div><div>昨天 09:00 · Run #35 完成</div><div class="dim">週日 · 略過（非工作日）</div></div></div>`});
+
+P.notify=()=>({plugin:'pactui.settings',title:'設定',sb:setSb('notify'),
+ st:head('個人設定','通知')+`<div class="stb"><div class="card"><h3>依等級選擇通道</h3><div class="tw"><table><thead><tr><th>等級</th><th>例子</th><th>Web Push</th><th>Email</th><th>Slack <span class="muted">外掛</span></th></tr></thead><tbody>${[['urgent','Run 等你核准超過 10 分鐘','✓','✓',''],['important','Decision、Run 失敗','✓','',''],['digest','完成待確認、記憶提案','','✓',''],['info','Run 開始、狀態變更','','','']].map(r=>`<tr><td><span class="badge ${r[0]==='urgent'?'danger':r[0]==='important'?'warn':'dim'}">${r[0]}</span></td><td class="muted">${r[1]}</td>${r.slice(2).map(v=>`<td>${v?'<span class="check">✓</span>':'<span class="dim">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h3>勿擾與彙整</h3><div class="muted">勿擾時段：23:00–08:00（important 延後送，urgent 照送）<br>彙整頻率：每天 18:00<br>同一事件在彙整週期內只送一次</div></div>
+  ${note('註解 16：通知路由（F-40）','手機遠端操作靠推播把人叫回來，所以等級與勿擾要個人化。通道是擴充點：內建 Web Push，其他通道由外掛提供。')}</div>`,
+ insp:`<div class="card"><h3>預覽</h3><div class="bubble"><b>PactUI · urgent</b><div class="muted">後端開發 Worker 等你核准 npm install stripe（12 分鐘）</div></div></div><div class="card"><h3>這台裝置</h3><div class="muted">Web Push：已允許<br>最後送達：21:19</div></div>`});
+
+const RAIL=[['overview','總覽','home'],['sessions','Session 總覽','grid'],['chat','聊天','chat'],['board','看板','board'],['inbox','待決','inbox',4],['runs','Run','run'],['workers','Worker','worker'],['memory','記憶','mem']];
+const RAILB=[['plugins','套件','plug'],['settings','設定','gear'],['theme','外觀','theme']];
+const SCREENS=[['overview','Project 總覽'],['sessions','多 session 總覽'],['chat','聊天'],['board','PM 看板＋Task 詳情'],['inbox','待決'],['runs','開發者 · Run'],['workers','Worker'],['memory','記憶與狀態'],['settings','執行環境'],['modules','Project 模組'],['triggers','觸發器與監看'],['notify','通知'],['plugins','套件與版面'],['theme','外觀 Theme']];
+const TABS=[['sessions','Session','grid'],['inbox','待決','inbox',4],['board','看板','board'],['runs','Run','run'],['more','更多','more']];
+P.more=()=>({plugin:'shell',title:'更多',sb:'',insp:'',st:`<div class="sth"><h2>更多</h2></div><div class="stb"><div class="card"><div class="list">${[...RAIL,...RAILB].filter(n=>!TABS.some(t=>t[0]===n[0])).map(n=>`<button class="item" data-go="${n[0]}">${ic(n[2])}${n[1]}</button>`).join('')}</div></div>${note('註解 10：手機版型','rail 變底部 5 個分頁（4 個高頻＋更多）；左 sidebar 變左側抽屜（標頭的選單鍵）；inspector 變底部抽屜（標頭的面板鍵）。')}</div>`});
+
+function render(){
+ const a=document.getElementById('app'),p=P[S.screen](),own=p.plugin==='shell'?'殼層':p.plugin;
+ a.className='app'+(S.notes?'':' hide-notes')+(S.slots?' show-slots':'')+(S.insp?'':' no-insp')+(S.sbOpen?' sb-open':'')+(S.inspOpen?' insp-open':'');
+ const ri=n=>`<button class="ri" data-go="${n[0]}" aria-current="${S.screen===n[0]}" aria-label="${n[1]}" title="${n[1]}">${ic(n[2],20)}${n[3]?`<span class="n">${n[3]}</span>`:''}</button>`;
+ a.innerHTML=`<nav class="rail" data-slot="rail · 殼層"><div class="logo">P</div><div class="team" title="切換 Team">AC</div>${RAIL.map(ri).join('')}<div class="grow"></div><hr>${RAILB.map(ri).join('')}<button class="ri" aria-label="chiayu">${ic('user',20)}</button></nav>
+  <aside class="sb" data-slot="左 sidebar · ${own}"><div class="sbh"><b>${p.title}</b><div class="grow"></div><button class="iconbtn only-narrow" data-act="close" aria-label="關閉">${ic('x',16)}</button></div><div class="sbb">${p.sb}</div></aside>
+  <main class="st" data-slot="stage · ${own}">${p.st}</main>
+  <aside class="insp" data-slot="inspector · ${S.wb&&S.itab==='wb'?'pactui.whiteboard':own}"><div class="sbh">${S.wb?`<div class="itabs" role="tablist"><button role="tab" data-itab="wb" aria-selected="${S.itab==='wb'}">白板</button><button role="tab" data-itab="detail" aria-selected="${S.itab!=='wb'}">詳情</button></div>`:'<b>詳情</b>'}<div class="grow"></div><button class="iconbtn" data-act="close" aria-label="關閉">${ic('x',16)}</button></div><div class="sbb">${S.wb&&S.itab==='wb'?whiteboard():(p.insp||`<div class="muted">此畫面沒有詳情內容。</div>${S.wb?'':note('Project 預設不裝模組','新 Project 的 inspector 只顯示選中對象的詳情。安裝白板模組（builtin.whiteboard）後，白板分頁才會出現在第一個；移除後消失，內容改為唯讀保留（D-0015）。')}`)}</div></aside>
+  <div class="scrim" data-act="close"></div>
+  <nav class="tabbar">${TABS.map(t=>`<button data-go="${t[0]}" aria-current="${S.screen===t[0]||(t[0]==='more'&&!TABS.some(x=>x[0]===S.screen))}">${ic(t[2],20)}${t[1]}${t[3]?`<span class="n">${t[3]}</span>`:''}</button>`).join('')}</nav>`;
+ applyTheme(curTheme());
+ document.getElementById('frame').className='frame '+(S.device==='desktop'?'':S.device);
+ document.getElementById('scr').innerHTML=SCREENS.map(n=>`<button data-go="${n[0]}" aria-pressed="${S.screen===n[0]}">${n[1]}</button>`).join('');
+ document.getElementById('dev').innerHTML=[['desktop','桌面'],['laptop','筆電'],['tablet','平板'],['phone','手機']].map(d=>`<button data-dev="${d[0]}" aria-pressed="${S.device===d[0]}">${d[1]}</button>`).join('');
+ document.getElementById('thm').innerHTML=[...THEMES,...(custom?[custom]:[])].map(t=>`<button data-th="${t.id}" aria-pressed="${S.theme===t.id}">${t.name}</button>`).join('');
+ document.getElementById('notesBtn').setAttribute('aria-pressed',S.notes);
+ document.getElementById('slotsBtn').setAttribute('aria-pressed',S.slots);document.getElementById('wbBtn').setAttribute('aria-pressed',S.wb);
+ if(location.hash.slice(1)!==S.screen) history.replaceState(null,'','#'+S.screen);
+ save();
+}
+const narrow=()=>document.getElementById('frame').clientWidth<=1200;
+document.addEventListener('click',e=>{
+ const q=s=>e.target.closest(s);let x;
+ if(x=q('[data-go]')){S.screen=x.dataset.go;S.sbOpen=false;S.inspOpen=false;render();return}
+ if(x=q('[data-itab]')){S.itab=x.dataset.itab;render();return}
+ if(x=q('[data-task]')){S.task=+x.dataset.task;S.itab='detail';S.insp=true;if(narrow())S.inspOpen=true;render();return}
+ if(x=q('[data-dev]')){S.device=x.dataset.dev;S.sbOpen=S.inspOpen=false;render();return}
+ if(x=q('[data-th]')){S.theme=x.dataset.th;render();return}
+ if(x=q('[data-act]')){const a=x.dataset.act;
+  if(a==='sb')S.sbOpen=!S.sbOpen;
+  if(a==='insp'){if(narrow())S.inspOpen=!S.inspOpen;else S.insp=!S.insp}
+  if(a==='close'){S.sbOpen=false;S.inspOpen=false;if(!narrow()&&x.closest('.insp'))S.insp=false}
+  render();return}
+ if(e.target.id==='notesBtn'){S.notes=!S.notes;render();return}
+ if(['wbBtn','wbBtn2','wbBtn3'].includes(e.target.id)){S.wb=!S.wb;S.itab=S.wb?'wb':'detail';render();return}
+ if(e.target.id==='slotsBtn'){S.slots=!S.slots;render();return}
+ if(e.target.id==='thApply'){const m=document.getElementById('thMsg');
+  try{const j=JSON.parse(document.getElementById('thJson').value);
+   if(!j.tokens||!j.tokens.color)throw new Error('缺少 tokens.color');
+   if(j.base!=='light'&&j.base!=='dark')throw new Error('base 必須是 light 或 dark');
+   custom={...j,id:'custom',name:String(j.name||'自訂').slice(0,12)};S.theme='custom';render();
+  }catch(err){m.textContent='無法套用：'+err.message}}
+});
+const fromHash=()=>{const h=location.hash.slice(1);if(P[h])S.screen=h};
+addEventListener('hashchange',()=>{fromHash();render()});
+fromHash();render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+PactUI
+Copyright 2026 The PactUI authors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this project except in compliance with the License.
+A copy of the License is provided in the LICENSE file.
+
+---
+Portions of the web front end (shell layout, Composer, message rendering,
+task board, avatar, toast, skeleton, quick switcher, i18n setup) are adapted
+from Panergo, which is itself based on open-tag.
+
+Panergo
+Copyright 2026 Panergo
+
+open-tag
+Copyright 2026 The open-tag authors
+
+Both are licensed under the Apache License, Version 2.0.

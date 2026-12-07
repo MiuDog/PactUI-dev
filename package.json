@@ -1,0 +1,17 @@
+{
+  "name": "pactui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.25.0",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=1 run build",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "dev:server": "pnpm --filter @pactui/server dev",
+    "dev:web": "pnpm --filter @pactui/web dev",
+    "dev:catalog": "pnpm --filter @pactui/catalog dev"
+  }
+}
