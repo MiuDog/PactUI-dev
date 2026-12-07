@@ -1,4 +1,4 @@
-import { createContext, useContext, type MouseEvent, type ReactNode, type Ref } from "react";
+import { createContext, useContext, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import { cx } from "../internal/cx";
 import { Tooltip } from "../feedback/Tooltip";
 import "./Rail.css";
@@ -37,7 +37,7 @@ export function Rail({ label, brand, footer, orientation = "vertical", children,
   );
 }
 
-export interface RailItemProps {
+export interface RailItemProps extends Omit<HTMLAttributes<HTMLElement>, "children" | "onClick" | "aria-label"> {
   icon: ReactNode;
   /** Package name; tooltip on the vertical rail, caption in the bottom tab bar. */
   label: string;
@@ -51,7 +51,7 @@ export interface RailItemProps {
   ref?: Ref<HTMLElement>;
 }
 
-export function RailItem({ icon, label, active = false, badge, href, onClick, className, ref }: RailItemProps) {
+export function RailItem({ icon, label, active = false, badge, href, onClick, className, ref, ...rest }: RailItemProps) {
   const orientation = useContext(RailCtx);
   const badgeEl =
     badge === "dot" ? (
@@ -70,6 +70,7 @@ export function RailItem({ icon, label, active = false, badge, href, onClick, cl
     </>
   );
   const common = {
+    ...rest,
     className: cx("pui-rail-item", className),
     "aria-current": active ? ("page" as const) : undefined,
     "aria-label": a11yLabel,
