@@ -1,4 +1,5 @@
-import { Button, EmptyState } from "@pactui/ui";
+import { Button, EmptyState, Skeleton } from "@pactui/ui";
+import { Suspense } from "react";
 import { Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { RouteObject } from "react-router";
@@ -18,6 +19,14 @@ function NotFound() {
   );
 }
 
+function StageFallback() {
+  return (
+    <div className="web-splash" aria-busy="true">
+      <Skeleton />
+    </div>
+  );
+}
+
 /** Routes come from the contribution registry: every registered package owns its stage path. */
 export function buildRoutes(): RouteObject[] {
   registerBuiltins();
@@ -27,7 +36,12 @@ export function buildRoutes(): RouteObject[] {
     {
       element: <RequireSession />,
       children: [
-        ...getBuiltins().map(({ contribution, Component }) => ({ path: contribution.path, element: <Component /> })),
+        ...getBuiltins().map(({ contribution, Component }) => ({ path: contribution.path, element: (
+            <Suspense fallback={<StageFallback />}>
+              <Component />
+            </Suspense>
+          ),
+        })),
         { path: "*", element: <NotFound /> },
       ],
     },

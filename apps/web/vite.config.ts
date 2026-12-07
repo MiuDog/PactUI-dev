@@ -43,7 +43,22 @@ export default defineConfig({
     },
   },
   preview: { port: 4173 },
-  build: { chunkSizeWarningLimit: 1200 },
+  build: {
+    chunkSizeWarningLimit: 500,
+    rollupOptions: {
+      output: {
+        // Stable vendors are cached apart from app code.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\/](react|react-dom|scheduler|react-router)[\/]/.test(id)) return "react";
+          if (id.includes("@tanstack")) return "query";
+          if (id.includes("@radix-ui") || id.includes("radix-ui")) return "radix";
+          if (id.includes("i18next")) return "i18n";
+          return undefined;
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     css: false,

@@ -1,10 +1,13 @@
 /* First-party packages, registered through the same contribution shape third-party packages use. */
 import { Bot, Brain, Home, Inbox, LayoutGrid, MessageSquare, Play, Settings } from "lucide-react";
-import { BoardPage } from "../features/board/BoardPage";
-import { OverviewPage } from "../features/overview/OverviewPage";
+import { lazy } from "react";
 import { makePlaceholder } from "../features/placeholder/PlaceholderPage";
-import { SettingsPage } from "../features/settings/SettingsPage";
 import { getBuiltin, registerBuiltin } from "./registry";
+
+// Each first-party stage is its own chunk, loaded when its route is first visited.
+const OverviewPage = lazy(() => import("../features/overview/OverviewPage").then((m) => ({ default: m.OverviewPage })));
+const BoardPage = lazy(() => import("../features/board/BoardPage").then((m) => ({ default: m.BoardPage })));
+const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 let done = false;
 

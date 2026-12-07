@@ -181,8 +181,9 @@ describe("states", () => {
 });
 
 describe("Markdown", () => {
-  it("highlights mentions and strips raw HTML", () => {
-    const { container } = render(<Markdown>{"請 @小林 看 <script>alert(1)</script> **這裡**"}</Markdown>);
+  it("highlights mentions and strips raw HTML", async () => {
+    const { container, findByText } = render(<Markdown>{"請 @小林 看 <script>alert(1)</script> **這裡**"}</Markdown>);
+    await findByText("這裡", { selector: "strong" });
     expect(container.querySelector(".pui-mention")).toHaveTextContent("@小林");
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("strong")).toHaveTextContent("這裡");
