@@ -158,6 +158,10 @@ export class RealtimeHub {
     } else if (head - msg.afterSeq > WS_MAX_REPLAY) {
       sub.lastSeq = head;
       conn.send({ op: "resync_required", sub: id, reason: "seq_gap_too_large" });
+    } else if (msg.afterSeq > head) {
+      // The client's state comes from another timeline (e.g. the data dir was reset).
+      sub.lastSeq = head;
+      conn.send({ op: "resync_required", sub: id, reason: "seq_ahead_of_head" });
     } else {
       sub.lastSeq = msg.afterSeq;
       while (sub.lastSeq < head && conn.subs.get(id) === sub) {
@@ -170,7 +174,7 @@ export class RealtimeHub {
     const buffered = sub.buffer ?? [];
     sub.buffer = null;
     for (const e of buffered) this.deliver(conn, sub, e);
-    conn.send({ op: "subscribed", id, headSeq: Math.max(head, sub.lastSeq) });
+    conn.send({ op: "subscribed", id, headSeq: sub.lastSeq });
     this.sendPresence(conn, sub);
   }
 

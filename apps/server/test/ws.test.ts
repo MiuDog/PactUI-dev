@@ -142,6 +142,16 @@ describe("WebSocket /ws (F-02)", () => {
     c.close();
   }, 30_000);
 
+  it("asks for a resync when afterSeq is ahead of the head, then streams live", async () => {
+    const c = await Client.open(fx.owner.token);
+    c.send({ op: "subscribe", id: "ahead", scope: { kind: "project", id: fx.project.id }, afterSeq: 99 });
+    expect(await c.next("resync_required")).toMatchObject({ sub: "ahead", reason: "seq_ahead_of_head" });
+    expect((await c.next("subscribed")).headSeq).toBe(1);
+    await createTask(s, fx.owner.token, fx.project.id);
+    expect(seqOf(await c.next("event"))).toBe(2);
+    c.close();
+  });
+
   it("viewer can subscribe to own team's project; outsiders get forbidden (AC-4)", async () => {
     const viewer = await addUser(s, fx, "v@example.test", "viewer");
     const outsider = await addUser(s, fx, "o@example.test", null);
