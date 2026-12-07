@@ -24,6 +24,19 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vite@8.4.1)
 
+  packages/sdk:
+    dependencies:
+      '@pactui/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(vite@8.4.1)
+
 packages:
 
   '@jridgewell/resolve-uri@3.1.3':
