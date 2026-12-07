@@ -1,0 +1,75 @@
+import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
+
+/**
+ * First-party contribution registry (docs/sdk/ui.md §3.1–3.2). Built-in features register with the
+ * same manifest shape third-party UI packages will use; the shell builds the rail, the mobile tabs
+ * and the routes from it. Icons are lucide components here (manifests carry an SVG string).
+ */
+export interface BuiltinContribution {
+  /** PluginId, e.g. "pactui.board". */
+  id: string;
+  kind: "ui" | "panel";
+  /** i18n key of the package name. */
+  name: string;
+  /** Route pattern the stage owns. */
+  path: string;
+  contributes: {
+    rail?: {
+      icon: LucideIcon;
+      /** i18n key */
+      label: string;
+      badge: "none" | "count" | "dot";
+      order: number;
+      /** footer = bottom of the rail (settings). */
+      placement?: "main" | "footer";
+    };
+  };
+  mobile?: { priority: "high" | "normal" | "low" };
+  /** Where the rail item points; may depend on context (the board needs a project). */
+  href?: (ctx: { lastProjectId: string | null }) => string;
+  /** Paths (prefix match) for which this package is the active rail item. */
+  activeFor?: (pathname: string) => boolean;
+}
+
+export interface RegisteredBuiltin {
+  contribution: BuiltinContribution;
+  Component: ComponentType;
+}
+
+const registry = new Map<string, RegisteredBuiltin>();
+
+export function registerBuiltin(contribution: BuiltinContribution, Component: ComponentType): void {
+  if (registry.has(contribution.id)) throw new Error(`builtin ${contribution.id} is already registered`);
+  registry.set(contribution.id, { contribution, Component });
+}
+
+export function getBuiltins(): RegisteredBuiltin[] {
+  return [...registry.values()].sort((a, b) => (a.contribution.contributes.rail?.order ?? 999) - (b.contribution.contributes.rail?.order ?? 999));
+}
+
+export function getBuiltin(id: string): RegisteredBuiltin | undefined {
+  return registry.get(id);
+}
+
+export function hrefFor(c: BuiltinContribution, ctx: { lastProjectId: string | null }): string {
+  return c.href ? c.href(ctx) : c.path;
+}
+
+export function isActive(c: BuiltinContribution, pathname: string): boolean {
+  if (c.activeFor) return c.activeFor(pathname);
+  return c.path === "/" ? pathname === "/" : pathname.startsWith(c.path);
+}
+
+/** Mobile bottom tabs: up to 4 by priority (then rail order), the rest go under "more". */
+export function mobileTabs(list: RegisteredBuiltin[]): { tabs: RegisteredBuiltin[]; more: RegisteredBuiltin[] } {
+  const withRail = list.filter((b) => b.contribution.contributes.rail);
+  const rank = { high: 0, normal: 1, low: 2 } as const;
+  const sorted = [...withRail].sort(
+    (a, b) =>
+      rank[a.contribution.mobile?.priority ?? "normal"] - rank[b.contribution.mobile?.priority ?? "normal"] ||
+      a.contribution.contributes.rail!.order - b.contribution.contributes.rail!.order,
+  );
+  const tabs = sorted.slice(0, 4).sort((a, b) => a.contribution.contributes.rail!.order - b.contribution.contributes.rail!.order);
+  return { tabs, more: sorted.slice(4) };
+}

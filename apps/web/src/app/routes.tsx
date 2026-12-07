@@ -1,0 +1,35 @@
+import { Button, EmptyState } from "@pactui/ui";
+import { Compass } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import type { RouteObject } from "react-router";
+import { SetupPage, LoginPage } from "../features/auth/AuthPages";
+import { registerBuiltins } from "../registry/builtins";
+import { getBuiltins } from "../registry/registry";
+import { useLink } from "./links";
+import { RequireSession } from "./session";
+
+function NotFound() {
+  const { t } = useTranslation();
+  const link = useLink();
+  return (
+    <div className="web-splash">
+      <EmptyState icon={<Compass />} title={t("errors.notFound")} description={t("errors.notFoundBody")} action={<Button {...link("/")}>{t("m2.backToOverview")}</Button>} />
+    </div>
+  );
+}
+
+/** Routes come from the contribution registry: every registered package owns its stage path. */
+export function buildRoutes(): RouteObject[] {
+  registerBuiltins();
+  return [
+    { path: "/setup", element: <SetupPage /> },
+    { path: "/login", element: <LoginPage /> },
+    {
+      element: <RequireSession />,
+      children: [
+        ...getBuiltins().map(({ contribution, Component }) => ({ path: contribution.path, element: <Component /> })),
+        { path: "*", element: <NotFound /> },
+      ],
+    },
+  ];
+}

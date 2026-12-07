@@ -1,0 +1,126 @@
+import type { CSSProperties } from "react";
+import { BUILTIN_THEMES, getBuiltinTheme, resolveTheme } from "@pactui/tokens";
+import { Badge, Button, Card, EmptyState, ListItem, Select, SectionHeader, Sidebar, StageHeader } from "@pactui/ui";
+import { Bell, Blocks, ExternalLink, Palette, User, Users } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useParams } from "react-router";
+import { AppFrame } from "../../app/AppFrame";
+import { useLink } from "../../app/links";
+import { useMedia } from "../../app/useMedia";
+import { LANGUAGES, setLanguage, type Lang } from "../../i18n";
+import { setThemePreference, useThemePreference, type ThemePreference } from "../../theme/runtime";
+
+const SECTIONS = [
+  { id: "appearance", icon: Palette, key: "settings.appearance", ready: true },
+  { id: "profile", icon: User, key: "settings.profile", ready: false },
+  { id: "notifications", icon: Bell, key: "settings.notifications", ready: false },
+  { id: "team", icon: Users, key: "settings.team", ready: false },
+  { id: "plugins", icon: Blocks, key: "settings.plugins", ready: false },
+] as const;
+
+const CATALOG_URL = import.meta.env.VITE_PACTUI_CATALOG_URL ?? "http://localhost:5174";
+
+/** Mini preview of a theme: its own resolved colours, painted with inline CSS variables. */
+function ThemeSwatch({ id }: { id: string }) {
+  const theme = getBuiltinTheme(id);
+  if (!theme) return null;
+  const c = resolveTheme(theme).tokens.color;
+  const vars = { "--sw-bg": c.bg, "--sw-surface": c.surface2, "--sw-ink": c.ink, "--sw-line": c.line, "--sw-accent": c.accent, "--sw-rail": c.rail } as CSSProperties;
+  return (
+    <span className="web-swatch" style={vars} aria-hidden="true">
+      <span className="web-swatch__rail" />
+      <span className="web-swatch__side" />
+      <span className="web-swatch__stage">
+        <span className="web-swatch__line" />
+        <span className="web-swatch__line web-swatch__line--short" />
+        <span className="web-swatch__btn" />
+      </span>
+    </span>
+  );
+}
+
+function ThemeOption({ value, label, description, current }: { value: ThemePreference; label: string; description?: string; current: boolean }) {
+  const { t } = useTranslation();
+  const { effective } = useThemePreference();
+  return (
+    <label className="web-theme-option" data-current={current ? "" : undefined}>
+      <input type="radio" name="theme" value={value} checked={current} onChange={() => setThemePreference(value)} className="web-theme-option__radio" />
+      <ThemeSwatch id={value === "system" ? effective : value} />
+      <span className="web-theme-option__text">
+        <span className="web-theme-option__label">
+          {label}
+          {current && <Badge tone="ok">{t("settings.current")}</Badge>}
+        </span>
+        {description && <span className="web-muted">{description}</span>}
+      </span>
+    </label>
+  );
+}
+
+function Appearance() {
+  const { t, i18n } = useTranslation();
+  const { preference, effective } = useThemePreference();
+  const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  const effectiveName = getBuiltinTheme(effective)?.name ?? effective;
+  return (
+    <div className="web-settings">
+      <section className="web-settings__section" aria-labelledby="theme-h">
+        <h2 id="theme-h" className="web-h2">{t("settings.themeHeading")}</h2>
+        <p className="web-muted">{t("settings.themeLead")}</p>
+        <div className="web-theme-grid" role="radiogroup" aria-labelledby="theme-h">
+          <ThemeOption value="system" label={t("settings.followSystem")} description={t("settings.followSystemBody", { name: effectiveName })} current={preference === "system"} />
+          {BUILTIN_THEMES.map((th) => (
+            <ThemeOption key={th.id} value={th.id as ThemePreference} label={th.name} description={th.description} current={preference === th.id} />
+          ))}
+        </div>
+      </section>
+
+      <section className="web-settings__section" aria-labelledby="lang-h">
+        <h2 id="lang-h" className="web-h2">{t("settings.language")}</h2>
+        <div className="web-settings__narrow">
+          <Select label={t("settings.languageHint")} value={i18n.language} onValueChange={(v) => setLanguage(v as Lang)} options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))} />
+        </div>
+      </section>
+
+      <section className="web-settings__section" aria-labelledby="motion-h">
+        <h2 id="motion-h" className="web-h2">{t("settings.motion")}</h2>
+        <p className="web-muted">{t("settings.motionBody")}</p>
+        <Badge tone={reduced ? "info" : "dim"}>{reduced ? t("settings.motionOn") : t("settings.motionOff")}</Badge>
+      </section>
+
+      <Card title={t("settings.catalogHeading")}>
+        <p className="web-p">{t("settings.catalogBody")}</p>
+        <div className="web-row">
+          <Button iconEnd={<ExternalLink />} onClick={() => window.open(CATALOG_URL, "_blank", "noopener")}>
+            {t("settings.openCatalog")}
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const { section = "appearance" } = useParams();
+  const link = useLink();
+  const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
+  const sidebar = (
+    <Sidebar title={t("settings.title")}>
+      <SectionHeader label={t("nav.account")} />
+      {SECTIONS.map((s) => {
+        const Icon = s.icon;
+        return <ListItem key={s.id} icon={<Icon />} label={t(s.key)} active={current.id === s.id} meta={s.ready ? undefined : "M2"} {...link(`/settings/${s.id}`)} />;
+      })}
+    </Sidebar>
+  );
+  const stage = (
+    <>
+      <StageHeader title={t(current.key)} inspectorToggle={false} />
+      <div className="web-scroll">
+        {current.ready ? <Appearance /> : <EmptyState icon={<current.icon />} title={t("m2.title")} description={t("m2.settingsSection")} />}
+      </div>
+    </>
+  );
+  return <AppFrame sidebar={sidebar} stage={stage} />;
+}
