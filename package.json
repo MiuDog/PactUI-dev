@@ -12,6 +12,8 @@
     "test": "pnpm -r run test",
     "dev:server": "pnpm --filter @pactui/server dev",
     "dev:web": "pnpm --filter @pactui/web dev",
-    "dev:catalog": "pnpm --filter @pactui/catalog dev"
+    "dev:catalog": "pnpm --filter @pactui/catalog dev",
+    "catalog:build": "pnpm --filter @pactui/ui catalog:build",
+    "lint:tokens": "pnpm -r --if-present run lint:tokens"
   }
 }
