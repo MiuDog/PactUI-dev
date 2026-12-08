@@ -16,7 +16,7 @@
     "start": "node dist/main.js",
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "pnpm --filter @pactui/mock-agent build && vitest run",
     "rebuild-projections": "tsx src/scripts/rebuild-projections.ts",
     "seed:dev": "tsx src/scripts/seed-dev.ts"
   },

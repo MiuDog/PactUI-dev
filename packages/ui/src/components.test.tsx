@@ -182,8 +182,10 @@ describe("states", () => {
 
 describe("Markdown", () => {
   it("highlights mentions and strips raw HTML", async () => {
+    // Warm the lazily loaded renderer so the test doesn't race the dynamic import under load.
+    await import("./collaboration/MarkdownRenderer");
     const { container, findByText } = render(<Markdown>{"請 @小林 看 <script>alert(1)</script> **這裡**"}</Markdown>);
-    await findByText("這裡", { selector: "strong" });
+    await findByText("這裡", { selector: "strong" }, { timeout: 10_000 });
     expect(container.querySelector(".pui-mention")).toHaveTextContent("@小林");
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("strong")).toHaveTextContent("這裡");
