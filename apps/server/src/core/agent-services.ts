@@ -19,6 +19,7 @@ import {
 import type { z } from "zod";
 import { hashToken } from "../auth/auth.js";
 import { AppError, conflict, notFound } from "../errors.js";
+import { STRINGS } from "../harness/strings.js";
 import type { RunnerHub } from "../runners/hub.js";
 import { isWithinAny, normalizeAbsolute } from "../util/paths.js";
 import { actorOf, requireProject, requireProjectFor, requireTeam, type Caller } from "./access.js";
@@ -104,12 +105,14 @@ export class AgentServices {
         const t = await ctx.tx.projections.getTask(req.taskId);
         if (!t || t.projectId !== project.id) throw notFound("task");
       }
-      const options: DecisionOption[] = (req.options ?? []).map((o, i) => ({
+      // An approval without explicit options gets approve / send back.
+      const given = req.options?.length ? req.options : req.kind === "approval" ? [{ id: "approve", label: STRINGS.approve }, { id: "reject", label: STRINGS.sendBack }] : [];
+      const options: DecisionOption[] = given.map((o, i) => ({
         id: o.id ?? `opt${i + 1}`,
         label: o.label,
         ...(o.description ? { description: o.description } : {}),
       }));
-      if ((req.kind === "choice" || req.kind === "approval") && options.length === 0) {
+      if (req.kind === "choice" && options.length === 0) {
         throw new AppError("validation_failed", `${req.kind} decisions need options`, { field: "options" });
       }
       const runId = "kind" in caller && caller.kind === "run" ? (caller.runId as Decision["runId"]) : null;

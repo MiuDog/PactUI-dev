@@ -14,5 +14,7 @@ export const STRINGS = {
   autoReviewReason: "agent 回合結束，未標記完成",
   pathRefused: (path: string, op: string) => `已拒絕 agent ${op} workspace 以外的路徑：${path}`,
   writeTitle: (path: string) => `寫入 ${path}`,
+  approve: "核准",
+  sendBack: "退回",
   agentExited: (code: number | null, tail: string) => `agent 程序已結束（exit ${code ?? "?"}）${tail ? `：${tail}` : ""}`,
 } as const;

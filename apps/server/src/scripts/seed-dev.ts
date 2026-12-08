@@ -1,6 +1,7 @@
 /**
  * Development seed: performs first-launch setup with the dev owner from seed/dev.json (or the
- * PACTUI_DEV_* env overrides), adds a viewer, and creates one project with tasks in every column.
+ * PACTUI_DEV_* env overrides), adds a viewer, creates one project with tasks in every column, and
+ * registers the built-in agent source templates (Claude Agent, Codex CLI, mock agent) for the team.
  * Idempotent: re-running reuses the existing org / users / project.
  *
  * Usage: pnpm --filter @pactui/server seed:dev   (honours PACTUI_DATA_DIR)
@@ -8,8 +9,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { CreateTaskRequest, TaskStatus, User } from "@pactui/protocol";
+import { AGENT_SOURCE_TEMPLATES, type CreateTaskRequest, type TaskStatus, type User } from "@pactui/protocol";
 import { loadConfig } from "../config.js";
+import { AgentServices } from "../core/agent-services.js";
 import { Core } from "../core/core.js";
 import { Services } from "../core/services.js";
 import { SqliteStorage } from "../storage/sqlite.js";
@@ -48,7 +50,10 @@ const TASKS: (CreateTaskRequest & { path?: TaskStatus[] })[] = [
 
 const config = loadConfig();
 const storage = new SqliteStorage(config.dataDir);
-const svc = new Services(new Core(storage));
+const core = new Core(storage);
+const svc = new Services(core);
+// Creating agent sources never talks to a runner, so no RunnerHub is needed here.
+const agents = new AgentServices(core, null as never);
 
 try {
   let owner: User | null = await storage.projections.getUserByEmail(seed.owner.email);
@@ -97,6 +102,12 @@ try {
     console.log(`created project ${project.id} with ${TASKS.length} tasks`);
   } else {
     console.log(`project ${project.id} already exists; nothing to do`);
+  }
+  const existing = new Set((await storage.projections.listAgentSources(team.id)).map((src) => (src.kind === "acp" ? src.config.registryId : undefined)));
+  for (const t of AGENT_SOURCE_TEMPLATES) {
+    if (existing.has(t.registryId)) continue;
+    await agents.createAgentSource(owner, team.id, { kind: "acp", name: t.name, config: { ...t.config, args: [...t.config.args], registryId: t.registryId } });
+    console.log(`agent source: ${t.name} (${t.config.command})`);
   }
   console.log(`team ${team.id}; credentials: apps/server/seed/dev.json (dataDir ${config.dataDir})`);
 } finally {
