@@ -4,9 +4,15 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "pactui CLI: Host Runner and `pactui acp` editor bridge (skeleton).",
+  "description": "pactui CLI: Host Runner (local environment) and `pactui acp` editor bridge (M3).",
   "bin": {
     "pactui": "./bin/pactui.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
   },
   "scripts": {
     "dev": "tsx src/main.ts",
@@ -15,11 +21,16 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "commander": "^15.1.0"
+    "@pactui/mock-agent": "workspace:*",
+    "commander": "^15.1.0",
+    "cross-spawn": "^7.1.2",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@pactui/protocol": "workspace:*",
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "^24.19.4",
+    "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
