@@ -1,0 +1,249 @@
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { MCP_TOOLS, TaskStatus, newId, type McpToolName, type Task, type ToolEffect } from "@pactui/protocol";
+import type { FastifyBaseLogger } from "fastify";
+import { z } from "zod";
+import { actorOf, isRunPrincipal, requireProjectFor, requireTaskFor, type Caller } from "../core/access.js";
+import type { AgentServices } from "../core/agent-services.js";
+import type { Services } from "../core/services.js";
+import { AppError, notFound } from "../errors.js";
+
+export interface McpDeps {
+  services: Services;
+  agents: AgentServices;
+  log: FastifyBaseLogger;
+  version: string;
+}
+
+const ok = (data: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }] });
+const fail = (message: string): CallToolResult => ({ isError: true, content: [{ type: "text", text: message }] });
+
+const projectIdArg = z.string().optional().describe("Project id (prj_…). Required with a personal token; run tokens are bound to their project.");
+
+/**
+ * The PactUI MCP tools of M2 (spec/04 §3.1), bound to one authenticated caller.
+ * Each tool declares its effect (D-0019) in `_meta.effect` and the readOnlyHint annotation.
+ * Write tools go through the services, so their events carry the caller's actor
+ * (kind agent + runId for run tokens, F-21 AC-3).
+ */
+export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
+  const server = new McpServer({ name: "pactui", version: deps.version }, { capabilities: { logging: {} } });
+  const store = deps.services.core.storage.projections;
+  const runId = isRunPrincipal(caller) ? caller.runId : null;
+
+  const projectFor = (projectId: string | undefined): string => {
+    if (isRunPrincipal(caller)) {
+      if (projectId && projectId !== caller.projectId) throw notFound("project");
+      return caller.projectId;
+    }
+    if (!projectId) throw new AppError("invalid_request", "projectId is required with a personal token");
+    return projectId;
+  };
+
+  const tool = <S extends z.ZodRawShape>(name: McpToolName, description: string, shape: S, handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => {
+    const effect = MCP_TOOLS[name].effect as ToolEffect;
+    server.registerTool(
+      name,
+      {
+        description,
+        inputSchema: shape,
+        annotations: { readOnlyHint: effect === "read", openWorldHint: effect === "external" },
+        _meta: { effect },
+      },
+      (async (args: z.infer<z.ZodObject<S>>) => {
+        try {
+          const result = await handler(args);
+          if (effect === "read") deps.log.info({ tool: name, runId, actor: actorOf(caller) }, "mcp read tool");
+          return ok(result);
+        } catch (err) {
+          if (err instanceof AppError) return fail(`${err.code}: ${err.message}`);
+          if (err instanceof z.ZodError) return fail(`invalid_request: ${err.issues.map((i) => i.message).join("; ")}`);
+          deps.log.error({ err, tool: name }, "mcp tool failed");
+          return fail("internal: tool failed");
+        }
+      }) as never,
+    );
+  };
+
+  tool("pactui_get_context", "Project goal, the current task (with acceptance criteria) and the run. Call this at the start of a session.", { projectId: projectIdArg, taskId: z.string().optional() }, async (a) => {
+    const projectId = projectFor(a.projectId);
+    const { project } = await requireProjectFor(store, caller, projectId, "read");
+    const run = runId ? await store.getRun(runId) : null;
+    const taskId = a.taskId ?? run?.taskId ?? null;
+    let task: Task | null = null;
+    if (taskId) task = (await requireTaskFor(store, caller, taskId, "read")).task;
+    return {
+      project: { id: project.id, name: project.name, goal: project.goal, status: project.status, workspace: project.workspace },
+      task,
+      run: run ? { id: run.id, title: run.title, origin: run.origin, harness: run.harness } : null,
+      worker: null,
+      responsibility: null,
+      memories: [],
+    };
+  });
+
+  tool(
+    "pactui_list_tasks",
+    "List tasks of the project.",
+    {
+      projectId: projectIdArg,
+      status: z.array(TaskStatus).optional(),
+      assignee: z.string().optional().describe('assignee id, or "none"'),
+      limit: z.number().int().min(1).max(200).optional(),
+    },
+    async (a) => {
+      const projectId = projectFor(a.projectId);
+      await requireProjectFor(store, caller, projectId, "read");
+      const page = await store.listTasks(projectId, { status: a.status, assignee: a.assignee }, { limit: a.limit ?? 50 });
+      return page.items;
+    },
+  );
+
+  tool("pactui_get_task", "Get one task with its acceptance criteria.", { taskId: z.string() }, async (a) => {
+    return (await requireTaskFor(store, caller, a.taskId, "read")).task;
+  });
+
+  tool(
+    "pactui_create_task",
+    "Create a task (e.g. a subtask when breaking work down).",
+    {
+      projectId: projectIdArg,
+      title: z.string().min(1).max(200),
+      description: z.string().optional(),
+      parentId: z.string().optional(),
+      acceptanceCriteria: z.array(z.string().min(1)).optional(),
+    },
+    async (a) => {
+      const projectId = projectFor(a.projectId);
+      return deps.services.createTask(caller, projectId, {
+        title: a.title,
+        description: a.description ?? "",
+        parentId: (a.parentId ?? null) as never,
+        acceptanceCriteria: (a.acceptanceCriteria ?? []).map((text) => ({ text })),
+      });
+    },
+  );
+
+  tool(
+    "pactui_update_task",
+    "Update a task: change its status (same transition rules as the API: todo→in_progress→in_review→done), add a note, or mark an acceptance criterion met.",
+    {
+      taskId: z.string(),
+      status: TaskStatus.optional(),
+      note: z.string().optional(),
+      criterionMet: z.string().optional().describe("acceptance criterion id, e.g. ac1"),
+    },
+    async (a) => {
+      const { task } = await requireTaskFor(store, caller, a.taskId, "write_task");
+      if (a.criterionMet) {
+        if (!task.acceptanceCriteria.some((c) => c.id === a.criterionMet)) throw new AppError("validation_failed", `unknown criterion ${a.criterionMet}`);
+        await deps.services.core.execute(actorOf(caller), (ctx) =>
+          ctx.emit({ kind: "project", id: task.projectId }, "task.criterion_met", { taskId: task.id, criterionId: a.criterionMet! }, { correlationId: task.id }),
+        );
+      }
+      if (a.status && a.status !== task.status) {
+        await deps.services.transitionTask(caller, task.id, { to: a.status, ...(a.note ? { reason: a.note } : {}) });
+      }
+      if (a.note) await postMessage(caller, deps, task.projectId, { kind: "task", id: task.id }, a.note, runId);
+      return (await store.getTask(task.id))!;
+    },
+  );
+
+  tool(
+    "pactui_request_decision",
+    "Ask a human to decide (non-blocking). Returns {decisionId}; poll with pactui_get_decision.",
+    {
+      projectId: projectIdArg,
+      question: z.string().min(1),
+      kind: z.enum(["choice", "approval", "input"]),
+      options: z.array(z.object({ id: z.string().optional(), label: z.string(), description: z.string().optional() })).optional(),
+      taskId: z.string().optional(),
+    },
+    async (a) => {
+      const projectId = projectFor(a.projectId);
+      const d = await deps.agents.requestDecision(caller, projectId, {
+        question: a.question,
+        kind: a.kind,
+        ...(a.options ? { options: a.options } : {}),
+        ...(a.taskId ? { taskId: a.taskId } : {}),
+      });
+      return { decisionId: d.id };
+    },
+  );
+
+  tool("pactui_get_decision", "Get a decision and its resolution.", { decisionId: z.string() }, async (a) => deps.agents.getDecision(caller, a.decisionId));
+
+  tool(
+    "pactui_post_message",
+    "Post a message in the project or a task discussion.",
+    {
+      projectId: projectIdArg,
+      channel: z.object({ kind: z.enum(["project", "task"]), id: z.string() }).optional(),
+      content: z.string().min(1),
+    },
+    async (a) => {
+      const projectId = projectFor(a.projectId);
+      let channel = a.channel;
+      if (!channel) {
+        const run = runId ? await store.getRun(runId) : null;
+        channel = run?.taskId ? { kind: "task", id: run.taskId } : { kind: "project", id: projectId };
+      }
+      return postMessage(caller, deps, projectId, channel, a.content, runId);
+    },
+  );
+
+  /* ----- resources (spec/04 §3.2) ----- */
+
+  server.registerResource(
+    "project-goal",
+    new ResourceTemplate("pactui://project/{projectId}/goal", { list: undefined }),
+    { description: "Project goal (Markdown)", mimeType: "text/markdown" },
+    async (uri, vars) => {
+      const { project } = await requireProjectFor(store, caller, String(vars.projectId), "read");
+      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: project.goal }] };
+    },
+  );
+  server.registerResource(
+    "task",
+    new ResourceTemplate("pactui://task/{taskId}", { list: undefined }),
+    { description: "One task (JSON)", mimeType: "application/json" },
+    async (uri, vars) => {
+      const { task } = await requireTaskFor(store, caller, String(vars.taskId), "read");
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(task, null, 2) }] };
+    },
+  );
+
+  return server;
+}
+
+async function postMessage(
+  caller: Caller,
+  deps: McpDeps,
+  projectId: string,
+  channel: { kind: "project" | "task"; id: string },
+  text: string,
+  runId: string | null,
+) {
+  const store = deps.services.core.storage.projections;
+  const { project } = await requireProjectFor(store, caller, projectId, "write_task");
+  if (project.status === "archived") throw new AppError("project_archived", "project is archived");
+  if (channel.kind === "task") {
+    const t = await store.getTask(channel.id);
+    if (!t || t.projectId !== project.id) throw notFound("task");
+  } else if (channel.id !== project.id) {
+    throw notFound("project");
+  }
+  const messageId = newId("message");
+  await deps.services.core.execute(actorOf(caller), (ctx) =>
+    ctx.emit({ kind: "project", id: project.id }, "message.posted", {
+      messageId,
+      runId: runId as never,
+      sessionId: null,
+      channel,
+      role: isRunPrincipal(caller) ? "agent" : "user",
+      kind: "message",
+      content: [{ type: "text", text }],
+    }),
+  );
+  return { id: messageId, channel, content: [{ type: "text", text }] };
+}

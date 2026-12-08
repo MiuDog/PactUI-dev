@@ -15,6 +15,15 @@ export interface ServerConfig {
   corsOrigins: string[];
   logLevel: string;
   version: string;
+  /** Server URL as reachable from runner hosts (agents call `<publicUrl>/mcp`). null = http://localhost:<listening port>. */
+  publicUrl: string | null;
+  /** Concurrent runs per project (F-11 AC-6). */
+  runConcurrency: number;
+  /** session/cancel → agent.kill grace period (F-11 AC-3). */
+  cancelGraceMs: number;
+  /** Runner liveness (spec/04 §4.2); overridable for tests. */
+  runnerHeartbeatMs?: number;
+  runnerOfflineAfterMs?: number;
 }
 
 /** Package root (apps/server), both from src/*.ts (tsx) and dist/main.js (bundled). */
@@ -60,5 +69,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     corsOrigins,
     logLevel: env.PACTUI_LOG_LEVEL ?? (env.NODE_ENV === "test" ? "silent" : "info"),
     version: SERVER_VERSION,
+    publicUrl: env.PACTUI_PUBLIC_URL?.trim() || null,
+    runConcurrency: positiveInt(env.PACTUI_RUN_CONCURRENCY, 4, "PACTUI_RUN_CONCURRENCY"),
+    cancelGraceMs: positiveInt(env.PACTUI_CANCEL_GRACE_MS, 5000, "PACTUI_CANCEL_GRACE_MS"),
   };
+}
+
+function positiveInt(raw: string | undefined, fallback: number, name: string): number {
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid ${name}: ${raw}`);
+  return n;
 }

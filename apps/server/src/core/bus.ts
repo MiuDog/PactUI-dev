@@ -29,6 +29,39 @@ export class EventBus {
   }
 }
 
+/** Streaming agent output (WS `chunk` op). Never stored; the merged text arrives later as message.posted. */
+export interface RunChunk {
+  projectId: string;
+  runId: string;
+  sessionId: string;
+  kind: "message" | "thought";
+  text: string;
+}
+
+export class ChunkBus {
+  private readonly byProject = new Map<string, Set<(c: RunChunk) => void>>();
+
+  subscribe(projectId: string, fn: (c: RunChunk) => void): () => void {
+    let set = this.byProject.get(projectId);
+    if (!set) this.byProject.set(projectId, (set = new Set()));
+    set.add(fn);
+    return () => {
+      set.delete(fn);
+      if (set.size === 0) this.byProject.delete(projectId);
+    };
+  }
+
+  publish(chunk: RunChunk): void {
+    for (const fn of [...(this.byProject.get(chunk.projectId) ?? [])]) {
+      try {
+        fn(chunk);
+      } catch {
+        // ignore subscriber failures
+      }
+    }
+  }
+}
+
 function safe(fn: EventListener, e: PactEvent) {
   try {
     fn(e);

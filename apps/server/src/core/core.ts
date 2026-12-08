@@ -10,7 +10,7 @@ import {
 import type { z } from "zod";
 import { AppError } from "../errors.js";
 import type { Storage, StorageTx } from "../storage/types.js";
-import { EventBus } from "./bus.js";
+import { ChunkBus, EventBus } from "./bus.js";
 import { applyEvent } from "./reducer.js";
 
 export interface EmitOptions {
@@ -37,6 +37,7 @@ export const SCHEMA_VERSION = 1;
  */
 export class Core {
   readonly bus = new EventBus();
+  readonly chunks = new ChunkBus();
 
   constructor(readonly storage: Storage) {}
 

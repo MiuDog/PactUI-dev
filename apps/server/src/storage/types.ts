@@ -1,4 +1,21 @@
-import type { Org, PactEvent, Project, Task, TaskStatus, Team, TeamRole, User } from "@pactui/protocol";
+import type {
+  AgentSource,
+  Decision,
+  DecisionStatus,
+  ExecutionEnvironment,
+  Org,
+  PactEvent,
+  Project,
+  Run,
+  Runner,
+  RunStatus,
+  Task,
+  TaskStatus,
+  Team,
+  TeamRole,
+  TranscriptEntry,
+  User,
+} from "@pactui/protocol";
 
 /**
  * Storage abstraction (spec/02 §6). SQLite is the only implementation for now; the interface is
@@ -52,6 +69,11 @@ export interface TaskFilter {
   parentId?: string | undefined;
 }
 
+export interface RunFilter {
+  status?: RunStatus[] | undefined;
+  taskId?: string | undefined;
+}
+
 /** Read models derived from events. Everything here must be rebuildable from the event log. */
 export interface ProjectionStore {
   getOrg(id: string): Promise<Org | null>;
@@ -79,6 +101,44 @@ export interface ProjectionStore {
   maxTaskNumber(projectId: string): Promise<number>;
   /** Highest rank in a board column, null when the column is empty. */
   maxRank(projectId: string, status: TaskStatus): Promise<string | null>;
+
+  /* ----- M2: runs, transcript, decisions, tool allow-list ----- */
+  getRun(id: string): Promise<Run | null>;
+  putRun(run: Run): Promise<void>;
+  /** Newest first. */
+  listRuns(projectId: string, filter: RunFilter, page: PageRequest): Promise<PageResult<Run>>;
+  /** Runs in any project with one of these statuses (restart sweep, scheduler). */
+  listRunsByStatus(statuses: readonly RunStatus[]): Promise<Run[]>;
+
+  getTranscriptEntry(runId: string, key: string): Promise<TranscriptEntry | null>;
+  /** Upsert. `seq` orders entries; updating an existing key keeps the seq it was created with. */
+  putTranscriptEntry(runId: string, key: string, seq: number, entry: TranscriptEntry): Promise<void>;
+  listTranscript(runId: string): Promise<TranscriptEntry[]>;
+
+  getDecision(id: string): Promise<Decision | null>;
+  putDecision(decision: Decision): Promise<void>;
+  /** Oldest first (F-09 AC-6). */
+  listDecisions(projectId: string, filter: { status?: DecisionStatus[] | undefined; runId?: string | undefined }, page: PageRequest): Promise<PageResult<Decision>>;
+
+  addToolAllowance(projectId: string, toolKey: string, workerId: string | null): Promise<void>;
+  /** True when allowed for the whole project or for this worker. */
+  isToolAllowed(projectId: string, toolKey: string, workerId: string | null): Promise<boolean>;
+
+  /* ----- M2: runners, environments, agent sources (team scope) ----- */
+  getRunner(id: string): Promise<Runner | null>;
+  putRunner(runner: Runner): Promise<void>;
+  listRunners(teamId: string): Promise<Runner[]>;
+
+  getEnvironment(id: string): Promise<ExecutionEnvironment | null>;
+  putEnvironment(env: ExecutionEnvironment): Promise<void>;
+  deleteEnvironment(id: string): Promise<void>;
+  listEnvironments(teamId: string): Promise<ExecutionEnvironment[]>;
+  findEnvironment(runnerId: string, envKey: string): Promise<ExecutionEnvironment | null>;
+
+  getAgentSource(id: string): Promise<AgentSource | null>;
+  putAgentSource(source: AgentSource): Promise<void>;
+  deleteAgentSource(id: string): Promise<void>;
+  listAgentSources(teamId: string): Promise<AgentSource[]>;
 
   /** Drop every projection row (rebuild). */
   clear(): Promise<void>;
@@ -113,7 +173,48 @@ export interface AuthStore {
   touchToken(id: string, lastUsedAt: string, expiresAt: string | null): Promise<void>;
   revokeToken(id: string, at: string): Promise<void>;
 
+  /* ----- M2 credentials (hashes only) ----- */
+  insertPairingCode(rec: PairingCodeRecord): Promise<void>;
+  /** Marks an unused, unexpired code as used and returns it; null otherwise (single use, F-22 AC-1). */
+  consumePairingCode(codeHash: string, now: string): Promise<PairingCodeRecord | null>;
+  insertRunnerCredential(rec: RunnerCredentialRecord): Promise<void>;
+  findRunnerCredential(tokenHash: string): Promise<RunnerCredentialRecord | null>;
+  revokeRunnerCredential(runnerId: string, at: string): Promise<void>;
+  insertRunToken(rec: RunTokenRecord): Promise<void>;
+  findRunToken(tokenHash: string): Promise<RunTokenRecord | null>;
+  revokeRunTokens(runId: string, at: string): Promise<void>;
+
   getIdempotency(userId: string, key: string, route: string): Promise<IdempotencyRecord | null>;
   putIdempotency(userId: string, key: string, route: string, rec: IdempotencyRecord): Promise<void>;
   pruneIdempotency(olderThan: string): Promise<void>;
+}
+
+export interface PairingCodeRecord {
+  codeHash: string;
+  teamId: string;
+  kind: "host" | "remote";
+  createdBy: string;
+  expiresAt: string;
+  usedAt: string | null;
+}
+
+export interface RunnerCredentialRecord {
+  runnerId: string;
+  tokenHash: string;
+  teamId: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+/** Run token (spec/04 §2.3) or external session token (D-0020). */
+export interface RunTokenRecord {
+  tokenHash: string;
+  runId: string;
+  projectId: string;
+  kind: "run" | "external_session";
+  name: string | null;
+  userId: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
 }

@@ -146,10 +146,21 @@ export class RealtimeHub {
     const sub: Subscription = { id, scope, types: msg.types, lastSeq: 0, buffer: [], unlisten: () => {} };
     conn.subs.set(id, sub);
     // Listen before reading so nothing committed during the replay is lost; dedupe by seq.
-    sub.unlisten = this.core.bus.subscribe(scope.id, (e) => {
+    const unlistenEvents = this.core.bus.subscribe(scope.id, (e) => {
       if (sub.buffer) sub.buffer.push(e);
       else this.deliver(conn, sub, e);
     });
+    // Streaming agent output for runs in this project (not stored, not replayed).
+    const unlistenChunks =
+      scope.kind === "project"
+        ? this.core.chunks.subscribe(scope.id, (c) =>
+            conn.send({ op: "chunk", sub: id, runId: c.runId, sessionId: c.sessionId, kind: c.kind, text: c.text }),
+          )
+        : () => {};
+    sub.unlisten = () => {
+      unlistenEvents();
+      unlistenChunks();
+    };
 
     const events = this.core.storage.events;
     const head = await events.headSeq(scope.id);

@@ -24,7 +24,7 @@ import type { z } from "zod";
 import { hashPassword, issueSessionToken } from "../auth/auth.js";
 import { AppError, conflict, forbidden, notFound } from "../errors.js";
 import type { ProjectionStore } from "../storage/types.js";
-import { requireProject, requireTask, requireTeam } from "./access.js";
+import { actorOf, requireProject, requireProjectFor, requireTaskFor, requireTeam, type Caller } from "./access.js";
 import type { CommandContext, Core } from "./core.js";
 
 /** Write preconditions shared by modifying requests (spec/03 §1). */
@@ -248,14 +248,14 @@ export class Services {
 
   /* ---------------- tasks ---------------- */
 
-  private async writableProject(ctx: CommandContext, user: User, projectId: string) {
-    const r = await requireProject(ctx.tx.projections, user, projectId, "write_task");
+  private async writableProject(ctx: CommandContext, caller: Caller, projectId: string) {
+    const r = await requireProjectFor(ctx.tx.projections, caller, projectId, "write_task");
     if (r.project.status === "archived") throw new AppError("project_archived", "project is archived");
     return r;
   }
 
-  private async writableTask(ctx: CommandContext, user: User, taskId: string, opts: WriteOpts) {
-    const r = await requireTask(ctx.tx.projections, user, taskId, "write_task");
+  private async writableTask(ctx: CommandContext, caller: Caller, taskId: string, opts: WriteOpts) {
+    const r = await requireTaskFor(ctx.tx.projections, caller, taskId, "write_task");
     if (r.project.status === "archived") throw new AppError("project_archived", "project is archived");
     checkIfMatch(r.task, opts);
     return r;
@@ -270,11 +270,11 @@ export class Services {
     }
   }
 
-  async createTask(user: User, projectId: string, input: z.input<typeof CreateTaskRequest>, opts: WriteOpts = {}): Promise<Task> {
+  async createTask(caller: Caller, projectId: string, input: z.input<typeof CreateTaskRequest>, opts: WriteOpts = {}): Promise<Task> {
     const req = CreateTaskRequest.parse(input);
     const taskId = newId("task");
-    const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { project, team } = await this.writableProject(ctx, user, projectId);
+    const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
+      const { project } = await this.writableProject(ctx, caller, projectId);
       const store = ctx.tx.projections;
       if (req.parentId) {
         const parent = await store.getTask(req.parentId);
@@ -282,7 +282,7 @@ export class Services {
           throw new AppError("validation_failed", "parent task not found in this project", { parentId: req.parentId });
         }
       }
-      if (req.assignee) await this.validateAssignee(ctx, team.id, req.assignee);
+      if (req.assignee) await this.validateAssignee(ctx, project.teamId, req.assignee);
       const number = (await store.maxTaskNumber(project.id)) + 1;
       const rank = rankBetween(await store.maxRank(project.id, req.status), null);
       const acceptanceCriteria: AcceptanceCriterion[] = req.acceptanceCriteria.map((c, i) => ({
@@ -314,9 +314,9 @@ export class Services {
   }
 
   /** PATCH /tasks/{id}: never changes status (use transition). */
-  async updateTask(user: User, taskId: string, req: UpdateTaskRequest, opts: WriteOpts = {}): Promise<Task> {
-    const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { task } = await this.writableTask(ctx, user, taskId, opts);
+  async updateTask(caller: Caller, taskId: string, req: UpdateTaskRequest, opts: WriteOpts = {}): Promise<Task> {
+    const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
+      const { task } = await this.writableTask(ctx, caller, taskId, opts);
       const changes: Omit<UpdateTaskRequest, never> = {};
       if (req.title !== undefined && req.title !== task.title) changes.title = req.title;
       if (req.description !== undefined && req.description !== task.description) changes.description = req.description;
@@ -343,9 +343,9 @@ export class Services {
   }
 
   /** Status change via the state machine (spec/02 §4.4); anything else → 422 invalid_transition. */
-  async transitionTask(user: User, taskId: string, req: TransitionTaskRequest, opts: WriteOpts = {}): Promise<Task> {
-    const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { task } = await this.writableTask(ctx, user, taskId, opts);
+  async transitionTask(caller: Caller, taskId: string, req: TransitionTaskRequest, opts: WriteOpts = {}): Promise<Task> {
+    const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
+      const { task } = await this.writableTask(ctx, caller, taskId, opts);
       const from: TaskStatus = task.status;
       if (!canTransition(from, req.to)) {
         throw new AppError("invalid_transition", `${from} → ${req.to} is not an allowed transition`, { from, to: req.to });
@@ -378,9 +378,9 @@ export class Services {
     return result;
   }
 
-  async assignTask(user: User, taskId: string, assignee: Assignee, opts: WriteOpts = {}): Promise<Task> {
-    const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { task, project } = await this.writableTask(ctx, user, taskId, opts);
+  async assignTask(caller: Caller, taskId: string, assignee: Assignee, opts: WriteOpts = {}): Promise<Task> {
+    const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
+      const { task, project } = await this.writableTask(ctx, caller, taskId, opts);
       await this.validateAssignee(ctx, project.teamId, assignee);
       if (task.assignee && task.assignee.kind === assignee.kind && task.assignee.id === assignee.id) return task;
       await ctx.emit(
@@ -394,9 +394,9 @@ export class Services {
     return result;
   }
 
-  async unassignTask(user: User, taskId: string, opts: WriteOpts = {}): Promise<Task> {
-    const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { task } = await this.writableTask(ctx, user, taskId, opts);
+  async unassignTask(caller: Caller, taskId: string, opts: WriteOpts = {}): Promise<Task> {
+    const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
+      const { task } = await this.writableTask(ctx, caller, taskId, opts);
       if (!task.assignee) return task;
       await ctx.emit(
         { kind: "project", id: task.projectId },

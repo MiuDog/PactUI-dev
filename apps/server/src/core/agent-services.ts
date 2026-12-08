@@ -1,0 +1,320 @@
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import {
+  CreateAgentSourceRequest,
+  PAIRING_CODE_TTL_MS,
+  PairRunnerRequest,
+  Workspace,
+  newId,
+  type AgentSource,
+  type AgentSourceAvailability,
+  type AgentSourceWithStatus,
+  type Decision,
+  type DecisionOption,
+  type ExecutionEnvironment,
+  type Project,
+  type ResolveDecisionRequest,
+  type Runner,
+  type User,
+} from "@pactui/protocol";
+import type { z } from "zod";
+import { hashToken } from "../auth/auth.js";
+import { AppError, conflict, notFound } from "../errors.js";
+import type { RunnerHub } from "../runners/hub.js";
+import { isWithinAny, normalizeAbsolute } from "../util/paths.js";
+import { actorOf, requireProject, requireProjectFor, requireTeam, type Caller } from "./access.js";
+import type { Core } from "./core.js";
+
+const PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
+const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const hashCode = (code: string) => createHash("sha256").update(`pairing:${normalizeCode(code)}`).digest("hex");
+
+/** Values of agent source env are never returned (F-18 AC-4). */
+export function maskSource(src: AgentSource): AgentSource {
+  if (src.kind !== "acp") return src;
+  return { ...src, config: { ...src.config, env: Object.fromEntries(Object.keys(src.config.env).map((k) => [k, "***"])) } };
+}
+
+/**
+ * M2 services: decisions, agent sources, runners, environments, workspace binding.
+ * Runs themselves are driven by the HarnessEngine.
+ */
+export class AgentServices {
+  constructor(
+    readonly core: Core,
+    readonly hub: RunnerHub,
+  ) {}
+
+  private get store() {
+    return this.core.storage.projections;
+  }
+
+  /* ---------------- decisions (F-09) ---------------- */
+
+  async getDecision(caller: Caller, decisionId: string): Promise<Decision> {
+    const d = await this.store.getDecision(decisionId);
+    if (!d) throw notFound("decision");
+    try {
+      await requireProjectFor(this.store, caller, d.projectId, "read");
+    } catch (err) {
+      if (err instanceof AppError && err.code === "not_found") throw notFound("decision");
+      throw err;
+    }
+    return d;
+  }
+
+  /** First answer wins; answering a resolved / expired / cancelled decision → 409 (F-09 AC-3). */
+  async resolveDecision(user: User, decisionId: string, req: ResolveDecisionRequest): Promise<Decision> {
+    const { result } = await this.core.execute(actorOf(user), async (ctx) => {
+      const d = await ctx.tx.projections.getDecision(decisionId);
+      if (!d) throw notFound("decision");
+      try {
+        await requireProject(ctx.tx.projections, user, d.projectId, "run");
+      } catch (err) {
+        if (err instanceof AppError && err.code === "not_found") throw notFound("decision");
+        throw err;
+      }
+      if (d.status !== "open") throw conflict(`decision is already ${d.status}`, { status: d.status });
+      if (d.options.length > 0) {
+        if (!req.optionId) throw new AppError("validation_failed", "optionId is required", { field: "optionId" });
+        if (!d.options.some((o) => o.id === req.optionId)) throw new AppError("validation_failed", "unknown option", { field: "optionId" });
+      } else if (!req.text?.trim() && !req.optionId) {
+        throw new AppError("validation_failed", "text is required", { field: "text" });
+      }
+      await ctx.emit({ kind: "project", id: d.projectId }, "decision.resolved", {
+        decisionId: d.id,
+        optionId: req.optionId ?? null,
+        text: req.text ?? null,
+      });
+      return (await ctx.tx.projections.getDecision(d.id))!;
+    });
+    return result;
+  }
+
+  /** pactui_request_decision (non-blocking). */
+  async requestDecision(
+    caller: Caller,
+    projectId: string,
+    req: { question: string; kind: Decision["kind"]; options?: { id?: string; label: string; description?: string }[]; taskId?: string | null },
+  ): Promise<Decision> {
+    const decisionId = newId("decision");
+    const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
+      const { project } = await requireProjectFor(ctx.tx.projections, caller, projectId, "write_task");
+      if (project.status === "archived") throw new AppError("project_archived", "project is archived");
+      if (req.taskId) {
+        const t = await ctx.tx.projections.getTask(req.taskId);
+        if (!t || t.projectId !== project.id) throw notFound("task");
+      }
+      const options: DecisionOption[] = (req.options ?? []).map((o, i) => ({
+        id: o.id ?? `opt${i + 1}`,
+        label: o.label,
+        ...(o.description ? { description: o.description } : {}),
+      }));
+      if ((req.kind === "choice" || req.kind === "approval") && options.length === 0) {
+        throw new AppError("validation_failed", `${req.kind} decisions need options`, { field: "options" });
+      }
+      const runId = "kind" in caller && caller.kind === "run" ? (caller.runId as Decision["runId"]) : null;
+      let taskId = (req.taskId ?? null) as Decision["taskId"];
+      if (!taskId && runId) taskId = (await ctx.tx.projections.getRun(runId))?.taskId ?? null;
+      await ctx.emit({ kind: "project", id: project.id }, "decision.requested", {
+        decisionId,
+        runId,
+        taskId,
+        kind: req.kind,
+        question: req.question,
+        context: {},
+        options,
+        expiresAt: null,
+      });
+      return (await ctx.tx.projections.getDecision(decisionId))!;
+    });
+    return result;
+  }
+
+  /* ---------------- agent sources (F-18) ---------------- */
+
+  async createAgentSource(user: User, teamId: string, input: z.input<typeof CreateAgentSourceRequest>): Promise<AgentSource> {
+    const req = CreateAgentSourceRequest.parse(input);
+    const sourceId = newId("agentSource");
+    const { result } = await this.core.execute(actorOf(user), async (ctx) => {
+      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_agents");
+      await ctx.emit({ kind: "team", id: team.id }, "agent_source.created", { sourceId, ...req } as never);
+      return (await ctx.tx.projections.getAgentSource(sourceId))!;
+    });
+    return maskSource(result);
+  }
+
+  async deleteAgentSource(user: User, sourceId: string): Promise<void> {
+    await this.core.execute(actorOf(user), async (ctx) => {
+      const src = await ctx.tx.projections.getAgentSource(sourceId);
+      if (!src) throw notFound("agent source");
+      try {
+        await requireTeam(ctx.tx.projections, user, src.teamId, "manage_agents");
+      } catch (err) {
+        if (err instanceof AppError && err.code === "not_found") throw notFound("agent source");
+        throw err;
+      }
+      await ctx.emit({ kind: "team", id: src.teamId }, "agent_source.removed", { sourceId: src.id });
+    });
+  }
+
+  async listAgentSources(user: User, teamId: string): Promise<{ items: AgentSourceWithStatus[] }> {
+    await requireTeam(this.store, user, teamId, "read");
+    const [sources, envs] = await Promise.all([this.store.listAgentSources(teamId), this.store.listEnvironments(teamId)]);
+    return { items: sources.map((s) => ({ source: maskSource(s), availability: this.availability(s, envs) })) };
+  }
+
+  /** Availability per environment: runner online + command detected (F-18 AC-2). */
+  availability(src: AgentSource, envs: ExecutionEnvironment[]): AgentSourceAvailability[] {
+    if (src.kind !== "acp") {
+      return [{ sourceId: src.id, environmentId: src.config.environmentId ?? null, status: "unknown", reason: "ollama_not_checked" }];
+    }
+    if (envs.length === 0) return [{ sourceId: src.id, environmentId: null, status: "unavailable", reason: "no_environment" }];
+    return envs.map((env) => {
+      if (!this.hub.isOnline(env.runnerId)) return { sourceId: src.id, environmentId: env.id, status: "unavailable", reason: "runner_offline" };
+      const found = env.capabilities.agentCommands[src.config.command];
+      if (found === true) return { sourceId: src.id, environmentId: env.id, status: "available", reason: null };
+      if (found === false) return { sourceId: src.id, environmentId: env.id, status: "unavailable", reason: "command_not_found" };
+      return { sourceId: src.id, environmentId: env.id, status: "unknown", reason: "not_checked" };
+    });
+  }
+
+  async checkAgentSource(user: User, sourceId: string): Promise<AgentSourceWithStatus> {
+    const src = await this.store.getAgentSource(sourceId);
+    if (!src) throw notFound("agent source");
+    try {
+      await requireTeam(this.store, user, src.teamId, "read");
+    } catch (err) {
+      if (err instanceof AppError && err.code === "not_found") throw notFound("agent source");
+      throw err;
+    }
+    const envs = await this.store.listEnvironments(src.teamId);
+    if (src.kind === "acp") {
+      for (const env of envs) {
+        if (this.hub.isOnline(env.runnerId)) await this.runEnvCheck(env, [src.config.command]).catch(() => undefined);
+      }
+    }
+    return { source: maskSource(src), availability: this.availability(src, await this.store.listEnvironments(src.teamId)) };
+  }
+
+  /* ---------------- runners (F-22) ---------------- */
+
+  async createPairingCode(user: User, teamId: string, kind: "host" | "remote"): Promise<{ code: string; expiresAt: string }> {
+    const { team } = await requireTeam(this.store, user, teamId, "manage_agents");
+    let raw = "";
+    for (let i = 0; i < 8; i++) raw += PAIRING_ALPHABET[randomInt(PAIRING_ALPHABET.length)];
+    const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+    const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS).toISOString();
+    await this.core.storage.transaction((tx) =>
+      tx.auth.insertPairingCode({ codeHash: hashCode(code), teamId: team.id, kind, createdBy: user.id, expiresAt, usedAt: null }),
+    );
+    return { code, expiresAt };
+  }
+
+  /** POST /runners/pair: the code is the credential (single use, 10 min). Returns the runner token once. */
+  async pairRunner(input: z.input<typeof PairRunnerRequest>): Promise<{ runnerId: Runner["id"]; teamId: Runner["teamId"]; token: string }> {
+    const req = PairRunnerRequest.parse(input);
+    const runnerId = newId("runner");
+    const token = `pact_r_${randomBytes(32).toString("base64url")}`;
+    const now = new Date().toISOString();
+    // The pairing code (created by a team owner/maintainer) is the credential; the event's actor is the runner itself.
+    const { result } = await this.core.execute({ kind: "system", id: runnerId }, async (ctx) => {
+      const rec = await ctx.tx.auth.consumePairingCode(hashCode(req.code), now);
+      if (!rec) throw new AppError("unauthenticated", "pairing code is invalid, expired or already used");
+      const teamId = rec.teamId as Runner["teamId"];
+      await ctx.emit({ kind: "team", id: teamId }, "runner.paired", { runnerId, kind: rec.kind, name: req.name, ephemeral: req.ephemeral });
+      await ctx.tx.auth.insertRunnerCredential({ runnerId, tokenHash: hashToken(token), teamId, createdAt: now, revokedAt: null });
+      return { runnerId, teamId, token };
+    });
+    return result;
+  }
+
+  async listRunners(user: User, teamId: string): Promise<{ items: Runner[] }> {
+    await requireTeam(this.store, user, teamId, "read");
+    const runners = await this.store.listRunners(teamId);
+    // Liveness is the hub's (heartbeat-based); the projection follows via runner.* events.
+    return { items: runners.map((r) => (r.status === "online" && !this.hub.isOnline(r.id) ? { ...r, status: "offline" } : r)) };
+  }
+
+  async revokeRunner(user: User, runnerId: string): Promise<Runner> {
+    const { result } = await this.core.execute(actorOf(user), async (ctx) => {
+      const r = await ctx.tx.projections.getRunner(runnerId);
+      if (!r) throw notFound("runner");
+      try {
+        await requireTeam(ctx.tx.projections, user, r.teamId, "manage_agents");
+      } catch (err) {
+        if (err instanceof AppError && err.code === "not_found") throw notFound("runner");
+        throw err;
+      }
+      if (r.status !== "revoked") {
+        await ctx.tx.auth.revokeRunnerCredential(r.id, ctx.now);
+        await ctx.emit({ kind: "team", id: r.teamId }, "runner.revoked", { runnerId: r.id });
+      }
+      return (await ctx.tx.projections.getRunner(r.id))!;
+    });
+    this.hub.disconnect(runnerId, 4401, "runner token revoked");
+    return result;
+  }
+
+  /* ---------------- environments ---------------- */
+
+  private withLiveStatus(env: ExecutionEnvironment): ExecutionEnvironment {
+    return this.hub.isOnline(env.runnerId) ? env : { ...env, status: "unavailable" };
+  }
+
+  async listEnvironments(user: User, teamId: string): Promise<{ items: ExecutionEnvironment[] }> {
+    await requireTeam(this.store, user, teamId, "read");
+    return { items: (await this.store.listEnvironments(teamId)).map((e) => this.withLiveStatus(e)) };
+  }
+
+  async getEnvironment(user: User, environmentId: string): Promise<ExecutionEnvironment> {
+    const env = await this.store.getEnvironment(environmentId);
+    if (!env) throw notFound("environment");
+    try {
+      await requireTeam(this.store, user, env.teamId, "read");
+    } catch (err) {
+      if (err instanceof AppError && err.code === "not_found") throw notFound("environment");
+      throw err;
+    }
+    return this.withLiveStatus(env);
+  }
+
+  async checkEnvironment(user: User, environmentId: string): Promise<ExecutionEnvironment> {
+    const env = await this.getEnvironment(user, environmentId);
+    if (!this.hub.isOnline(env.runnerId)) throw new AppError("runner_offline", "the runner for this environment is offline");
+    const commands = (await this.store.listAgentSources(env.teamId)).flatMap((s) => (s.kind === "acp" ? [s.config.command] : []));
+    await this.runEnvCheck(env, commands);
+    return this.withLiveStatus((await this.store.getEnvironment(env.id))!);
+  }
+
+  private async runEnvCheck(env: ExecutionEnvironment, commands: string[]) {
+    const r = await this.hub.request(env.runnerId, "env.check", { envKey: env.envKey, commands });
+    await this.core.execute({ kind: "system", id: env.runnerId }, (ctx) =>
+      ctx.emit({ kind: "team", id: env.teamId }, "environment.checked", {
+        environmentId: env.id,
+        status: r.status,
+        capabilities: { ...env.capabilities, agentCommands: { ...env.capabilities.agentCommands, ...r.agentCommands }, os: r.os, arch: r.arch },
+        reason: r.reason ?? null,
+      }),
+    );
+  }
+
+  /* ---------------- workspace (F-05) ---------------- */
+
+  async bindWorkspace(user: User, projectId: string, input: unknown): Promise<Project> {
+    const ws = Workspace.parse(input);
+    const { result } = await this.core.execute(actorOf(user), async (ctx) => {
+      const { project } = await requireProject(ctx.tx.projections, user, projectId, "manage_project");
+      if (project.status === "archived") throw new AppError("project_archived", "project is archived");
+      const env = await ctx.tx.projections.getEnvironment(ws.environmentId);
+      if (!env || env.teamId !== project.teamId) throw new AppError("validation_failed", "environment not found in this team", { field: "environmentId" });
+      const root = normalizeAbsolute(ws.rootPath);
+      if (!root) throw new AppError("validation_failed", "rootPath must be absolute", { field: "rootPath" });
+      if (!isWithinAny(root, env.allowedRoots)) {
+        throw new AppError("validation_failed", "rootPath is outside the environment's allowed roots", { field: "rootPath", allowedRoots: env.allowedRoots });
+      }
+      await ctx.emit({ kind: "project", id: project.id }, "project.workspace_bound", { workspace: { ...ws, rootPath: root } });
+      return (await ctx.tx.projections.getProject(project.id))!;
+    });
+    return result;
+  }
+}

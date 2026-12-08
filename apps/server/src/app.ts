@@ -4,13 +4,18 @@ import Fastify, { LogController, type FastifyError, type FastifyInstance } from 
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
-import { API_BASE, API_VERSION, WS_PATH, newId, type ApiError } from "@pactui/protocol";
-import { authenticate } from "./auth/auth.js";
+import { API_BASE, API_VERSION, MCP_PATH, RUNNER_WS_PATH, WS_PATH, newId, type ApiError } from "@pactui/protocol";
+import { authenticate, hashToken } from "./auth/auth.js";
 import type { ServerConfig } from "./config.js";
+import { AgentServices } from "./core/agent-services.js";
 import { Core } from "./core/core.js";
 import { Services } from "./core/services.js";
 import { AppError } from "./errors.js";
+import { HarnessEngine } from "./harness/engine.js";
+import { registerAgentRoutes } from "./http/agent-routes.js";
 import { registerRoutes } from "./http/routes.js";
+import { registerMcpRoute } from "./mcp/route.js";
+import { RunnerHub } from "./runners/hub.js";
 import { SqliteStorage } from "./storage/sqlite.js";
 import type { Storage } from "./storage/types.js";
 import { RealtimeHub } from "./ws/realtime.js";
@@ -21,12 +26,15 @@ export interface PactServer {
   services: Services;
   storage: Storage;
   hub: RealtimeHub;
+  runners: RunnerHub;
+  agents: AgentServices;
+  engine: HarnessEngine;
 }
 
 /** Routes reachable before setup (F-03 AC-1). */
 const PRE_SETUP = new Set([`${API_BASE}/status`, `${API_BASE}/setup`]);
 /** Routes reachable without a bearer token. */
-const PUBLIC = new Set([`${API_BASE}/status`, `${API_BASE}/setup`, `${API_BASE}/auth/login`]);
+const PUBLIC = new Set([`${API_BASE}/status`, `${API_BASE}/setup`, `${API_BASE}/auth/login`, `${API_BASE}/runners/pair`]);
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 function bearer(header: string | undefined): string | null {
@@ -50,6 +58,24 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
     requestIdHeader: false,
     logController: new LogController({ requestIdLogLabel: "requestId" }),
   });
+  const runners = new RunnerHub(core, app.log, {
+    ...(config.runnerHeartbeatMs ? { heartbeatMs: config.runnerHeartbeatMs } : {}),
+    ...(config.runnerOfflineAfterMs ? { offlineAfterMs: config.runnerOfflineAfterMs } : {}),
+  });
+  const agents = new AgentServices(core, runners);
+  const engine = new HarnessEngine(core, services, runners, app.log, {
+    publicUrl: () => {
+      if (config.publicUrl) return config.publicUrl;
+      const addr = app.server.address();
+      const port = addr && typeof addr === "object" ? addr.port : config.port;
+      return `http://localhost:${port}`;
+    },
+    concurrency: config.runConcurrency,
+    cancelGraceMs: config.cancelGraceMs,
+    version: config.version,
+  });
+  await engine.init();
+
   app.decorateRequest("principal", null);
   app.decorateRequest("idempotency", null);
 
@@ -147,6 +173,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
       });
 
       registerRoutes(api, services, config);
+      registerAgentRoutes(api, agents, engine);
     },
     { prefix: API_BASE },
   );
@@ -185,6 +212,39 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
     );
   });
 
+  /* ---------- Runner Protocol (spec/04 §4) ---------- */
+
+  app.register(async (wsScope) => {
+    wsScope.get(
+      RUNNER_WS_PATH,
+      {
+        websocket: true,
+        preValidation: async (req, reply) => {
+          if (!setUp) setUp = await services.isSetUp();
+          if (!setUp) return reply.code(503).send(errorBody("setup_required", "first-launch setup has not been completed", req.id));
+          const token = bearer(req.headers.authorization) ?? (req.query as { token?: string }).token ?? null;
+          const cred = token ? await storage.auth.findRunnerCredential(hashToken(token)) : null;
+          const runner = cred && !cred.revokedAt ? await storage.projections.getRunner(cred.runnerId) : null;
+          if (!cred || !runner || runner.status === "revoked") {
+            return reply.code(401).send(errorBody("unauthenticated", "invalid or revoked runner token", req.id));
+          }
+          (req as unknown as { runnerCred: typeof cred }).runnerCred = cred;
+        },
+      },
+      (socket, req) => {
+        const cred = (req as unknown as { runnerCred: { runnerId: string; teamId: string } }).runnerCred;
+        runners.attach(socket, cred.runnerId, cred.teamId);
+      },
+    );
+  });
+
+  /* ---------- MCP server (spec/04 §3) ---------- */
+
+  registerMcpRoute(app, storage, { services, agents, log: app.log, version: config.version }, async () => {
+    if (!setUp) setUp = await services.isSetUp();
+    return setUp;
+  });
+
   /* ---------- static web app + SPA fallback ---------- */
 
   const webDir = config.webDir && existsSync(path.join(config.webDir, "index.html")) ? config.webDir : null;
@@ -194,7 +254,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
   }
   app.setNotFoundHandler((req, reply) => {
     const p = req.url.split("?")[0]!;
-    const isApi = p === "/api" || p.startsWith("/api/") || p === WS_PATH || p.startsWith(`${WS_PATH}/`);
+    const isApi = p === "/api" || p.startsWith("/api/") || p === WS_PATH || p.startsWith(`${WS_PATH}/`) || p === MCP_PATH;
     if (!isApi && webDir && (req.method === "GET" || req.method === "HEAD")) {
       return reply.type("text/html").sendFile("index.html");
     }
@@ -202,9 +262,11 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
   });
 
   app.addHook("onClose", async () => {
+    engine.close();
+    runners.close();
     hub.close();
     await storage.close();
   });
 
-  return { app, core, services, storage, hub };
+  return { app, core, services, storage, hub, runners, agents, engine };
 }
