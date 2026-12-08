@@ -28,6 +28,8 @@ export type TranscriptItemProps = Base &
         tool: string;
         target?: string;
         status: "running" | "done" | "failed" | "waiting";
+        /** Tool parameters (raw input), shown collapsed under the header. */
+        input?: string;
         output?: string;
         /** Inline content under the tool header, e.g. a DecisionCard for a permission request. */
         children?: ReactNode;
@@ -101,7 +103,24 @@ export function TranscriptItem(props: TranscriptItemProps) {
               </span>
             )}
           </div>
-          {isTool && props.output && <pre className="pui-tx__output">{props.output}</pre>}
+          {isTool && props.input && (
+            <details className="pui-tx__io">
+              <summary>
+                <ChevronRight aria-hidden="true" className="pui-tx__chev" />
+                {s.toolInput}
+              </summary>
+              <pre className="pui-tx__output">{props.input}</pre>
+            </details>
+          )}
+          {isTool && props.output && (
+            <details className="pui-tx__io" open={!props.input}>
+              <summary>
+                <ChevronRight aria-hidden="true" className="pui-tx__chev" />
+                {s.toolOutput}
+              </summary>
+              <pre className="pui-tx__output">{props.output}</pre>
+            </details>
+          )}
           {isTool && props.children && <div className="pui-tx__card-body">{props.children}</div>}
           {!isTool && (
             <pre className="pui-tx__diff" aria-label={props.file}>

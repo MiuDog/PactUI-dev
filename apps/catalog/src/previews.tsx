@@ -7,9 +7,12 @@ import {
   Button,
   Card,
   Checkbox,
+  CodeDiff,
   Chip,
   CommandPalette,
   Composer,
+  CopyField,
+  Countdown,
   DecisionCard,
   Drawer,
   EmptyState,
@@ -290,6 +293,19 @@ export function ShellDemo({ defaultInspectorOpen = true }: { defaultInspectorOpe
   );
 }
 
+const COUPON_OLD = `export function validateCoupon(coupon: Coupon, cart: Cart) {
+  if (coupon.expired) throw new CouponError("expired");
+  return applyDiscount(cart, coupon);
+}`;
+const COUPON_NEW = `export function validateCoupon(coupon: Coupon, cart: Cart) {
+  if (coupon.expired) throw new CouponError("expired");
+  if (coupon.currency !== cart.currency) {
+    throw new CouponError("currency_mismatch");
+  }
+  return applyDiscount(cart, coupon);
+}`;
+const LONG_OLD = Array.from({ length: 24 }, (_, i) => `line ${i}`).join("\n");
+
 /* ---------- registry ---------- */
 
 export const PREVIEWS: Record<string, Preview> = {
@@ -566,4 +582,31 @@ export const PREVIEWS: Record<string, Preview> = {
     wide: true,
   },
   Markdown: { render: (p) => <div className="cat-wide"><Markdown {...(p as AnyProps)} /></div>, variants: [{ label: "GFM + mention", node: <div className="cat-wide"><Markdown>{"### 驗收條件\n\n- [x] 單頁完成地址與付款\n- [ ] 錯誤訊息就地顯示\n\n請 @小林 review，參考 `useCheckoutForm()`。"}</Markdown></div>, wide: true }], wide: true },
+
+  /* M2 */
+  CodeDiff: {
+    render: (p) => <div className="cat-wide"><CodeDiff {...(p as AnyProps)} /></div>,
+    variants: [
+      { label: "modified", node: <div className="cat-wide"><CodeDiff path="src/coupon/coupon.service.ts" oldText={COUPON_OLD} newText={COUPON_NEW} /></div>, wide: true },
+      { label: "new file", node: <div className="cat-wide"><CodeDiff path="docs/analytics.md" oldText={null} newText={"| 事件 | 時機 |\n|------|------|\n| checkout_view | 進入結帳頁 |"} /></div>, wide: true },
+      { label: "collapsed context", node: <div className="cat-wide"><CodeDiff path="src/long.ts" context={1} oldText={LONG_OLD} newText={LONG_OLD.replace("line 12", "line twelve")} /></div>, wide: true },
+    ],
+    wide: true,
+  },
+  CopyField: {
+    render: (p) => <div className="cat-wide"><CopyField {...(p as AnyProps)} /></div>,
+    variants: [
+      { label: "command", node: <div className="cat-wide"><CopyField label="配對指令" showLabel value="pactui runner pair --url http://localhost:7300 --code 7KQ-29X" /></div>, wide: true },
+      { label: "code (lg)", node: <div className="cat-card-box"><CopyField size="lg" label="配對碼" value="7KQ-29X" /></div> },
+    ],
+  },
+  Countdown: {
+    render: (p) => <Countdown {...(p as AnyProps)} />,
+    variants: [
+      { label: "10 分鐘", node: <Countdown until={Date.now() + 10 * 60_000} /> },
+      { label: "warn", node: <Countdown until={Date.now() + 45_000} /> },
+      { label: "expired", node: <Countdown until={Date.now() - 1_000} expiredLabel="配對碼已失效" /> },
+    ],
+  },
 };
+

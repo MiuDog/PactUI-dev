@@ -14,12 +14,14 @@ import { meta as TranscriptItem } from "../collaboration/TranscriptItem.meta";
 import { meta as Avatar } from "../data-display/Avatar.meta";
 import { meta as Badge } from "../data-display/Badge.meta";
 import { meta as Card } from "../data-display/Card.meta";
+import { meta as CodeDiff } from "../data-display/CodeDiff.meta";
 import { meta as Chip } from "../data-display/Chip.meta";
 import { meta as KanbanColumn } from "../data-display/KanbanColumn.meta";
 import { meta as Progress } from "../data-display/Progress.meta";
 import { meta as Table } from "../data-display/Table.meta";
 import { meta as TaskCard } from "../data-display/TaskCard.meta";
 import { meta as EmptyState } from "../feedback/EmptyState.meta";
+import { meta as Countdown } from "../feedback/Countdown.meta";
 import { meta as ErrorState } from "../feedback/ErrorState.meta";
 import { meta as OfflineBanner } from "../feedback/OfflineBanner.meta";
 import { meta as Skeleton } from "../feedback/Skeleton.meta";
@@ -27,6 +29,7 @@ import { meta as Toast } from "../feedback/Toast.meta";
 import { meta as Tooltip } from "../feedback/Tooltip.meta";
 import { meta as Checkbox } from "../inputs/Checkbox.meta";
 import { meta as Composer } from "../inputs/Composer.meta";
+import { meta as CopyField } from "../inputs/CopyField.meta";
 import { meta as SearchField } from "../inputs/SearchField.meta";
 import { meta as Select } from "../inputs/Select.meta";
 import { meta as TextField } from "../inputs/TextField.meta";
@@ -53,10 +56,10 @@ const SHELL_ORDER = ["Shell", "Rail", "RailItem", "Sidebar", "StageHeader", "Ins
 export const allMetas: readonly ComponentMeta[] = [
   Shell, Rail, RailItem, Sidebar, StageHeader, Inspector, Drawer,
   Button, IconButton, Menu,
-  TextField, SearchField, Select, Checkbox, Composer,
+  TextField, SearchField, Select, Checkbox, Composer, CopyField,
   ListItem, SectionHeader, Tabs, Breadcrumb, CommandPalette,
-  Card, Badge, Avatar, Chip, Progress, KanbanColumn, TaskCard, Table,
-  Tooltip, EmptyState, ErrorState, Skeleton, Toast, OfflineBanner,
+  Card, Badge, Avatar, Chip, Progress, KanbanColumn, TaskCard, Table, CodeDiff,
+  Tooltip, EmptyState, ErrorState, Skeleton, Toast, OfflineBanner, Countdown,
   DecisionCard, TranscriptItem, PresenceDots, RunStatus, Markdown,
 ].sort(
   (a, b) =>

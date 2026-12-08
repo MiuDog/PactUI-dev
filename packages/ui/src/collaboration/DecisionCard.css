@@ -91,4 +91,20 @@
       flex: 1 1 auto;
     }
   }
+
+  .pui-decision__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--pactui-space-1);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-decision__notice svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    margin-top: 2px;
+    color: var(--pactui-color-info);
+  }
 }

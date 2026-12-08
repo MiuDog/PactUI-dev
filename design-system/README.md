@@ -10,7 +10,7 @@
 3. 每個區域都要處理 載入／空／錯誤／離線 四種狀態。
 4. 對外動作一律透過 `DecisionCard`，不要自建確認對話框。
 
-共 39 個元件、50 個語意 token、3 個內建 theme。
+共 42 個元件、50 個語意 token、3 個內建 theme。
 
 ## 基礎（foundations）
 
@@ -566,6 +566,7 @@ variant 表示動作的重要性，不表示顏色喜好：primary＝這個區�
 | --- | --- | --- |
 | [`Checkbox`](#pactuicheckbox) | 開／關一個選項，或在清單中標記多個項目。 | stage、inspector |
 | [`Composer`](#pactuicomposer) | 對話型 stage 底部的輸入框：發訊息、@ 提及成員或 Worker、/ 下指令、附加檔案。 | stage |
+| [`CopyField`](#pactuicopy-field) | 唯讀文字＋複製鍵：要貼到終端機的指令、一次性配對碼、只顯示一次的 token。 | stage、inspector |
 | [`SearchField`](#pactuisearch-field) | 即時篩選目前區域的清單（Project、Run、頻道、元件）。 | sidebar、stage |
 | [`Select`](#pactuiselect) | 從一組固定選項中挑一個值（指派人、狀態、theme）。 | stage、inspector |
 | [`TextField`](#pactuitext-field) | 輸入一行或多行文字，含標籤、說明與錯誤訊息。 | stage、inspector |
@@ -664,6 +665,44 @@ variant 表示動作的重要性，不表示顏色喜好：primary＝這個區�
   onAttach={pickFile}
   onSend={post}
 />
+```
+
+### CopyField
+
+<a id="pactuicopy-field"></a>`pactui.copy-field` · draft
+
+值以等寬字顯示、不可編輯；按複製後按鈕短暫顯示「已複製」並以 role=status 宣告。size=lg 給短代碼（配對碼）放大顯示。
+
+**何時用：** Host Runner 配對指令與配對碼（F-22 AC-1）；外部 session token、API token 的一次性顯示；ACP 設定片段（pactui acp --project …）
+
+**何時不用：** 可編輯的欄位 → TextField；長段程式碼或檔案內容 → Markdown code block 或 CodeDiff
+
+**規則：**
+
+- 值必須是可直接貼上執行的完整文字，不要省略參數
+- 祕密值（token）只在建立當下顯示一次；之後的清單一律遮蔽
+- 複製失敗時不顯示「已複製」（使用者可手動選取，值設為 user-select: all）
+
+**變體：** `md`（指令、URL）、`lg`（短代碼放大顯示（配對碼））、`showLabel`（上方顯示標籤）
+
+| prop | 型別 | 預設 | 說明 |
+| --- | --- | --- | --- |
+| `value`（必填） | `string` | `"pactui runner pair --url http://localhost:7300 --code 7KQ-29X"` | 要複製的完整文字 |
+| `label`（必填） | `string` | `"配對指令"` | 無障礙名稱（showLabel 時也顯示在上方） |
+| `showLabel` | `boolean` | `false` | 顯示標籤 |
+| `size` | `"md" \\| "lg"` | `"md"` | 尺寸 |
+| `onCopied` | `() => void` |  | 複製成功後呼叫 |
+
+**Token：** `color.surface` `color.surface2` `color.ink` `color.ink2` `color.line` `color.hover` `color.focus` `color.ok` `radius.sm` `font.mono`
+
+**無障礙：** 值以 label 命名；複製鍵的名稱含 label（「複製：配對指令」）；複製成功以 role=status（aria-live polite）宣告；觸控裝置上複製鍵 44px 高
+
+**響應式：** 值過長時水平捲動，不換行，避免指令被斷開
+
+**相關：** `pactui.text-field`、`pactui.countdown`
+
+```tsx
+<CopyField label={t("pair.command")} value={`pactui runner pair --url ${origin} --code ${code}`} />
 ```
 
 ### SearchField
@@ -1007,6 +1046,7 @@ variant 表示動作的重要性，不表示顏色喜好：primary＝這個區�
 | [`Badge`](#pactuibadge) | 用一個短詞標示狀態或類型（進行中、待決、失敗、已封存）。 | rail、sidebar、stage、inspector |
 | [`Card`](#pactuicard) | 把一個主題的內容框成一塊（KPI、Project、驗收條件、相關 Run）。 | stage、inspector |
 | [`Chip`](#pactuichip) | 中性的小標籤：上下文（harness、環境）、任務標籤、篩選條件。 | sidebar、stage、inspector |
+| [`CodeDiff`](#pactuicode-diff) | 顯示一個檔案的變更：路徑、新增／刪除行數、逐行 diff；長段未變更的行自動折疊。 | stage、inspector |
 | [`KanbanColumn`](#pactuikanban-column) | 看板的一欄：同一狀態的任務卡集合，也是拖拉的放置區。 | stage |
 | [`Progress`](#pactuiprogress) | 顯示已知比例的完成度（Project 任務完成比例、驗收條件達成數）。 | stage、inspector |
 | [`Table`](#pactuitable) | 多欄位的同類資料（觸發器、執行環境、成員、token）。 | stage |
@@ -1167,6 +1207,45 @@ tone 的語意固定，套件不可挪用：ok＝完成；warn＝待決與等待
 
 ```tsx
 <Chip icon={<Server />}>ssh · lab-gpu-01</Chip>
+```
+
+### CodeDiff
+
+<a id="pactuicode-diff"></a>`pactui.code-diff` · draft
+
+輸入是變更前後的全文（ACP tool call 的 diff 內容：path、oldText、newText），元件自己算逐行差異。oldText 為 null 代表新檔案。新增行用 ok、刪除行用 danger，與工具卡的語意一致。
+
+**何時用：** Run transcript 裡 agent 修改檔案的工具呼叫（F-11 AC-2）；審查任務時檢視產出的變更
+
+**何時不用：** 已經是 unified diff 字串 → TranscriptItem kind=diff；一般程式碼片段 → Markdown 的 code block
+
+**規則：**
+
+- 新增 ok、刪除 danger；不要用其他顏色表示變更
+- 每行前有 +／− 符號，不只靠顏色區分
+- 未變更超過 context×2 行時折疊並顯示「N 行未變更」
+- 放在工具卡內時可用 hideHeader 避免重複顯示路徑
+
+**變體：** `modified`（修改既有檔案）、`new file`（oldText 為 null：全部是新增行，標頭顯示「新檔案」）、`hideHeader`（不顯示標頭（外層已有路徑））
+
+| prop | 型別 | 預設 | 說明 |
+| --- | --- | --- | --- |
+| `path`（必填） | `string` | `"src/coupon/coupon.service.ts"` | 檔案路徑 |
+| `oldText`（必填） | `string \| null` | `"if (coupon.expired) {\n  throw new CouponError('expired')\n}"` | 變更前全文；null＝新檔案 |
+| `newText`（必填） | `string` | `"if (coupon.expired) {\n  throw new CouponError('expired')\n}\nif (coupon.currency !== cart.currency) {\n  throw new CouponError('currency_mismatch')\n}"` | 變更後全文 |
+| `context` | `number` | `3` | 每個變更前後保留的未變更行數 |
+| `hideHeader` | `boolean` | `false` | 不顯示標頭 |
+
+**Token：** `color.ok` `color.danger` `color.ink2` `color.line` `color.surface` `color.surface2` `radius.sm` `font.mono` `font.ui`
+
+**無障礙：** <figure> 以路徑為 figcaption；diff 區以路徑命名；每行有 +／− 符號文字，不只靠顏色；可水平捲動，不截斷程式碼
+
+**響應式：** 窄螢幕水平捲動；高度上限 360px，超過時垂直捲動
+
+**相關：** `pactui.transcript-item`、`pactui.decision-card`
+
+```tsx
+{toolCall.diffs.map((d) => <CodeDiff key={d.path} path={d.path} oldText={d.oldText} newText={d.newText} />)}
 ```
 
 ### KanbanColumn
@@ -1347,12 +1426,50 @@ tone 的語意固定，套件不可挪用：ok＝完成；warn＝待決與等待
 
 | 元件 | 用途 | 區域 |
 | --- | --- | --- |
+| [`Countdown`](#pactuicountdown) | 顯示距離期限還剩多少時間（一次性配對碼、Decision 逾時），每秒更新，到期時呼叫 onExpire。 | stage、inspector |
 | [`EmptyState`](#pactuiempty-state) | 區域沒有資料時，說明為什麼空、下一步做什麼。 | sidebar、stage、inspector |
 | [`ErrorState`](#pactuierror-state) | 區域內容載入失敗時，說明發生什麼事並提供重試。 | sidebar、stage、inspector |
 | [`OfflineBanner`](#pactuioffline-banner) | 連線中斷或依賴（Host Runner、執行環境）不可用時，在區域頂端持續標示並說明原因。 | stage、sidebar、inspector |
 | [`Skeleton`](#pactuiskeleton) | 內容載入中時，以內容的形狀佔位，避免畫面跳動。 | sidebar、stage、inspector |
 | [`Toast`](#pactuitoast) | 一次性操作的短暫回饋（已儲存、建立失敗、可復原）。 | stage |
 | [`Tooltip`](#pactuitooltip) | 在滑過或聚焦時，為圖示按鈕或截斷文字補充一句說明。 | rail、sidebar、stage、inspector |
+
+### Countdown
+
+<a id="pactuicountdown"></a>`pactui.countdown` · draft
+
+剩餘時間低於 warnBelow 秒轉為 warn；到期後顯示「已逾時」（danger）並只呼叫一次 onExpire。時間以 mm:ss（超過一小時為 h:mm:ss）顯示。
+
+**何時用：** Host Runner 配對碼的 10 分鐘有效期（F-22 AC-1）；有逾時設定的 Decision（F-09 AC-5）
+
+**何時不用：** 相對時間（3 分鐘前）→ 一般文字；進度 → Progress
+
+**規則：**
+
+- 到期後相關動作要停用或提供重新產生，不要讓使用者拿過期的代碼操作
+- 接近到期轉 warn、到期轉 danger；顏色之外一定有文字
+
+**變體：** `normal`（時間充足）、`warn`（低於 warnBelow 秒）、`expired`（已到期）
+
+| prop | 型別 | 預設 | 說明 |
+| --- | --- | --- | --- |
+| `until`（必填） | `string \| Date \| number` | `"2099-01-01T00:00:00.000Z"` | 期限（ISO、Date 或 epoch ms） |
+| `onExpire` | `() => void` |  | 到期時呼叫一次 |
+| `label` | `string` |  | 時間前的文字（預設「剩餘」） |
+| `expiredLabel` | `string` |  | 到期後的文字（預設「已逾時」） |
+| `warnBelow` | `number` | `60` | 低於幾秒轉為 warn |
+
+**Token：** `color.ink` `color.ink2` `color.warn` `color.danger` `font.ui`
+
+**無障礙：** role=timer（不主動朗讀每秒變化）；到期狀態以文字表達，不只靠顏色
+
+**響應式：** 不換行
+
+**相關：** `pactui.copy-field`、`pactui.decision-card`
+
+```tsx
+<Countdown until={pairing.expiresAt} onExpire={() => setExpired(true)} />
+```
 
 ### EmptyState
 
@@ -1612,6 +1729,7 @@ Decision 是 PactUI 唯一的核准機制。回答由殼層處理；同一個 De
 - 第一個選項為主要選項（primary），其餘 secondary；選項文字是動作（允許一次、總是允許、拒絕）
 - 類型徽章固定為 warn（待決）；已回答顯示 ok，逾時顯示 dim
 - 已回答或逾時後不能再回答（顯示結果，不顯示按鈕）
+- 回答時收到 409（別處先回答）：改顯示實際結果，並用 notice 說明「已在其他地方回答」
 - 手機上從通知到回答不超過 2 次點擊（F-29 AC-4）
 
 **變體：** `open`（待回答：顯示選項按鈕）、`answered`（已回答：顯示選擇與回答者）、`expired`（已逾時）、`compact`（inspector 與清單中的小尺寸）
@@ -1627,10 +1745,12 @@ Decision 是 PactUI 唯一的核准機制。回答由殼層處理；同一個 De
 | `status` | `"open" \\| "answered" \\| "expired"` | `"open"` | 狀態 |
 | `answeredOptionId` | `string` |  | 已選的選項 |
 | `answeredBy` | `ReactNode` |  | 回答者與時間 |
+| `resultLabel` | `ReactNode` |  | 覆寫結果文字（已取消、文字回答） |
+| `notice` | `ReactNode` |  | 選項或結果上方的提示（例如 409：已在其他地方回答） |
 | `pendingOptionId` | `string` |  | 送出中的選項 |
 | `compact` | `boolean` | `false` | 小尺寸 |
 
-**Token：** `color.warn` `color.ok` `color.line` `color.ink` `color.ink2` `color.surface2` `color.accent` `color.accentInk` `radius.sm` `font.mono`
+**Token：** `color.warn` `color.ok` `color.info` `color.line` `color.ink` `color.ink2` `color.surface2` `color.accent` `color.accentInk` `radius.sm` `font.mono`
 
 **無障礙：** <article>；選項為 role=group 並以問題命名；回答結果以 role=status 宣告；送出中的選項 aria-busy，其餘停用
 
@@ -1768,6 +1888,7 @@ kind 決定呈現：message＝markdown 訊息；thought＝agent 的思考，預�
 - @提及以 color.mention 底色標示
 - 工具狀態沿用固定語意：執行中 info、完成 ok、失敗 danger、等待核准 warn
 - 權限請求的核准按鈕放在工具卡內的 DecisionCard，不自製按鈕
+- 工具參數與結果用 input／output，預設折疊；檔案變更放在工具卡內的 CodeDiff
 - 閱讀型內容最大寬 860px 置中（由 stage 容器控制）
 
 **變體：** `message`（訊息（markdown））、`thought`（思考，預設折疊）、`tool`（工具呼叫卡）、`diff`（檔案 diff）、`plan`（計畫步驟）、`system`（系統事件）
@@ -1782,7 +1903,8 @@ kind 決定呈現：message＝markdown 訊息；thought＝agent 的思考，預�
 | `tool` | `string` |  | 工具名稱（tool） |
 | `target` | `string` |  | 工具對象（檔案、指令） |
 | `status` | `"running" \\| "done" \\| "failed" \\| "waiting"` |  | 工具狀態 |
-| `output` | `string` |  | 工具輸出 |
+| `input` | `string` |  | 工具參數（raw input，預設折疊） |
+| `output` | `string` |  | 工具結果（有參數時預設折疊） |
 | `children` | `ReactNode` |  | 工具卡內嵌內容（DecisionCard） |
 | `file` | `string` |  | diff 的檔名 |
 | `diff` | `string` |  | unified diff 內容 |
@@ -1792,11 +1914,11 @@ kind 決定呈現：message＝markdown 訊息；thought＝agent 的思考，預�
 
 **Token：** `color.ink` `color.ink2` `color.surface` `color.surface2` `color.line` `color.mention` `color.ok` `color.warn` `color.danger` `color.info` `color.actor.user` `color.actor.worker` `color.actor.agent` `color.actor.system` `color.syntax.comment` `color.syntax.function` `font.mono` `radius.sm` `radius.md` `motion.fast`
 
-**無障礙：** 思考用原生 <details>／<summary>，鍵盤可展開；計畫步驟以文字標示完成與否（不只靠圖示）；頭像在名字旁為 decorative
+**無障礙：** 思考、工具參數與結果用原生 <details>／<summary>，鍵盤可展開；計畫步驟以文字標示完成與否（不只靠圖示）；頭像在名字旁為 decorative
 
 **響應式：** 程式碼與 diff 水平捲動，不擠壓；手機上頭像欄縮窄
 
-**相關：** `pactui.composer`、`pactui.decision-card`、`pactui.run-status`、`pactui.avatar`
+**相關：** `pactui.composer`、`pactui.decision-card`、`pactui.code-diff`、`pactui.run-status`、`pactui.avatar`
 
 ```tsx
 <TranscriptItem kind="message" actor={{ kind: "user", name: "chiayu" }} time="20:58" text="@PM Worker 先看 diff。" />

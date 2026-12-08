@@ -1,0 +1,82 @@
+@layer pactui-ui {
+  .pui-copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pactui-space-1);
+    min-width: 0;
+  }
+
+  .pui-copy__label {
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-copy__box {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    overflow: hidden;
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface2);
+  }
+
+  .pui-copy__value {
+    flex: 1;
+    min-width: 0;
+    padding: var(--pactui-space-2) var(--pactui-space-3);
+    overflow-x: auto;
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-mono);
+    font-size: var(--pactui-text-sm);
+    line-height: 1.5;
+    white-space: pre;
+    user-select: all;
+  }
+
+  .pui-copy[data-size="lg"] .pui-copy__value {
+    font-size: var(--pactui-text-xl, var(--pactui-text-lg));
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+
+  .pui-copy__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    min-height: var(--pactui-control-height-sm);
+    padding: 0 var(--pactui-space-3);
+    border: 0;
+    border-left: var(--pactui-border);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    font: inherit;
+    font-size: var(--pactui-text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .pui-copy__btn:hover {
+    background: var(--pactui-color-hover);
+  }
+
+  .pui-copy__btn:focus-visible {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: -2px;
+  }
+
+  .pui-copy__btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .pui-copy__btn[data-copied] {
+    color: var(--pactui-color-ok);
+  }
+
+  @media (pointer: coarse) {
+    .pui-copy__btn {
+      min-height: 44px;
+    }
+  }
+}

@@ -259,7 +259,43 @@
   }
 
   .pui-tx__card-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pactui-space-2);
     padding: var(--pactui-space-2) var(--pactui-space-3) var(--pactui-space-3);
     border-top: var(--pactui-border);
+  }
+
+  /* tool input / output (collapsible) */
+  .pui-tx__io {
+    border-top: var(--pactui-border);
+  }
+
+  .pui-tx__io > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    padding: var(--pactui-space-1) var(--pactui-space-3);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-xs);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .pui-tx__io > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .pui-tx__io > summary:hover {
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-tx__io > summary:focus-visible {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: -2px;
+  }
+
+  .pui-tx__io[open] .pui-tx__chev {
+    transform: rotate(90deg);
   }
 }

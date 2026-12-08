@@ -1,0 +1,31 @@
+@layer pactui-ui {
+  .pui-countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    white-space: nowrap;
+  }
+
+  .pui-countdown svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  .pui-countdown b {
+    color: var(--pactui-color-ink);
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+  }
+
+  .pui-countdown[data-tone="warn"],
+  .pui-countdown[data-tone="warn"] b {
+    color: var(--pactui-color-warn);
+  }
+
+  .pui-countdown[data-tone="danger"] {
+    color: var(--pactui-color-danger);
+  }
+}

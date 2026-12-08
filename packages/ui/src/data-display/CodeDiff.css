@@ -1,0 +1,105 @@
+@layer pactui-ui {
+  .pui-codediff {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-sm);
+    background: var(--pactui-color-surface);
+  }
+
+  .pui-codediff__head {
+    display: flex;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    min-height: 32px;
+    padding: var(--pactui-space-1) var(--pactui-space-3);
+    border-bottom: var(--pactui-border);
+    font-family: var(--pactui-font-mono);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-codediff__head > svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--pactui-color-ink2);
+  }
+
+  .pui-codediff__path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pui-codediff__new {
+    color: var(--pactui-color-ink2);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-xs);
+  }
+
+  .pui-codediff__stat {
+    display: inline-flex;
+    gap: var(--pactui-space-2);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-xs);
+    font-weight: 600;
+  }
+
+  .pui-codediff__stat [data-tone="ok"] {
+    color: var(--pactui-color-ok);
+  }
+
+  .pui-codediff__stat [data-tone="danger"] {
+    color: var(--pactui-color-danger);
+  }
+
+  .pui-codediff__body {
+    max-height: 360px;
+    margin: 0;
+    padding: var(--pactui-space-1) 0;
+    overflow: auto;
+    background: var(--pactui-color-surface2);
+    font-family: var(--pactui-font-mono);
+    font-size: var(--pactui-text-sm);
+    line-height: 1.6;
+  }
+
+  .pui-codediff__line,
+  .pui-codediff__gap {
+    display: block;
+    padding-right: var(--pactui-space-3);
+    white-space: pre;
+  }
+
+  .pui-codediff__sign {
+    display: inline-block;
+    width: 3ch;
+    padding-left: var(--pactui-space-2);
+    color: var(--pactui-color-ink2);
+    user-select: none;
+  }
+
+  .pui-codediff__line[data-op="add"] {
+    background: color-mix(in srgb, var(--pactui-color-ok) 12%, transparent);
+    color: var(--pactui-color-ok);
+  }
+
+  .pui-codediff__line[data-op="del"] {
+    background: color-mix(in srgb, var(--pactui-color-danger) 10%, transparent);
+    color: var(--pactui-color-danger);
+  }
+
+  .pui-codediff__line[data-op] .pui-codediff__sign {
+    color: inherit;
+  }
+
+  .pui-codediff__gap {
+    padding-left: var(--pactui-space-3);
+    color: var(--pactui-color-ink2);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-xs);
+  }
+}

@@ -24,6 +24,7 @@ export { SearchField, type SearchFieldProps } from "./inputs/SearchField";
 export { Select, type SelectProps, type SelectOption } from "./inputs/Select";
 export { Checkbox, type CheckboxProps } from "./inputs/Checkbox";
 export { Composer, type ComposerProps, type ComposerSuggestion, type ComposerAttachment } from "./inputs/Composer";
+export { CopyField, type CopyFieldProps } from "./inputs/CopyField";
 
 // navigation
 export { ListItem, type ListItemProps } from "./navigation/ListItem";
@@ -41,6 +42,7 @@ export { Progress, type ProgressProps } from "./data-display/Progress";
 export { KanbanColumn, type KanbanColumnProps, type KanbanStatus } from "./data-display/KanbanColumn";
 export { TaskCard, type TaskCardProps } from "./data-display/TaskCard";
 export { Table, type TableProps, type TableColumn } from "./data-display/Table";
+export { CodeDiff, diffLines, type CodeDiffProps, type DiffLine, type DiffOp } from "./data-display/CodeDiff";
 
 // feedback
 export { Tooltip, type TooltipProps } from "./feedback/Tooltip";
@@ -49,6 +51,7 @@ export { ErrorState, type ErrorStateProps } from "./feedback/ErrorState";
 export { Skeleton, type SkeletonProps } from "./feedback/Skeleton";
 export { Toast, ToastProvider, useToast, type ToastProps, type ToastTone, type ToastOptions } from "./feedback/Toast";
 export { OfflineBanner, type OfflineBannerProps } from "./feedback/OfflineBanner";
+export { Countdown, formatRemaining, type CountdownProps } from "./feedback/Countdown";
 
 // collaboration
 export { RunStatus, RUN_TONE, type RunStatusProps, type RunState } from "./collaboration/RunStatus";

@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock } from "lucide-react";
+import { CheckCircle2, Clock, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "../data-display/Badge";
 import { Button } from "../actions/Button";
@@ -28,6 +28,10 @@ export interface DecisionCardProps {
   answeredOptionId?: string;
   /** Who answered / when ("chiayu · 21:20"). */
   answeredBy?: ReactNode;
+  /** Overrides the result line (e.g. "已取消：Run 已結束", or a free-text answer). */
+  resultLabel?: ReactNode;
+  /** Inline note above the options or result, e.g. "已在 Zed 回答" after a 409. */
+  notice?: ReactNode;
   /** Answer in flight for this option id. */
   pendingOptionId?: string;
   compact?: boolean;
@@ -48,6 +52,8 @@ export function DecisionCard({
   status = "open",
   answeredOptionId,
   answeredBy,
+  resultLabel,
+  notice,
   pendingOptionId,
   compact = false,
   className,
@@ -62,6 +68,12 @@ export function DecisionCard({
       </header>
       <div className="pui-decision__question">{question}</div>
       {context && <div className="pui-decision__context">{context}</div>}
+      {notice && (
+        <div className="pui-decision__notice" role="status">
+          <Info aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
       {status === "open" ? (
         <div className="pui-decision__options" role="group" aria-label={typeof question === "string" ? question : kindLabel}>
           {options.map((o, i) => (
@@ -81,7 +93,7 @@ export function DecisionCard({
         <div className="pui-decision__result" role="status">
           {status === "answered" ? <CheckCircle2 aria-hidden="true" /> : <Clock aria-hidden="true" />}
           <span>
-            {status === "answered" ? `${s.answered}：${answered?.label ?? ""}` : s.expired}
+            {resultLabel ?? (status === "answered" ? `${s.answered}：${answered?.label ?? ""}` : s.expired)}
             {answeredBy && <span className="pui-decision__by"> · {answeredBy}</span>}
           </span>
         </div>

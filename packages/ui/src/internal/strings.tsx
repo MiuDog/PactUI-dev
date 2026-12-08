@@ -41,6 +41,13 @@ export const DEFAULT_UI_STRINGS = {
   answered: "已回答",
   expired: "已逾時",
   emptyColumn: "沒有任務",
+  copy: "複製",
+  copied: "已複製",
+  toolInput: "參數",
+  toolOutput: "結果",
+  newFile: "新檔案",
+  unchangedLines: (n: number) => `${n} 行未變更`,
+  remaining: "剩餘",
   tool: {
     running: "執行中",
     done: "完成",

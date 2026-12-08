@@ -3,7 +3,7 @@ import { defineProps, type ComponentMeta } from "../meta/schema";
 /** TranscriptItemProps is a discriminated union; the schema lists the union of keys. */
 type Keys = {
   kind: string; actor: unknown; time: string; text: string; defaultOpen: boolean; tool: string; target: string;
-  status: string; output: string; children: unknown; file: string; diff: string; additions: number; deletions: number; steps: unknown;
+  status: string; input: string; output: string; children: unknown; file: string; diff: string; additions: number; deletions: number; steps: unknown;
 };
 
 export const meta: ComponentMeta = {
@@ -21,6 +21,7 @@ export const meta: ComponentMeta = {
     "@提及以 color.mention 底色標示",
     "工具狀態沿用固定語意：執行中 info、完成 ok、失敗 danger、等待核准 warn",
     "權限請求的核准按鈕放在工具卡內的 DecisionCard，不自製按鈕",
+    "工具參數與結果用 input／output，預設折疊；檔案變更放在工具卡內的 CodeDiff",
     "閱讀型內容最大寬 860px 置中（由 stage 容器控制）",
   ],
   variants: [
@@ -41,7 +42,8 @@ export const meta: ComponentMeta = {
       tool: { type: "string", description: "工具名稱（tool）" },
       target: { type: "string", description: "工具對象（檔案、指令）" },
       status: { enum: ["running", "done", "failed", "waiting"], description: "工具狀態" },
-      output: { type: "string", description: "工具輸出" },
+      input: { type: "string", description: "工具參數（raw input，預設折疊）" },
+      output: { type: "string", description: "工具結果（有參數時預設折疊）" },
       children: { "x-ts": "ReactNode", description: "工具卡內嵌內容（DecisionCard）" },
       file: { type: "string", description: "diff 的檔名" },
       diff: { type: "string", description: "unified diff 內容" },
@@ -52,10 +54,10 @@ export const meta: ComponentMeta = {
     ["kind"],
   ),
   tokens: ["color.ink", "color.ink2", "color.surface", "color.surface2", "color.line", "color.mention", "color.ok", "color.warn", "color.danger", "color.info", "color.actor.user", "color.actor.worker", "color.actor.agent", "color.actor.system", "color.syntax.comment", "color.syntax.function", "font.mono", "radius.sm", "radius.md", "motion.fast"],
-  a11y: ["思考用原生 <details>／<summary>，鍵盤可展開", "計畫步驟以文字標示完成與否（不只靠圖示）", "頭像在名字旁為 decorative"],
+  a11y: ["思考、工具參數與結果用原生 <details>／<summary>，鍵盤可展開", "計畫步驟以文字標示完成與否（不只靠圖示）", "頭像在名字旁為 decorative"],
   responsive: ["程式碼與 diff 水平捲動，不擠壓", "手機上頭像欄縮窄"],
   zones: ["stage", "inspector"],
-  related: ["pactui.composer", "pactui.decision-card", "pactui.run-status", "pactui.avatar"],
+  related: ["pactui.composer", "pactui.decision-card", "pactui.code-diff", "pactui.run-status", "pactui.avatar"],
   examples: [
     { title: "訊息", code: `<TranscriptItem kind="message" actor={{ kind: "user", name: "chiayu" }} time="20:58" text="@PM Worker 先看 diff。" />` },
     { title: "思考", code: `<TranscriptItem kind="thought" actor={{ kind: "worker", name: "後端開發 Worker" }} text="先讀現有驗證邏輯…" />` },
