@@ -164,6 +164,13 @@ describe("M2 demo end-to-end", () => {
     expect(chunks.length).toBeGreaterThan(0);
     expect(chunks.map((c) => c.text).join("")).toContain("好的");
     ws.close();
+
+    // F-01 AC-4 with M2 events: dropping and rebuilding projections reproduces them exactly.
+    const live = await s.storage.projections.dump();
+    for (const t of ["runs", "transcript_entries", "decisions", "runners", "environments", "agent_sources"]) expect((live as Record<string, unknown[]>)[t]?.length, t).toBeGreaterThan(0);
+    await s.storage.transaction((tx) => tx.projections.clear());
+    await s.core.rebuildProjections();
+    expect(await s.storage.projections.dump()).toEqual(live);
   }, 60_000);
 
   it("reject: the tool call fails, nothing is written, the decision records the rejection", async () => {
@@ -179,6 +186,23 @@ describe("M2 demo end-to-end", () => {
     const tr = (await owner().get(`/runs/${run.id}/transcript`)).body as Transcript;
     expect(tr.entries.some((e) => e.kind === "tool_call" && e.status === "failed")).toBe(true);
     expect(((await owner().get(`/tasks/${task.id}`)).body as Task).status).not.toBe("in_review");
+  }, 60_000);
+
+  it("allow_always records project.tool_allowed and skips the next identical request", async () => {
+    const perm = { type: "permission", title: "執行 lint", kind: "execute" };
+    const script = { steps: [perm, { type: "tool_done" }, perm, { type: "tool_done" }, { type: "message", text: "完成" }] };
+    const run = await startRun(await createSource(script), null, null);
+    const decision = await openDecision(fx.project.id);
+    expect((await owner().post(`/decisions/${decision.id}/resolve`, { optionId: "always" })).status).toBe(200);
+    await waitFor(async () => {
+      const tr = (await owner().get(`/runs/${run.id}/transcript`)).body as Transcript;
+      return tr.entries.filter((e) => e.kind === "tool_call" && e.status === "completed").length === 2;
+    }, "both tool calls completed");
+    const all = (await owner().get(`/projects/${fx.project.id}/decisions`)).body.items as Decision[];
+    expect(all).toHaveLength(1);
+    const events = (await owner().get(`/events?scope=project:${fx.project.id}&limit=500`)).body.items as { type: string }[];
+    expect(events.filter((e) => e.type === "project.tool_allowed")).toHaveLength(1);
+    await owner().post(`/runs/${run.id}/cancel`);
   }, 60_000);
 
   it("cancel: session/cancel ends the run as cancelled", async () => {
