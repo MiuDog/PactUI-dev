@@ -1,3 +1,8 @@
 import { buildCli } from "./cli.js";
 
-await buildCli().parseAsync(process.argv);
+try {
+  await buildCli().parseAsync(process.argv);
+} catch (err) {
+  console.error(`pactui: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+}

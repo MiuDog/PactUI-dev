@@ -1,7 +1,24 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import type { Org, PactEvent, Project, Task, TaskStatus, Team, TeamRole, User } from "@pactui/protocol";
+import type {
+  AgentSource,
+  Decision,
+  DecisionStatus,
+  ExecutionEnvironment,
+  Org,
+  PactEvent,
+  Project,
+  Run,
+  Runner,
+  RunStatus,
+  Task,
+  TaskStatus,
+  Team,
+  TeamRole,
+  TranscriptEntry,
+  User,
+} from "@pactui/protocol";
 import type {
   AccessTokenRecord,
   AuthStore,
@@ -9,7 +26,11 @@ import type {
   IdempotencyRecord,
   PageRequest,
   PageResult,
+  PairingCodeRecord,
   ProjectionStore,
+  RunFilter,
+  RunTokenRecord,
+  RunnerCredentialRecord,
   Storage,
   StorageTx,
   TaskFilter,
@@ -71,9 +92,71 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, key, route)
   );
   `,
+  // M2: runs, transcripts, decisions, runners, environments, agent sources.
+  `
+  CREATE TABLE runs (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, status TEXT NOT NULL, task_id TEXT, data TEXT NOT NULL
+  );
+  CREATE INDEX runs_project ON runs (project_id, id);
+  CREATE INDEX runs_status ON runs (status);
+  CREATE TABLE transcript_entries (
+    run_id TEXT NOT NULL, entry_key TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY (run_id, entry_key)
+  );
+  CREATE INDEX transcript_order ON transcript_entries (run_id, seq);
+  CREATE TABLE decisions (
+    id TEXT PRIMARY KEY, project_id TEXT NOT NULL, run_id TEXT, status TEXT NOT NULL, data TEXT NOT NULL
+  );
+  CREATE INDEX decisions_project ON decisions (project_id, status, id);
+  CREATE TABLE tool_allowances (
+    project_id TEXT NOT NULL, tool_key TEXT NOT NULL, worker_id TEXT NOT NULL,
+    PRIMARY KEY (project_id, tool_key, worker_id)
+  );
+  CREATE TABLE runners (id TEXT PRIMARY KEY, team_id TEXT NOT NULL, data TEXT NOT NULL);
+  CREATE TABLE environments (
+    id TEXT PRIMARY KEY, team_id TEXT NOT NULL, runner_id TEXT NOT NULL, env_key TEXT NOT NULL, data TEXT NOT NULL
+  );
+  CREATE INDEX environments_runner ON environments (runner_id, env_key);
+  CREATE TABLE agent_sources (id TEXT PRIMARY KEY, team_id TEXT NOT NULL, data TEXT NOT NULL);
+
+  -- Credentials (hashes only; not projections).
+  CREATE TABLE pairing_codes (
+    code_hash TEXT PRIMARY KEY, team_id TEXT NOT NULL, kind TEXT NOT NULL, created_by TEXT NOT NULL,
+    expires_at TEXT NOT NULL, used_at TEXT
+  );
+  CREATE TABLE runner_credentials (
+    runner_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, team_id TEXT NOT NULL,
+    created_at TEXT NOT NULL, revoked_at TEXT
+  );
+  CREATE TABLE run_tokens (
+    token_hash TEXT PRIMARY KEY, run_id TEXT NOT NULL, project_id TEXT NOT NULL, kind TEXT NOT NULL,
+    name TEXT, user_id TEXT, created_at TEXT NOT NULL, expires_at TEXT, revoked_at TEXT
+  );
+  CREATE INDEX run_tokens_run ON run_tokens (run_id);
+  `,
 ];
 
-const PROJECTION_TABLES = ["orgs", "users", "teams", "team_members", "projects", "tasks"] as const;
+const PROJECTION_TABLES = [
+  "orgs",
+  "users",
+  "teams",
+  "team_members",
+  "projects",
+  "tasks",
+  "runs",
+  "transcript_entries",
+  "decisions",
+  "tool_allowances",
+  "runners",
+  "environments",
+  "agent_sources",
+] as const;
+
+const DUMP_ORDER: Partial<Record<(typeof PROJECTION_TABLES)[number], string>> = {
+  team_members: "team_id, user_id",
+  transcript_entries: "run_id, entry_key",
+  tool_allowances: "project_id, tool_key, worker_id",
+};
 
 function migrate(db: DB): void {
   const current = db.pragma("user_version", { simple: true }) as number;
@@ -333,13 +416,176 @@ class SqliteProjectionStore implements ProjectionStore {
     return r.r;
   }
 
+  /* ----- runs ----- */
+
+  async getRun(id: string) {
+    return parse<Run>(this.db.prepare("SELECT data FROM runs WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putRun(r: Run) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO runs (id, project_id, status, task_id, data) VALUES (?, ?, ?, ?, ?)")
+      .run(r.id, r.projectId, r.status, r.taskId, JSON.stringify(r));
+  }
+  async listRuns(projectId: string, f: RunFilter, page: PageRequest): Promise<PageResult<Run>> {
+    const where = ["project_id = ?"];
+    const params: unknown[] = [projectId];
+    if (f.status && f.status.length > 0) {
+      where.push(`status IN (${f.status.map(() => "?").join(",")})`);
+      params.push(...f.status);
+    }
+    if (f.taskId) {
+      where.push("task_id = ?");
+      params.push(f.taskId);
+    }
+    const before = decodeCursor<string>(page.cursor);
+    if (before) {
+      where.push("id < ?");
+      params.push(before);
+    }
+    const rows = this.db
+      .prepare(`SELECT id, data FROM runs WHERE ${where.join(" AND ")} ORDER BY id DESC LIMIT ?`)
+      .all(...params, page.limit + 1) as { id: string; data: string }[];
+    return this.toPage(rows, page.limit, (r) => r.id);
+  }
+  async listRunsByStatus(statuses: readonly RunStatus[]) {
+    if (statuses.length === 0) return [];
+    const rows = this.db
+      .prepare(`SELECT data FROM runs WHERE status IN (${statuses.map(() => "?").join(",")}) ORDER BY id`)
+      .all(...statuses) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Run);
+  }
+
+  async getTranscriptEntry(runId: string, key: string) {
+    return parse<TranscriptEntry>(
+      this.db.prepare("SELECT data FROM transcript_entries WHERE run_id = ? AND entry_key = ?").get(runId, key) as
+        | { data: string }
+        | undefined,
+    );
+  }
+  async putTranscriptEntry(runId: string, key: string, seq: number, entry: TranscriptEntry) {
+    this.db
+      .prepare(
+        `INSERT INTO transcript_entries (run_id, entry_key, seq, data) VALUES (?, ?, ?, ?)
+         ON CONFLICT (run_id, entry_key) DO UPDATE SET data = excluded.data`,
+      )
+      .run(runId, key, seq, JSON.stringify(entry));
+  }
+  async listTranscript(runId: string) {
+    const rows = this.db
+      .prepare("SELECT data FROM transcript_entries WHERE run_id = ? ORDER BY seq, entry_key")
+      .all(runId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as TranscriptEntry);
+  }
+
+  /* ----- decisions ----- */
+
+  async getDecision(id: string) {
+    return parse<Decision>(this.db.prepare("SELECT data FROM decisions WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putDecision(d: Decision) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO decisions (id, project_id, run_id, status, data) VALUES (?, ?, ?, ?, ?)")
+      .run(d.id, d.projectId, d.runId, d.status, JSON.stringify(d));
+  }
+  async listDecisions(
+    projectId: string,
+    f: { status?: DecisionStatus[] | undefined; runId?: string | undefined },
+    page: PageRequest,
+  ): Promise<PageResult<Decision>> {
+    const where = ["project_id = ?"];
+    const params: unknown[] = [projectId];
+    if (f.status && f.status.length > 0) {
+      where.push(`status IN (${f.status.map(() => "?").join(",")})`);
+      params.push(...f.status);
+    }
+    if (f.runId) {
+      where.push("run_id = ?");
+      params.push(f.runId);
+    }
+    const after = decodeCursor<string>(page.cursor);
+    if (after) {
+      where.push("id > ?");
+      params.push(after);
+    }
+    const rows = this.db
+      .prepare(`SELECT id, data FROM decisions WHERE ${where.join(" AND ")} ORDER BY id LIMIT ?`)
+      .all(...params, page.limit + 1) as { id: string; data: string }[];
+    return this.toPage(rows, page.limit, (r) => r.id);
+  }
+
+  async addToolAllowance(projectId: string, toolKey: string, workerId: string | null) {
+    this.db
+      .prepare("INSERT OR IGNORE INTO tool_allowances (project_id, tool_key, worker_id) VALUES (?, ?, ?)")
+      .run(projectId, toolKey, workerId ?? "");
+  }
+  async isToolAllowed(projectId: string, toolKey: string, workerId: string | null) {
+    const r = this.db
+      .prepare("SELECT 1 AS ok FROM tool_allowances WHERE project_id = ? AND tool_key = ? AND worker_id IN ('', ?) LIMIT 1")
+      .get(projectId, toolKey, workerId ?? "") as { ok: number } | undefined;
+    return !!r;
+  }
+
+  /* ----- runners, environments, agent sources ----- */
+
+  async getRunner(id: string) {
+    return parse<Runner>(this.db.prepare("SELECT data FROM runners WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putRunner(r: Runner) {
+    this.db.prepare("INSERT OR REPLACE INTO runners (id, team_id, data) VALUES (?, ?, ?)").run(r.id, r.teamId, JSON.stringify(r));
+  }
+  async listRunners(teamId: string) {
+    const rows = this.db.prepare("SELECT data FROM runners WHERE team_id = ? ORDER BY id").all(teamId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Runner);
+  }
+
+  async getEnvironment(id: string) {
+    return parse<ExecutionEnvironment>(
+      this.db.prepare("SELECT data FROM environments WHERE id = ?").get(id) as { data: string } | undefined,
+    );
+  }
+  async putEnvironment(e: ExecutionEnvironment) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO environments (id, team_id, runner_id, env_key, data) VALUES (?, ?, ?, ?, ?)")
+      .run(e.id, e.teamId, e.runnerId, e.envKey, JSON.stringify(e));
+  }
+  async deleteEnvironment(id: string) {
+    this.db.prepare("DELETE FROM environments WHERE id = ?").run(id);
+  }
+  async listEnvironments(teamId: string) {
+    const rows = this.db.prepare("SELECT data FROM environments WHERE team_id = ? ORDER BY id").all(teamId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as ExecutionEnvironment);
+  }
+  async findEnvironment(runnerId: string, envKey: string) {
+    return parse<ExecutionEnvironment>(
+      this.db.prepare("SELECT data FROM environments WHERE runner_id = ? AND env_key = ?").get(runnerId, envKey) as
+        | { data: string }
+        | undefined,
+    );
+  }
+
+  async getAgentSource(id: string) {
+    return parse<AgentSource>(this.db.prepare("SELECT data FROM agent_sources WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putAgentSource(src: AgentSource) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO agent_sources (id, team_id, data) VALUES (?, ?, ?)")
+      .run(src.id, src.teamId, JSON.stringify(src));
+  }
+  async deleteAgentSource(id: string) {
+    this.db.prepare("DELETE FROM agent_sources WHERE id = ?").run(id);
+  }
+  async listAgentSources(teamId: string) {
+    const rows = this.db.prepare("SELECT data FROM agent_sources WHERE team_id = ? ORDER BY id").all(teamId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as AgentSource);
+  }
+
   async clear() {
     for (const t of PROJECTION_TABLES) this.db.prepare(`DELETE FROM ${t}`).run();
   }
   async dump() {
     const out: Record<string, unknown[]> = {};
     for (const t of PROJECTION_TABLES) {
-      const order = t === "team_members" ? "team_id, user_id" : "id";
+      const order = DUMP_ORDER[t] ?? "id";
       out[t] = this.db.prepare(`SELECT * FROM ${t} ORDER BY ${order}`).all();
     }
     return out;
@@ -403,6 +649,73 @@ class SqliteAuthStore implements AuthStore {
   }
   async revokeToken(id: string, at: string) {
     this.db.prepare("UPDATE access_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").run(at, id);
+  }
+
+  async insertPairingCode(r: PairingCodeRecord) {
+    this.db
+      .prepare("INSERT INTO pairing_codes (code_hash, team_id, kind, created_by, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(r.codeHash, r.teamId, r.kind, r.createdBy, r.expiresAt, r.usedAt);
+  }
+  async consumePairingCode(codeHash: string, now: string): Promise<PairingCodeRecord | null> {
+    const r = this.db.prepare("SELECT * FROM pairing_codes WHERE code_hash = ?").get(codeHash) as
+      | { code_hash: string; team_id: string; kind: "host" | "remote"; created_by: string; expires_at: string; used_at: string | null }
+      | undefined;
+    if (!r || r.used_at || r.expires_at <= now) return null;
+    this.db.prepare("UPDATE pairing_codes SET used_at = ? WHERE code_hash = ?").run(now, codeHash);
+    return { codeHash: r.code_hash, teamId: r.team_id, kind: r.kind, createdBy: r.created_by, expiresAt: r.expires_at, usedAt: now };
+  }
+  async insertRunnerCredential(r: RunnerCredentialRecord) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO runner_credentials (runner_id, token_hash, team_id, created_at, revoked_at) VALUES (?, ?, ?, ?, ?)")
+      .run(r.runnerId, r.tokenHash, r.teamId, r.createdAt, r.revokedAt);
+  }
+  async findRunnerCredential(tokenHash: string): Promise<RunnerCredentialRecord | null> {
+    const r = this.db.prepare("SELECT * FROM runner_credentials WHERE token_hash = ?").get(tokenHash) as
+      | { runner_id: string; token_hash: string; team_id: string; created_at: string; revoked_at: string | null }
+      | undefined;
+    return r ? { runnerId: r.runner_id, tokenHash: r.token_hash, teamId: r.team_id, createdAt: r.created_at, revokedAt: r.revoked_at } : null;
+  }
+  async revokeRunnerCredential(runnerId: string, at: string) {
+    this.db.prepare("UPDATE runner_credentials SET revoked_at = ? WHERE runner_id = ? AND revoked_at IS NULL").run(at, runnerId);
+  }
+  async insertRunToken(r: RunTokenRecord) {
+    this.db
+      .prepare(
+        `INSERT INTO run_tokens (token_hash, run_id, project_id, kind, name, user_id, created_at, expires_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(r.tokenHash, r.runId, r.projectId, r.kind, r.name, r.userId, r.createdAt, r.expiresAt, r.revokedAt);
+  }
+  async findRunToken(tokenHash: string): Promise<RunTokenRecord | null> {
+    const r = this.db.prepare("SELECT * FROM run_tokens WHERE token_hash = ?").get(tokenHash) as
+      | {
+          token_hash: string;
+          run_id: string;
+          project_id: string;
+          kind: "run" | "external_session";
+          name: string | null;
+          user_id: string | null;
+          created_at: string;
+          expires_at: string | null;
+          revoked_at: string | null;
+        }
+      | undefined;
+    return r
+      ? {
+          tokenHash: r.token_hash,
+          runId: r.run_id,
+          projectId: r.project_id,
+          kind: r.kind,
+          name: r.name,
+          userId: r.user_id,
+          createdAt: r.created_at,
+          expiresAt: r.expires_at,
+          revokedAt: r.revoked_at,
+        }
+      : null;
+  }
+  async revokeRunTokens(runId: string, at: string) {
+    this.db.prepare("UPDATE run_tokens SET revoked_at = ? WHERE run_id = ? AND revoked_at IS NULL").run(at, runId);
   }
 
   async getIdempotency(userId: string, key: string, route: string): Promise<IdempotencyRecord | null> {

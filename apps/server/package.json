@@ -21,9 +21,11 @@
     "seed:dev": "tsx src/scripts/seed-dev.ts"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "^2.13.0",
     "@fastify/cors": "^11.4.3",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@node-rs/argon2": "^2.2.2",
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",
@@ -31,7 +33,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@pactui/mock-agent": "workspace:*",
     "@pactui/protocol": "workspace:*",
+    "@pactui/runner": "workspace:*",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.4",
     "@types/ws": "^8.18.2",

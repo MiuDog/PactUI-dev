@@ -1,4 +1,4 @@
-import type { Project, Scope, Task, Team, TeamRole, User } from "@pactui/protocol";
+import type { Actor, Project, Scope, Task, Team, TeamRole, User } from "@pactui/protocol";
 import { forbidden, notFound } from "../errors.js";
 import type { ProjectionStore } from "../storage/types.js";
 
@@ -11,7 +11,9 @@ export type TeamAction =
   | "write_task" // create / modify tasks, messages
   | "manage_project" // create / archive / update projects
   | "manage_team" // rename team, settings
-  | "manage_members";
+  | "manage_members"
+  | "run" // start / cancel runs, post run messages, resolve decisions (spec/07 §2.2)
+  | "manage_agents"; // runners, environments, agent sources, harnesses
 
 const ALLOWED: Record<TeamAction, readonly TeamRole[]> = {
   read: ["owner", "maintainer", "member", "viewer"],
@@ -19,7 +21,68 @@ const ALLOWED: Record<TeamAction, readonly TeamRole[]> = {
   manage_project: ["owner", "maintainer"],
   manage_team: ["owner", "maintainer"],
   manage_members: ["owner"],
+  run: ["owner", "maintainer", "member"],
+  manage_agents: ["owner", "maintainer"],
 };
+
+/**
+ * A caller authenticated with a run token or external session token (spec/04 §2.3, D-0020):
+ * confined to one project, with the rights of a team member there (read, tasks, messages,
+ * decisions requests); never team management.
+ */
+export interface RunPrincipal {
+  kind: "run";
+  runId: string;
+  projectId: string;
+  tokenKind: "run" | "external_session";
+  actor: Actor;
+}
+
+/** Who performs a command: a signed-in user or a run-scoped agent. */
+export type Caller = User | RunPrincipal;
+
+export const isRunPrincipal = (c: Caller): c is RunPrincipal => (c as RunPrincipal).kind === "run";
+
+export function actorOf(c: Caller): Actor {
+  return isRunPrincipal(c) ? c.actor : { kind: "user", id: c.id };
+}
+
+const RUN_TOKEN_ACTIONS: readonly TeamAction[] = ["read", "write_task"];
+
+/** requireProject for either kind of caller. Run principals only see their own project (others → 404). */
+export async function requireProjectFor(
+  store: ProjectionStore,
+  caller: Caller,
+  projectId: string,
+  action: TeamAction,
+): Promise<{ project: Project; role: TeamRole | null }> {
+  if (!isRunPrincipal(caller)) {
+    const { project, role } = await requireProject(store, caller, projectId, action);
+    return { project, role };
+  }
+  if (projectId !== caller.projectId) throw notFound("project");
+  const project = await store.getProject(projectId);
+  if (!project) throw notFound("project");
+  if (!RUN_TOKEN_ACTIONS.includes(action)) throw forbidden(`run token cannot ${action.replace("_", " ")}`);
+  return { project, role: null };
+}
+
+export async function requireTaskFor(
+  store: ProjectionStore,
+  caller: Caller,
+  taskId: string,
+  action: TeamAction,
+): Promise<{ task: Task; project: Project }> {
+  const task = await store.getTask(taskId);
+  if (!task) throw notFound("task");
+  try {
+    const { project } = await requireProjectFor(store, caller, task.projectId, action);
+    return { task, project };
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "not_found") throw notFound("task");
+    throw err;
+  }
+}
 
 export function roleAllows(role: TeamRole, action: TeamAction): boolean {
   return ALLOWED[action].includes(role);
