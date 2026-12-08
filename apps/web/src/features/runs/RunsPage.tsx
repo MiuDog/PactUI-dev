@@ -26,7 +26,6 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { AppFrame } from "../../app/AppFrame";
 import { errorDetails, errorMessage } from "../../app/FullPageError";
-import { InspectorSync } from "../../app/InspectorSync";
 import { setLastProjectId, useLink } from "../../app/links";
 import { useSession } from "../../app/session";
 import { openDecisions } from "../../data/agentCache";
@@ -272,7 +271,7 @@ export function RunsPage() {
 
   return (
     <>
-      <AppFrame sidebar={sidebar} stage={<>{runId && <InspectorSync selectedId={selected ? runId : null} onClosed={() => {}} />}{stage}</>} inspector={inspector} />
+      <AppFrame sidebar={sidebar} stage={stage} inspector={inspector} />
       <NewRunDrawer projectId={projectId} open={newOpen} onOpenChange={setNewOpen} onCreated={(r) => navigate(`${base}/${r.id}`)} />
     </>
   );
@@ -466,7 +465,7 @@ function RunDetails({ run, decisions }: { run: Run; decisions: Decision[] }) {
             <dd>{names.actorName(run.createdBy)}</dd>
           </div>
           <div>
-            <dt>{t("runs.created")}</dt>
+            <dt>{t("runs.startedAt")}</dt>
             <dd>{rel(run.createdAt)}</dd>
           </div>
           {run.stopReason && (

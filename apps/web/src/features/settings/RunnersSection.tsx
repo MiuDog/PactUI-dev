@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { errorDetails, errorMessage } from "../../app/FullPageError";
 import { useSession } from "../../app/session";
+import { useIsPhone } from "../../app/useMedia";
 import { useCheckEnvironment, useEnvironments, useRevokeRunner, useRunners } from "../../data/agentQueries";
 import { useAgentNames, useRelativeTime } from "../agents/labels";
 import { PairingDrawer } from "./PairingDrawer";
@@ -25,6 +26,7 @@ export function RunnersSection() {
   const check = useCheckEnvironment(team?.id ?? "");
   const names = useAgentNames();
   const rel = useRelativeTime();
+  const phone = useIsPhone();
   const [pairOpen, setPairOpen] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
 
@@ -94,6 +96,27 @@ export function RunnersSection() {
     },
   ];
 
+  const detected = (e: ExecutionEnvironment) => {
+    const cmds = Object.entries(e.capabilities.agentCommands);
+    const extra = [e.capabilities.gpu, e.capabilities.ollama?.online ? `Ollama（${e.capabilities.ollama.models.length}）` : null].filter(Boolean);
+    return (
+      <span className="web-cmds">
+        {cmds.map(([cmd, ok]) => (
+          <span key={cmd} className="web-cmd" data-ok={ok ? "" : undefined} title={ok ? t("environments.found") : t("environments.missing")}>
+            <span aria-hidden="true">{ok ? "✓" : "✗"}</span> {cmd}
+            <span className="pui-visually-hidden">{ok ? t("environments.found") : t("environments.missing")}</span>
+          </span>
+        ))}
+        {extra.map((x) => (
+          <span key={x as string} className="web-cmd" data-ok="">
+            {x}
+          </span>
+        ))}
+        {!cmds.length && !extra.length && <span className="web-muted">{t("environments.detecting")}</span>}
+      </span>
+    );
+  };
+
   const envCols: TableColumn<ExecutionEnvironment>[] = [
     {
       key: "name",
@@ -104,41 +127,27 @@ export function RunnersSection() {
           <span className="web-muted">
             {t(`environments.kind_${e.kind}`)} · {t("environments.via", { runner: names.runnerName(e.runnerId) })}
           </span>
+          {phone && detected(e)}
         </span>
       ),
     },
     { key: "roots", header: t("environments.allowedRoots"), render: (e) => <span className="web-mono web-wrap">{e.allowedRoots.join("\n") || "—"}</span>, hideOnNarrow: true },
-    {
-      key: "detected",
-      header: t("environments.detected"),
-      render: (e) => {
-        const cmds = Object.entries(e.capabilities.agentCommands);
-        const extra = [e.capabilities.gpu, e.capabilities.ollama?.online ? `Ollama（${e.capabilities.ollama.models.length}）` : null].filter(Boolean);
-        return (
-          <span className="web-cmds">
-            {cmds.map(([cmd, ok]) => (
-              <span key={cmd} className="web-cmd" data-ok={ok ? "" : undefined} title={ok ? t("environments.found") : t("environments.missing")}>
-                {ok ? "✓" : "✗"} {cmd}
-              </span>
-            ))}
-            {extra.map((x) => (
-              <span key={x as string} className="web-cmd" data-ok="">
-                {x}
-              </span>
-            ))}
-            {!cmds.length && !extra.length && <span className="web-muted">{t("environments.detecting")}</span>}
-          </span>
-        );
-      },
-    },
+    ...(phone ? [] : [{ key: "detected", header: t("environments.detected"), render: detected }]),
     { key: "status", header: t("environments.status"), render: (e) => <Badge tone={ENV_TONE[e.status]} dot>{t(`environments.status_${e.status}`)}</Badge> },
     {
       key: "actions",
       header: <span className="pui-visually-hidden">{t("runners.actions")}</span>,
       align: "end",
       render: (e) => (
-        <Button size="sm" variant="ghost" icon={<RefreshCw />} loading={check.isPending && check.variables === e.id} onClick={() => check.mutate(e.id, { onError: (err) => toast.show({ title: errorMessage(err, t("errors.network")), tone: "danger" }) })}>
-          {t("environments.check")}
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<RefreshCw />}
+          aria-label={phone ? `${t("environments.check")} ${e.name}` : undefined}
+          loading={check.isPending && check.variables === e.id}
+          onClick={() => check.mutate(e.id, { onError: (err) => toast.show({ title: errorMessage(err, t("errors.network")), tone: "danger" }) })}
+        >
+          {phone ? null : t("environments.check")}
         </Button>
       ),
     },

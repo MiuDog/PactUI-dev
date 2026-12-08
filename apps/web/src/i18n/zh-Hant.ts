@@ -265,6 +265,7 @@ export const zhHant = {
     handOffTitle: "交給 agent",
     start: "開始",
     created: "已開始：{{title}}",
+    startedAt: "開始時間",
     agentSource: "Agent 來源",
     noSources: "還沒有 agent 來源，先到設定新增。",
     harness: "Harness",
@@ -338,6 +339,7 @@ export const zhHant = {
     status_resolved: "已決定",
     status_expired: "已逾期",
     status_cancelled: "已取消",
+    status_closed: "逾期或取消",
     state: {
       open: "待處理",
       resolved: "已決定",
