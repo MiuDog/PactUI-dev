@@ -8,6 +8,8 @@ import { getBuiltin, registerBuiltin } from "./registry";
 const OverviewPage = lazy(() => import("../features/overview/OverviewPage").then((m) => ({ default: m.OverviewPage })));
 const BoardPage = lazy(() => import("../features/board/BoardPage").then((m) => ({ default: m.BoardPage })));
 const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const RunsPage = lazy(() => import("../features/runs/RunsPage").then((m) => ({ default: m.RunsPage })));
+const DecisionsPage = lazy(() => import("../features/decisions/DecisionsPage").then((m) => ({ default: m.DecisionsPage })));
 
 let done = false;
 
@@ -43,11 +45,35 @@ export function registerBuiltins() {
 
   const placeholders = [
     { id: "pactui.chat", key: "chat", icon: MessageSquare, order: 30, priority: "high" as const },
-    { id: "pactui.runs", key: "runs", icon: Play, order: 40, priority: "normal" as const },
-    { id: "pactui.decisions", key: "decisions", icon: Inbox, order: 50, priority: "high" as const },
     { id: "pactui.workers", key: "workers", icon: Bot, order: 60, priority: "low" as const },
     { id: "pactui.memory", key: "memory", icon: Brain, order: 70, priority: "low" as const },
   ];
+  registerBuiltin(
+    {
+      id: "pactui.runs",
+      kind: "ui",
+      name: "nav.runs",
+      path: "/projects/:projectId/runs/:runId?",
+      contributes: { rail: { icon: Play, label: "nav.runs", badge: "none", order: 40 } },
+      mobile: { priority: "normal" },
+      href: ({ lastProjectId }) => (lastProjectId ? `/projects/${lastProjectId}/runs` : "/"),
+      activeFor: (p) => /^\/projects\/[^/]+\/runs/.test(p),
+    },
+    RunsPage,
+  );
+
+  registerBuiltin(
+    {
+      id: "pactui.decisions",
+      kind: "ui",
+      name: "nav.decisions",
+      path: "/decisions",
+      contributes: { rail: { icon: Inbox, label: "nav.decisions", badge: "count", order: 50 } },
+      mobile: { priority: "high" },
+    },
+    DecisionsPage,
+  );
+
   for (const p of placeholders)
     registerBuiltin(
       {

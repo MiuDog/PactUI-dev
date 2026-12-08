@@ -16,7 +16,7 @@ import {
   Skeleton,
   StageHeader,
 } from "@pactui/ui";
-import { FolderKanban, Inbox, Plus, SearchX } from "lucide-react";
+import { ArrowRight, FolderKanban, Inbox, Plus, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -24,7 +24,9 @@ import { AppFrame } from "../../app/AppFrame";
 import { errorDetails, errorMessage } from "../../app/FullPageError";
 import { useLink } from "../../app/links";
 import { useSession } from "../../app/session";
+import { useDecisionsOf } from "../../data/agentQueries";
 import { useDirectory, useProjects, useTasksOf } from "../../data/queries";
+import { DecisionView } from "../agents/DecisionView";
 import { CreateProjectDrawer } from "./CreateProjectDrawer";
 
 interface Stats {
@@ -118,6 +120,7 @@ export function OverviewPage() {
   const archived = filtered.filter((p) => p.status === "archived");
   const activeAll = list.filter((p) => p.status === "active");
   const allLoaded = taskQueries.every((x) => x.data);
+  const decisions = useDecisionsOf(useMemo(() => list.filter((p) => p.status === "active").map((p) => p.id), [list]));
   const sum = (k: keyof Stats) => (allLoaded ? activeAll.reduce((n, p) => n + (statsById.get(p.id)?.[k] ?? 0), 0) : undefined);
 
   const myTasks = useMemo(() => {
@@ -250,8 +253,28 @@ export function OverviewPage() {
           <p className="web-muted">{t("overview.myTasksEmpty")}</p>
         )}
       </Card>
-      <Card title={t("overview.pendingDecisions")}>
-        <EmptyState size="sm" icon={<Inbox />} title={t("m2.title")} description={t("overview.decisionsM2")} />
+      <Card
+        title={t("overview.pendingDecisions")}
+        subtitle={decisions.open.length ? String(decisions.open.length) : undefined}
+        actions={
+          decisions.open.length ? (
+            <a className="web-link" {...link("/decisions")}>
+              {t("overview.allDecisions")} <ArrowRight aria-hidden="true" className="web-inline-icon" />
+            </a>
+          ) : undefined
+        }
+      >
+        {decisions.isPending ? (
+          <Skeleton lines={3} />
+        ) : decisions.open.length ? (
+          <div className="web-stack">
+            {decisions.open.slice(0, 3).map((d) => (
+              <DecisionView key={d.id} decision={d} compact />
+            ))}
+          </div>
+        ) : (
+          <EmptyState size="sm" icon={<Inbox />} title={t("overview.decisionsEmptyTitle")} description={t("overview.decisionsEmpty")} />
+        )}
       </Card>
     </Inspector>
   );

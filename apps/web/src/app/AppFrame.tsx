@@ -4,7 +4,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { useProjects, useSignOut } from "../data/queries";
-import { useConnectivity } from "../data/realtime";
+import { useDecisionsOf } from "../data/agentQueries";
+import { useBackgroundRealtime, useConnectivity } from "../data/realtime";
 import { getBuiltins, hrefFor, isActive, mobileTabs } from "../registry/registry";
 import { getLastProjectId, useLink } from "./links";
 import { useSession } from "./session";
@@ -33,8 +34,14 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
   const [moreOpen, setMoreOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
+  const activeIds = useMemo(() => (projects.data ?? []).filter((p) => p.status === "active").map((p) => p.id), [projects.data]);
+  useBackgroundRealtime(team?.id, activeIds);
+  const decisions = useDecisionsOf(activeIds);
+  const badges: Record<string, number> = { "pactui.decisions": decisions.open.length };
+
   const builtins = getBuiltins();
-  const ctx = { lastProjectId: getLastProjectId() };
+  const last = getLastProjectId();
+  const ctx = { lastProjectId: last && (projects.data ?? []).some((p) => p.id === last) ? last : (activeIds[0] ?? last) };
   const main = builtins.filter((b) => b.contribution.contributes.rail && b.contribution.contributes.rail.placement !== "footer");
   const footer = builtins.filter((b) => b.contribution.contributes.rail?.placement === "footer");
   const { tabs, more } = mobileTabs(builtins);
@@ -42,11 +49,13 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
   const item = (b: (typeof builtins)[number], after?: () => void) => {
     const rail = b.contribution.contributes.rail!;
     const Icon = rail.icon;
+    const n = badges[b.contribution.id];
     return (
       <RailItem
         key={b.contribution.id}
         icon={<Icon />}
         label={t(rail.label)}
+        badge={rail.badge === "count" && n ? n : rail.badge === "dot" && n ? "dot" : undefined}
         active={isActive(b.contribution, location.pathname)}
         {...link(hrefFor(b.contribution, ctx), after)}
       />

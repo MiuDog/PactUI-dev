@@ -5,6 +5,7 @@ import { AlertTriangle, Pencil, SearchX } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAssignTask, useDirectory, useTransitionTask, useUpdateTask } from "../../data/queries";
+import { TaskAgentPanel } from "../agents/TaskAgentPanel";
 
 const STATUS_TONE: Record<TaskStatus, "ok" | "warn" | "danger" | "info" | "dim"> = {
   todo: "dim",
@@ -150,6 +151,8 @@ export function TaskDetail({ task, projectId, readOnly }: { task: Task | undefin
           />
         </div>
       </Card>
+
+      <TaskAgentPanel task={task} readOnly={readOnly} />
 
       <Card title={t("task.description")} actions={!readOnly && !editingDesc ? <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditingDesc(true)}>{t("task.edit")}</Button> : undefined}>
         {editingDesc ? (

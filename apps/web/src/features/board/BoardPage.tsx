@@ -26,6 +26,7 @@ import { setLastProjectId, useLink } from "../../app/links";
 import { useSession } from "../../app/session";
 import { useProject, useTasks } from "../../data/queries";
 import { useProjectRealtime } from "../../data/realtime";
+import { WorkspaceCard } from "../agents/WorkspaceCard";
 import { Board } from "./Board";
 import { CreateTaskDrawer } from "./CreateTaskDrawer";
 import { TaskDetail } from "./TaskDetail";
@@ -225,6 +226,7 @@ export function BoardPage() {
           </dl>
         </Card>
       )}
+      {project.data && <WorkspaceCard project={project.data} readOnly={readOnly} />}
     </Inspector>
   );
 
