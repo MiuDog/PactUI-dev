@@ -17,6 +17,8 @@ function readMockParams() {
     failLists: q.has("mockFail"),
     simulate: !q.has("mockQuiet"),
     latency: q.has("mockLatency") ? Number(q.get("mockLatency")) : undefined,
+    runners: q.has("mockNoRunner") ? ("none" as const) : q.has("mockRunnerOffline") ? ("offline" as const) : undefined,
+    agentSpeed: q.has("mockAgentSpeed") ? Number(q.get("mockAgentSpeed")) : undefined,
   };
 }
 

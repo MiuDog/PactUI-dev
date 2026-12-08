@@ -1,7 +1,19 @@
-import type { PactEvent, Task } from "@pactui/protocol";
+import type { AgentSourceWithStatus, Decision, ExecutionEnvironment, PactEvent, Project, Run, Runner, Task, Transcript } from "@pactui/protocol";
 import type { ConnectionState } from "@pactui/sdk";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  applyAgentSourceEvent,
+  applyChunk,
+  applyDecisionEvent,
+  applyEnvironmentEvent,
+  applyRunEvent,
+  applyRunnerEvent,
+  applyTranscriptEvent,
+  transcriptRunId,
+  type Chunk,
+} from "./agentCache";
+import { ak } from "./agentQueries";
 import { client } from "./client";
 import { qk } from "./queries";
 import { applyTaskEvent } from "./taskCache";
@@ -91,4 +103,120 @@ export function useConnectivity(): Connectivity {
   if (!online) return "offline";
   if (wasOpen && rt !== "open") return "reconnecting";
   return "online";
+}
+
+/* ---------- M2: runs, transcripts, decisions, runners, environments, agent sources ---------- */
+
+const PROJECT_BACKGROUND_TYPES = ["run.*", "session.*", "decision.*", "project.*"];
+const TRANSCRIPT_TYPES = ["message.*", "tool_call.*", "plan.*"];
+const TEAM_TYPES = ["runner.*", "environment.*", "agent_source.*"];
+
+/**
+ * Route one event into every cache it affects. Idempotent (the folds skip applied events), so the
+ * same event arriving through two subscriptions is harmless. Exported for tests.
+ */
+export function applyAgentEvent(qc: QueryClient, e: PactEvent): void {
+  const fold = <T,>(key: readonly unknown[], fn: (old: T, ev: PactEvent) => T) => {
+    const before = qc.getQueryData<T>(key);
+    if (before === undefined) return; // not loaded yet; the fetch will include it
+    const after = fn(before, e);
+    if (after !== before) qc.setQueryData(key, after);
+  };
+
+  if (e.scope.kind === "project") {
+    const projectId = e.scope.id;
+    fold<Run[]>(ak.runs(projectId), applyRunEvent);
+    fold<Decision[]>(ak.decisions(projectId), applyDecisionEvent);
+    const runId = transcriptRunId(e);
+    if (runId) fold<Transcript>(ak.transcript(runId), applyTranscriptEvent);
+    if (e.type === "run.completed" || e.type === "run.failed" || e.type === "run.cancelled") {
+      // A finished run may have moved its task (e.g. to in_review) while the board was not watching.
+      const run = qc.getQueryData<Run[]>(ak.runs(projectId))?.find((r) => r.id === e.payload.runId);
+      if (run?.taskId) void qc.invalidateQueries({ queryKey: qk.tasks(projectId) });
+    }
+    if (e.type === "project.workspace_bound") {
+      const ws = e.payload.workspace;
+      const patch = (p: Project): Project => (p.version < e.seq ? { ...p, workspace: ws, version: e.seq } : p);
+      const one = qc.getQueryData<Project>(qk.project(projectId));
+      if (one) qc.setQueryData(qk.project(projectId), patch(one));
+      for (const [key, list] of qc.getQueriesData<Project[]>({ queryKey: ["projects"] }))
+        if (list?.some((p) => p.id === projectId)) qc.setQueryData(key, list.map((p) => (p.id === projectId ? patch(p) : p)));
+    }
+    return;
+  }
+
+  if (e.scope.kind === "team") {
+    const teamId = e.scope.id;
+    fold<Runner[]>(ak.runners(teamId), applyRunnerEvent);
+    fold<ExecutionEnvironment[]>(ak.environments(teamId), applyEnvironmentEvent);
+    fold<AgentSourceWithStatus[]>(ak.agentSources(teamId), applyAgentSourceEvent);
+    // Availability is derived server-side from runners and environments.
+    if (e.type.startsWith("runner.") || e.type.startsWith("environment.") || e.type === "agent_source.created")
+      void qc.invalidateQueries({ queryKey: ak.agentSources(teamId) });
+  }
+}
+
+export function applyChunkToCache(qc: QueryClient, chunk: Chunk): void {
+  const key = ak.transcript(chunk.runId);
+  const before = qc.getQueryData<Transcript>(key);
+  if (before) qc.setQueryData(key, applyChunk(before, chunk));
+}
+
+/**
+ * App-wide subscription (mounted by AppFrame): team scope for runners, environments and agent sources;
+ * every active project for run status and decisions (rail badge, inspectors, task panels).
+ */
+export function useBackgroundRealtime(teamId: string | undefined, projectIds: string[]) {
+  const qc = useQueryClient();
+  const ids = projectIds.join(",");
+  useEffect(() => {
+    const offs: (() => void)[] = [];
+    if (teamId)
+      offs.push(
+        client.realtime.subscribe(
+          { kind: "team", id: teamId as `team_${string}` },
+          {
+            types: TEAM_TYPES,
+            onEvent: (e) => applyAgentEvent(qc, e),
+            onResync: () => {
+              void qc.invalidateQueries({ queryKey: ak.runners(teamId) });
+              void qc.invalidateQueries({ queryKey: ak.environments(teamId) });
+              void qc.invalidateQueries({ queryKey: ak.agentSources(teamId) });
+            },
+          },
+        ),
+      );
+    for (const projectId of ids ? ids.split(",") : [])
+      offs.push(
+        client.realtime.subscribe(
+          { kind: "project", id: projectId as `prj_${string}` },
+          {
+            types: PROJECT_BACKGROUND_TYPES,
+            onEvent: (e) => applyAgentEvent(qc, e),
+            onResync: () => {
+              void qc.invalidateQueries({ queryKey: ak.runs(projectId) });
+              void qc.invalidateQueries({ queryKey: ak.decisions(projectId) });
+            },
+          },
+        ),
+      );
+    return () => offs.forEach((off) => off());
+  }, [teamId, ids, qc]);
+}
+
+/** Transcript events and streaming chunks of one project (runs page, task inspector). */
+export function useTranscriptRealtime(projectId: string | undefined) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!projectId) return;
+    return client.realtime.subscribe(
+      { kind: "project", id: projectId as `prj_${string}` },
+      {
+        types: TRANSCRIPT_TYPES,
+        onEvent: (e) => applyAgentEvent(qc, e),
+        onChunk: (c) => applyChunkToCache(qc, c),
+        onResync: () => void qc.invalidateQueries({ queryKey: ["transcript"] }),
+      },
+    );
+  }, [projectId, qc]);
 }

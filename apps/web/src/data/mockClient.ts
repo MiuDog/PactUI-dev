@@ -26,9 +26,11 @@ import {
 } from "@pactui/protocol";
 import { PactApiError, type ConnectionState, type PactClient, type SubscribeOptions, type TaskListQuery } from "@pactui/sdk";
 import type { DirectoryEntry, DirectoryProvider } from "./directory";
+import { createAgentMock, type AgentMockOptions } from "./mockAgents";
+import type { Chunk } from "./agentCache";
 import { ORG_ID, SEED_USERS, SEED_WORKERS, seedData, seedTeam, sid, TEAM_ID, type SeedUser } from "./seed";
 
-export interface MockClientOptions {
+export interface MockClientOptions extends AgentMockOptions {
   /** Token source (same as the real client). */
   getToken?: () => string | null;
   /** Artificial latency in ms (default 120–320 random). */
@@ -115,6 +117,10 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
   }
 
   function emit<T extends EventType>(scope: Scope, type: T, payload: EventPayload<T>, actor: Actor): number {
+    return emitEvent(scope, type, payload, actor).seq;
+  }
+
+  function emitEvent<T extends EventType>(scope: Scope, type: T, payload: EventPayload<T>, actor: Actor): PactEvent {
     const key = `${scope.kind}:${scope.id}`;
     const n = (seq.get(key) ?? 0) + 1;
     seq.set(key, n);
@@ -136,7 +142,15 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
         s.opts.onEvent(clone(event));
       }
     }, 30);
-    return n;
+    return event;
+  }
+
+  /** Streaming agent output goes to subscribers of the run's project (WS "chunk" op). */
+  function emitChunk(projectId: string, chunk: Chunk) {
+    const key = `project:${projectId}`;
+    setTimeout(() => {
+      for (const s of subs) if (s.key === key) s.opts.onChunk?.({ ...chunk });
+    }, 30);
   }
 
   const userActor = (): Actor => ({ kind: "user", id: currentUser().id });
@@ -216,6 +230,25 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
     tasks.push(t);
     t.version = emit(scope, "task.created", { taskId: t.id, number: t.number, title: t.title, description: t.description, acceptanceCriteria: [], status: t.status, parentId: null, labels: t.labels, rank: t.rank }, actor);
   }
+
+  // ---------- M2: runs, decisions, agent sources, runners, environments ----------
+  const agents = createAgentMock(
+    {
+      wait,
+      err,
+      clone,
+      nowIso,
+      emitEvent,
+      emitChunk,
+      userActor,
+      findProject,
+      tasks,
+      projects,
+      seq,
+      seeded: setupDone,
+    },
+    options,
+  );
 
   // ---------- client ----------
   const client: PactClient & DirectoryProvider = {
@@ -336,7 +369,14 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
         p.version++;
         return clone(p);
       },
+      bindWorkspace: agents.bindWorkspace,
     },
+
+    runs: agents.runs,
+    decisions: agents.decisions,
+    agentSources: agents.agentSources,
+    runners: agents.runners,
+    environments: agents.environments,
 
     tasks: {
       async list(projectId, query: TaskListQuery = {}) {
