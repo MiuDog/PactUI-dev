@@ -1,4 +1,18 @@
 import type {
+  AgentSource,
+  AgentSourceWithStatus,
+  CreateAgentSourceRequest,
+  CreateRunRequest,
+  Decision,
+  ExecutionEnvironment,
+  PairingCodeResponse,
+  PostRunMessageRequest,
+  ResolveDecisionRequest,
+  Run,
+  Runner,
+  SessionTokenResponse,
+  Transcript,
+  Workspace,
   AssignTaskRequest,
   CreateProjectRequest,
   CreateTaskRequest,
@@ -46,6 +60,8 @@ export interface PactClient {
     update(projectId: string, req: UpdateProjectRequest): Promise<Project>;
     archive(projectId: string): Promise<Project>;
     reopen(projectId: string): Promise<Project>;
+    /** PUT /projects/{P}/workspace */
+    bindWorkspace(projectId: string, workspace: Workspace): Promise<Project>;
   };
 
   tasks: {
@@ -56,6 +72,43 @@ export interface PactClient {
     transition(taskId: string, req: TransitionTaskRequest, opts?: { ifMatch?: number }): Promise<Task>;
     assign(taskId: string, req: AssignTaskRequest): Promise<Task>;
     unassign(taskId: string): Promise<Task>;
+  };
+
+  /* ----- M2 ----- */
+
+  runs: {
+    list(projectId: string, query?: { status?: string[]; taskId?: string; limit?: number; cursor?: string }): Promise<Page<Run>>;
+    create(projectId: string, req: CreateRunRequest): Promise<Run>;
+    get(runId: string): Promise<Run>;
+    postMessage(runId: string, req: PostRunMessageRequest): Promise<Run>;
+    cancel(runId: string): Promise<Run>;
+    transcript(runId: string): Promise<Transcript>;
+    createSessionToken(projectId: string, req: { name: string; expiresAt?: string }): Promise<SessionTokenResponse>;
+  };
+
+  decisions: {
+    list(projectId: string, query?: { status?: string[]; limit?: number; cursor?: string }): Promise<Page<Decision>>;
+    get(decisionId: string): Promise<Decision>;
+    resolve(decisionId: string, req: ResolveDecisionRequest): Promise<Decision>;
+  };
+
+  agentSources: {
+    list(teamId: string): Promise<{ items: AgentSourceWithStatus[] }>;
+    create(teamId: string, req: CreateAgentSourceRequest): Promise<AgentSource>;
+    remove(sourceId: string): Promise<void>;
+    check(sourceId: string): Promise<AgentSourceWithStatus>;
+  };
+
+  runners: {
+    createPairingCode(teamId: string, req?: { kind?: "host" | "remote" }): Promise<PairingCodeResponse>;
+    list(teamId: string): Promise<{ items: Runner[] }>;
+    revoke(runnerId: string): Promise<Runner>;
+  };
+
+  environments: {
+    list(teamId: string): Promise<{ items: ExecutionEnvironment[] }>;
+    get(environmentId: string): Promise<ExecutionEnvironment>;
+    check(environmentId: string): Promise<ExecutionEnvironment>;
   };
 
   realtime: RealtimeClient;
@@ -79,6 +132,8 @@ export interface SubscribeOptions {
   /** Server asked the client to refetch projections (lag > WS_MAX_REPLAY). */
   onResync?: (reason: string) => void;
   onError?: (error: { code: string; message?: string }) => void;
+  /** Streaming agent output (not stored; the merged message arrives later as message.posted). */
+  onChunk?: (chunk: { runId: string; sessionId: string; kind: "message" | "thought"; text: string }) => void;
 }
 
 export interface RealtimeClient {
