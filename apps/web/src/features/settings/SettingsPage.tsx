@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { BUILTIN_THEMES, getBuiltinTheme, resolveTheme } from "@pactui/tokens";
 import { Badge, Button, Card, EmptyState, ListItem, Select, SectionHeader, Sidebar, StageHeader } from "@pactui/ui";
-import { Bell, Blocks, ExternalLink, Palette, User, Users } from "lucide-react";
+import { Bell, Blocks, Bot, ExternalLink, Palette, Server, User, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { AppFrame } from "../../app/AppFrame";
@@ -9,13 +9,17 @@ import { useLink } from "../../app/links";
 import { useMedia } from "../../app/useMedia";
 import { LANGUAGES, setLanguage, type Lang } from "../../i18n";
 import { setThemePreference, useThemePreference, type ThemePreference } from "../../theme/runtime";
+import { AgentSourcesSection } from "./AgentSourcesSection";
+import { RunnersSection } from "./RunnersSection";
 
 const SECTIONS = [
-  { id: "appearance", icon: Palette, key: "settings.appearance", ready: true },
-  { id: "profile", icon: User, key: "settings.profile", ready: false },
-  { id: "notifications", icon: Bell, key: "settings.notifications", ready: false },
-  { id: "team", icon: Users, key: "settings.team", ready: false },
-  { id: "plugins", icon: Blocks, key: "settings.plugins", ready: false },
+  { id: "appearance", group: "account", icon: Palette, key: "settings.appearance", ready: true },
+  { id: "profile", group: "account", icon: User, key: "settings.profile", ready: false },
+  { id: "notifications", group: "account", icon: Bell, key: "settings.notifications", ready: false },
+  { id: "runners", group: "team", icon: Server, key: "settings.runners", ready: true },
+  { id: "agents", group: "team", icon: Bot, key: "settings.agents", ready: true },
+  { id: "team", group: "team", icon: Users, key: "settings.team", ready: false },
+  { id: "plugins", group: "team", icon: Blocks, key: "settings.plugins", ready: false },
 ] as const;
 
 const CATALOG_URL = import.meta.env.VITE_PACTUI_CATALOG_URL ?? "http://localhost:5174";
@@ -109,20 +113,29 @@ export function SettingsPage() {
   const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
   const sidebar = (
     <Sidebar title={t("settings.title")}>
-      <SectionHeader label={t("nav.account")} />
-      {SECTIONS.map((s) => {
-        const Icon = s.icon;
-        return <ListItem key={s.id} icon={<Icon />} label={t(s.key)} active={current.id === s.id} meta={s.ready ? undefined : "M2"} {...link(`/settings/${s.id}`)} />;
-      })}
+      {(["account", "team"] as const).map((g) => (
+        <div key={g} className="web-sidebar-group">
+          <SectionHeader label={g === "account" ? t("nav.account") : t("settings.teamSettings")} />
+          {SECTIONS.filter((s) => s.group === g).map((s) => {
+            const Icon = s.icon;
+            return <ListItem key={s.id} icon={<Icon />} label={t(s.key)} active={current.id === s.id} meta={s.ready ? undefined : t("settings.later")} {...link(`/settings/${s.id}`)} />;
+          })}
+        </div>
+      ))}
     </Sidebar>
   );
-  const stage = (
-    <>
-      <StageHeader title={t(current.key)} inspectorToggle={false} />
-      <div className="web-scroll">
-        {current.ready ? <Appearance /> : <EmptyState icon={<current.icon />} title={t("m2.title")} description={t("m2.settingsSection")} />}
-      </div>
-    </>
-  );
+  const stage =
+    current.id === "runners" ? (
+      <RunnersSection />
+    ) : current.id === "agents" ? (
+      <AgentSourcesSection />
+    ) : (
+      <>
+        <StageHeader title={t(current.key)} inspectorToggle={false} />
+        <div className="web-scroll">
+          {current.ready ? <Appearance /> : <EmptyState icon={<current.icon />} title={t("m2.title")} description={t("m2.settingsSection")} />}
+        </div>
+      </>
+    );
   return <AppFrame sidebar={sidebar} stage={stage} />;
 }
