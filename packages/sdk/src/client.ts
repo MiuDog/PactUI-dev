@@ -108,6 +108,7 @@ export function createPactClient(options: PactClientOptions): PactClient {
       update: (projectId, req) => request("PATCH", `/projects/${enc(projectId)}`, { body: req }),
       archive: (projectId) => request("POST", `/projects/${enc(projectId)}/archive`),
       reopen: (projectId) => request("POST", `/projects/${enc(projectId)}/reopen`),
+      bindWorkspace: (projectId, workspace) => request("PUT", `/projects/${enc(projectId)}/workspace`, { body: workspace }),
     },
 
     tasks: {
@@ -119,6 +120,43 @@ export function createPactClient(options: PactClientOptions): PactClient {
         request("POST", `/tasks/${enc(taskId)}/transition`, { body: req, ifMatch: opts?.ifMatch }),
       assign: (taskId, req) => request("POST", `/tasks/${enc(taskId)}/assign`, { body: req }),
       unassign: (taskId) => request("POST", `/tasks/${enc(taskId)}/unassign`),
+    },
+
+    runs: {
+      list: (projectId, q = {}) =>
+        request("GET", `/projects/${enc(projectId)}/runs`, { query: { status: q.status?.join(","), taskId: q.taskId, limit: q.limit, cursor: q.cursor } }),
+      create: (projectId, req) => request("POST", `/projects/${enc(projectId)}/runs`, { body: req }),
+      get: (runId) => request("GET", `/runs/${enc(runId)}`),
+      postMessage: (runId, req) => request("POST", `/runs/${enc(runId)}/messages`, { body: req }),
+      cancel: (runId) => request("POST", `/runs/${enc(runId)}/cancel`),
+      transcript: (runId) => request("GET", `/runs/${enc(runId)}/transcript`),
+      createSessionToken: (projectId, req) => request("POST", `/projects/${enc(projectId)}/session-tokens`, { body: req }),
+    },
+
+    decisions: {
+      list: (projectId, q = {}) =>
+        request("GET", `/projects/${enc(projectId)}/decisions`, { query: { status: q.status?.join(","), limit: q.limit, cursor: q.cursor } }),
+      get: (decisionId) => request("GET", `/decisions/${enc(decisionId)}`),
+      resolve: (decisionId, req) => request("POST", `/decisions/${enc(decisionId)}/resolve`, { body: req }),
+    },
+
+    agentSources: {
+      list: (teamId) => request("GET", `/teams/${enc(teamId)}/agent-sources`),
+      create: (teamId, req) => request("POST", `/teams/${enc(teamId)}/agent-sources`, { body: req }),
+      remove: (sourceId) => request("DELETE", `/agent-sources/${enc(sourceId)}`),
+      check: (sourceId) => request("POST", `/agent-sources/${enc(sourceId)}/check`),
+    },
+
+    runners: {
+      createPairingCode: (teamId, req = {}) => request("POST", `/teams/${enc(teamId)}/runners/pairing-codes`, { body: req }),
+      list: (teamId) => request("GET", `/teams/${enc(teamId)}/runners`),
+      revoke: (runnerId) => request("POST", `/runners/${enc(runnerId)}/revoke`),
+    },
+
+    environments: {
+      list: (teamId) => request("GET", `/teams/${enc(teamId)}/environments`),
+      get: (environmentId) => request("GET", `/environments/${enc(environmentId)}`),
+      check: (environmentId) => request("POST", `/environments/${enc(environmentId)}/check`),
     },
 
     realtime: createRealtime(base, options),
@@ -204,6 +242,11 @@ function createRealtime(base: string, options: PactClientOptions): RealtimeClien
       case "subscribed": {
         const sub = subs.get(msg.id);
         if (sub && (sub.lastSeq === undefined || sub.lastSeq < msg.headSeq)) sub.lastSeq = msg.headSeq;
+        return;
+      }
+      case "chunk": {
+        const sub = subs.get(msg.sub);
+        sub?.opts.onChunk?.({ runId: msg.runId, sessionId: msg.sessionId, kind: msg.kind, text: msg.text });
         return;
       }
       case "resync_required": {
