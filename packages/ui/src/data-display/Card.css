@@ -14,6 +14,11 @@
     padding: 0;
   }
 
+  /* Media/tables go edge to edge, but the header keeps its inset. */
+  .pui-card[data-padding="none"] > .pui-card__header {
+    padding: var(--pactui-space-3) var(--pactui-space-3) 0;
+  }
+
   .pui-card[data-padding="sm"] {
     padding: var(--pactui-space-2) var(--pactui-space-3);
   }
