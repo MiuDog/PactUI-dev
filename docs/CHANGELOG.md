@@ -1,5 +1,10 @@
 # 變更紀錄
 
+## 2026-12-07（十二）
+
+- D-0012 新增「後續方向」：前端 design system catalog 與設計規範成熟後沉澱到 Kallopis 專案；目前不改實作。
+- 05 後續版本加上同一條。
+
 ## 2026-12-07（十一）
 
 chiayu 決定待審清單「全部照建議套用」，V7 的信譽延到 MVP 之後。
@@ -35,6 +40,7 @@ chiayu 決定待審清單「全部照建議套用」，V7 的信譽延到 MVP �
   - harness：`tools.run`、`notify`、不變式。
   - ui-design-guidelines：上架政策。
 - 待審清單標示已全部套用。
+- sdk/ui 第一方清單新增 `pactui.sessions`（多 session 總覽，F-44）。
 
 ## 2026-12-07（十）
 

@@ -21,3 +21,11 @@
 
 - [spec/06 F-23、F-27](../spec/06-features.md)、[sdk/ui](../sdk/ui.md)。
 - Flutter 的比較保留在 [待決問題的已決定區](../open-questions.md#已決定)。
+
+## 後續方向
+
+- 2026-12-07，chiayu 提出：前端的 design system catalog（語意 token、元件、版面規範、theme 格式）與設計規範成熟後，會沉澱到 **Kallopis** 專案，PactUI 之後改用它。
+- 目前不需要任何實作變更。為了日後好搬，建議現在就遵守兩點：
+  - 設計 token 與元件只透過 `@pactui/ui` 對外。
+  - 視覺規範集中在 [ui/design-guidelines.md](../ui/design-guidelines.md)，不散落在各套件。
+- 何時搬、搬哪些、PactUI 與 Kallopis 的版本相依怎麼管，等時機成熟再開待決問題。
