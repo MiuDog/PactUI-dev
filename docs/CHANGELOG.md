@@ -1,5 +1,10 @@
 # 變更紀錄
 
+## 2026-12-16
+
+- 新增 [analysis/02](analysis/02-capability-layer-boundaries.md)、[analysis/03](analysis/03-module-platform-boundaries.md)：原在 MiuDog/prototyper 的 PactUI 轉向評估與平台驗證，照 chiayu 指示移入，並改寫成能力邊界分析（只列現有產品的功能與邊界，不下判定、不給建議）。
+- [analysis/README](analysis/README.md) 加上兩份文件。
+
 ## 2026-12-07（十二）
 
 - D-0012 新增「後續方向」：前端 design system catalog 與設計規範成熟後沉澱到 Kallopis 專案；目前不改實作。
