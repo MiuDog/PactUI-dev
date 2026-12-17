@@ -1,5 +1,12 @@
 # 變更紀錄
 
+## 2026-12-17（下版本計畫：W1 至 W13 定案）
+
+- 依 chiayu 的回覆「workspace 類似 obsidian 的 vault、discord 的 server」新增 [D-0027](decisions/0027-workspace-top-scope.md)：工作空間是最上層範圍，取代 Team。
+- 依 chiayu 的回覆「包含所有資料、上下文的真相來源」新增 [D-0028](decisions/0028-workspace-source-of-truth.md)；[09](spec/09-next-version-plan.md) 刪掉「資料來源」實體與模組的資料來源宣告，改為工作空間本身就是資料來源，新增上下文端點、整包匯出與匯入（WP11）與驗收條件 V-15。
+- 依「其他採建議」新增 [D-0029](decisions/0029-m2-5-design-choices.md)（W3 至 W13）；chiayu 問「project 內還有工作空間？」，答案寫在 D-0029 與 09 的 W4。
+- 09 第三節改為已決定的事；同步 [D-0025](decisions/0025-module-hot-plug.md) 的影響、[README.md](README.md)、[STATUS.md](STATUS.md)。
+
 ## 2026-12-17（下版本計畫：工作空間、模組與真實資料）
 
 - 依 chiayu 的要求「規劃好模組要如何導入到工作空間中、要暴露的 api、並將產品改成真實資料模型（不要用 mock，而是可以 crud 的具體資料格式）」，新增 [09 下版本計畫（M2.5）](spec/09-next-version-plan.md)：現況（事實）、待決事項 W1 至 W13（選項、取捨、暫採、影響）、名詞、範圍模型、模組套件格式與生命週期、資料模型（實體、欄位、ID、關聯、CRUD、事件、儲存）、REST／WebSocket／MCP／Host Bridge／SDK、遷移（Team 改工作空間、瀏覽器資料匯入、移除 mock）、工作項目與排序、驗收條件 V-01 至 V-14 與 E2E-11、E2E-12。

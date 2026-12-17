@@ -178,7 +178,7 @@ PactUI 為什麼要做、做什麼、範圍與技術邊界在哪裡。建議照�
 | 06 | [功能規格與驗收條件](spec/06-features.md) | 全部 MVP 功能（F-xx），每項附驗收條件 |
 | 07 | [非功能需求、安全與權限](spec/07-nfr-security.md) | 效能、可靠性、權限矩陣、憑證、稽核 |
 | 08 | [里程碑與端到端驗收](spec/08-milestones.md) | 里程碑切分、E2E 驗收情境、測試策略 |
-| 09 | [下版本計畫（M2.5）](spec/09-next-version-plan.md) | 工作空間、模組導入、核心 Worker、真實資料模型、API、遷移與驗收；待決事項 W1 至 W13 |
+| 09 | [下版本計畫（M2.5）](spec/09-next-version-plan.md) | 工作空間、模組導入、核心 Worker、真實資料模型、API、遷移與驗收；W1 至 W13 已決定（D-0027 至 D-0029） |
 
 ## SDK reference
 
@@ -245,6 +245,9 @@ PactUI 為什麼要做、做什麼、範圍與技術邊界在哪裡。建議照�
 | [D-0024](decisions/0024-high-risk-out-of-scope.md) | 高風險自動化列入範圍外 |
 | [D-0025](decisions/0025-module-hot-plug.md) | 模組規範：工作空間有資料來源，模組由開發者或 agent 打包並熱插拔 |
 | [D-0026](decisions/0026-worker-core.md) | 多 agent（Worker）是核心能力，不是模組 |
+| [D-0027](decisions/0027-workspace-top-scope.md) | 工作空間是最上層範圍，取代 Team（像 vault、server） |
+| [D-0028](decisions/0028-workspace-source-of-truth.md) | 工作空間的資料來源是所有資料與上下文的真相來源 |
+| [D-0029](decisions/0029-m2-5-design-choices.md) | 下版本計畫（M2.5）其餘設計選項照建議 |
 
 ## 分析
 

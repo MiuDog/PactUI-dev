@@ -1,13 +1,14 @@
 # 09 下版本計畫（M2.5）：工作空間、模組導入與真實資料模型
 
-> 依據：chiayu 的方向（工作空間為最上層、rail 加入工作介面、工作空間設定放核心能力）、[D-0025 模組規範](../decisions/0025-module-hot-plug.md)、[D-0026 Worker 是核心能力](../decisions/0026-worker-core.md)、[D-0015](../decisions/0015-harness-modules-and-contracts.md)、[工作空間結構](../sop/03-workspace-structure.md)
+> 依據：chiayu 的方向（工作空間為最上層、rail 加入工作介面、工作空間設定放核心能力）、[D-0025 模組規範](../decisions/0025-module-hot-plug.md)、[D-0026 Worker 是核心能力](../decisions/0026-worker-core.md)、[D-0027 工作空間取代 Team](../decisions/0027-workspace-top-scope.md)、[D-0028 資料來源是真相來源](../decisions/0028-workspace-source-of-truth.md)、[D-0029 計畫其餘選項](../decisions/0029-m2-5-design-choices.md)、[D-0015](../decisions/0015-harness-modules-and-contracts.md)、[工作空間結構](../sop/03-workspace-structure.md)
 
 chiayu 對這一版的要求：「規劃好模組要如何導入到工作空間中、要暴露的 api、並將產品改成真實資料模型（不要用 mock，而是可以 crud 的具體資料格式）」。
 
 本文件分兩種內容：
 
 - **第二節是事實**：寫的是 commit `2992c86` 的程式，依據寫在位置欄。
-- **其餘各節是提案**，一律視為「（建議）」。第三節列出需要 chiayu 決定的事，每題寫出選項、取捨與本計畫暫採的選項；其他章節照暫採的選項寫，選項改了要跟著改的地方寫在該題的「影響」欄。
+- **第三節是已決定的事**：chiayu 回覆後定案，每題保留當時的選項與取捨作紀錄，決定記在 D-0027 至 D-0029。
+- **其餘各節是依這些決定寫的提案**，一律視為「（建議）」。
 
 ## 1. 在里程碑中的位置
 
@@ -19,7 +20,7 @@ chiayu 對這一版的要求：「規劃好模組要如何導入到工作空間�
 | 目標 | 工作空間成為伺服器上的真實實體；模組依 D-0025 導入工作空間並熱插拔到專案；Worker 與派工依 D-0026 成為核心能力；介面上所有資料都來自伺服器，可以新增、讀取、修改、刪除 |
 | 展示 | 建兩個工作空間，各自加入不同工作介面、設定不同 LLM；在其中一個專案接上「流程」模組並推進任務步驟；接上「目標看板」，把卡片拖到代辦後由預設執行者排程執行，再接上「worker團隊」改派給指定的 Worker（第 6.8 節）；換到另一個工作空間看不到前一個的任何資料；重新整理與換一台瀏覽器後狀態都在 |
 | 涉及的既有功能 | F-04（Team 改為工作空間）、F-05、F-18、F-22、F-23、F-31、F-36（AC-1、AC-2 的核心原語）、F-37（擴大為工作空間層的模組管理）、F-10（只做 W10 決定的部分）、F-08 AC-3（Worker 的先進先出佇列） |
-| 不動的里程碑 | M3 至 M8 的內容不變，只把文中的 Team 換成工作空間（依 W1 的結果）；M4 的 Worker 改為在本版的核心 Worker 上加記憶、範本與權限交集 |
+| 不動的里程碑 | M3 至 M8 的內容不變，只把文中的 Team 換成工作空間（D-0027）；M4 的 Worker 改為在本版的核心 Worker 上加記憶、範本與權限交集 |
 
 ## 2. 現況（事實，commit `2992c86`）
 
@@ -52,36 +53,37 @@ chiayu 對這一版的要求：「規劃好模組要如何導入到工作空間�
 
 [sop/03](../sop/03-workspace-structure.md#對不上的地方) 列了九項，本計畫的處理方式見第十節。
 
-## 3. 需要 chiayu 決定的事
+## 3. 已決定的事（D-0027 至 D-0029）
 
-| # | 問題 | 選項與取捨 | 本計畫暫採 | 影響 |
+| # | 問題 | 當時的選項與取捨 | 決定 | 改選時要動的地方 |
 | :--- | :--- | :--- | :--- | :--- |
-| W1 | 工作空間和 Team 是什麼關係？ | **A. 工作空間取代 Team**：Org → 工作空間 → 專案。概念只有一個；Team 原本的成員、設定、Runner、執行環境、agent 來源都搬到工作空間。改動面最大（協定、API、文件裡的 Team 全部改名）。F-31 AC-2「每個 Team 有獨立的成員、Worker、Project 與資產」原本就和工作空間的「環境各自獨立」相同。<br>**B. 工作空間包含多個 Team**：Org → 工作空間 → Team → 專案。保留 Team 當人的分組，多一層要維護，權限多一層交集。<br>**C. 工作空間一對一包住一個 Team**：伺服器保留 Team，工作空間是另一個實體，帶 `teamId` 與 rail、核心能力。改動最小，但同一件事有兩個名字，API 仍要用 `teamId` 找資源 | A | 選 B 或 C 時：第五節範圍模型、第七節 `workspaceId` 欄位、第八節路徑、第九節遷移要改；C 的話第九節改成「每個 Team 建一個工作空間」 |
-| W2 | 「工作空間具有資料來源」（D-0025）的資料來源指什麼？ | **A. 一個新實體「資料來源」**：工作空間登記多個資料來源（PactUI 自己的工作狀態、git repo 或資料夾、外部連接器、HTTP API），模組宣告要讀哪幾種；使用者在工作空間設定接上。<br>**B. 只指 PactUI 自己的工作狀態**：任務、待決、記憶等就是唯一的資料來源，外部資料等 M7.5 的連接器。<br>**C. 每個模組自己帶資料來源設定**：不放在工作空間層 | A，本版只實作 `pactui` 與 `workdir` 兩種，其他種類只定格式 | B：刪掉第七節的 DataSource 與模組的 `dataSources` 宣告；C：資料來源設定移到模組安裝的 `config` |
-| W3 | 「在任何專案熱插拔」和「工作空間是最上層」怎麼對齊？ | **A. 兩段式**：模組先安裝到工作空間（一次性的信任與權限確認、工作空間層設定），再接到工作空間內任一專案（熱插拔，不再問權限）。工作介面放在工作空間的 rail，顯示目前專案的資料。<br>**B. 只到工作空間層**：安裝即對工作空間所有專案生效，沒有專案層的接上與拔掉。<br>**C. 只到專案層**：每個專案各自安裝，權限每次都問；工作空間層只放 rail | A | B：刪掉第七節的 ModuleAttachment 與對應端點；C：權限確認改到專案層，rail 的工作介面在沒接上的專案顯示「沒有接上」 |
-| W4 | Project 現有的 `workspace` 欄位（執行目錄）改叫什麼？ | **A. `workdir`（工作目錄）**；**B. `checkout`**；**C. 保留舊名**，新概念改叫別的名字（例如 space） | A，[D-0021](../decisions/0021-workspace-isolation.md) 的「工作區隔離」對應改稱「工作目錄隔離」 | 第七節 Project 欄位、第八節 `PUT /projects/{P}/workdir`、Runner 協定的 `workspace.prepare` 名稱 |
-| W5 | 這一版的 LLM 核心能力做到哪裡？ | **A. 只存設定與連線檢查**：工作介面讀得到「用哪個模型」與檢查結果，實際呼叫留到之後。<br>**B. 加上伺服器端統一呼叫端點**：模組經 `llm:invoke` 權限呼叫，金鑰不出伺服器；要處理串流、計費、逾時。<br>**C. 不設 LLM 層**，模型設定繼續放在各 agent 來源的環境變數 | A，第八節保留 B 的端點形狀但標為之後 | B：WP3 多一項，新增一條驗收條件 |
-| W6 | 模組自己的資料（例如流程模組的「任務類型、目前步驟」）存在哪裡？ | **A. 共享集合與記錄**（D-0015 的核心原語，原排在 M4，提前做最小版）：核心不認識模組欄位，模組拔掉後資料保留唯讀。<br>**B. 直接加欄位到核心實體**（例如 Task 加 `sopType`、`sopStep`）：快，但模組語意進了核心，違反 D-0015 與 D-0025 第 3 條的熱插拔 | A | B：刪掉 WP4，SOP 欄位改寫進第七節的 Task |
-| W7 | 瀏覽器原型裡的工作空間要不要搬進伺服器？ | **A. 第一次登入時提示**：接伺服器的那一個併入遷移後的工作空間；另外兩個列出來讓使用者勾選要不要建立；示範任務不搬。<br>**B. 全部自動建立**。<br>**C. 不搬**，直接丟棄 | A | B、C 只改第 9.3 節 |
-| W8 | `dev:mock`（瀏覽器內模擬整個 API）怎麼處理？ | **A. 從產品移除**，示範資料改由 `seed-dev` 腳本寫進真實資料庫；元件測試改用測試專用的假 client。<br>**B. 保留給開發預覽**，但產品建置不含。<br>**C. 不動** | A | B：V-10 改為只檢查產品建置 |
-| W9 | 「把工作空間打包成範本」這一版做到哪？ | **A. 只定範本格式**（第 7.9 節），不做畫面與匯入匯出。<br>**B. 做匯出與匯入**（JSON 檔），不做範本市集。<br>**C. 不做** | A | B：WP 多一項，新增一條驗收條件 |
-| W10 | Worker 核心能力這一版先做到哪？（D-0026） | **A. 最小核心**：Worker 登錄（名稱、職責、綁定的 agent 來源與執行環境、狀態）、指派、派工佇列與排程時間；個人記憶、範本繼承、權限交集仍在 M4。<br>**B. 整個 F-10 提前**：記憶、範本、指揮者權限一起做，M2.5 變大，M4 變小。<br>**C. 只定介面**：Worker 仍排在 M4，本版的模組直接指定 agent 來源；「目標看板」要等 M4 才能改派給 Worker | A | B：WP10 加入記憶與範本，新增一條驗收條件；C：刪掉第 7.6a、7.6b 節與 WP10，看板的 `assignee` 改存 agent 來源 |
-| W11 | 沒有任何和 Worker 有關的模組時，工作交給誰？ | **A. 每個工作空間自動有一位「預設執行者」**：綁定核心能力的第一個 agent 來源；模組一律交給某位 Worker，介面不用分兩種情況。<br>**B. 指派可以留空**：留空時核心直接用預設 agent 來源建立 Run，不經 Worker。<br>**C. 一定要先建 Worker 才能派工** | A | B：`Dispatch.workerId` 改為可空，佇列分成 Worker 佇列與共用佇列；C：V-13 改為沒有 Worker 時回 `core_missing` |
-| W12 | Worker 的新增與管理畫面屬於誰？ | **A. API 在核心，畫面在「worker團隊」模組**：沒接上該模組時，設定頁只顯示預設執行者；接上後才有多位 Worker 的管理畫面與指派選單。<br>**B. 畫面也在核心**：工作空間設定一直有 Worker 管理頁，「worker團隊」模組只做編組與分工規則。<br>**C. 由「worker團隊」模組提供 API 與畫面**：和 D-0026 第 1 條衝突，只在重新決定 D-0026 時才成立 | A | B：第 6.7 節的 `pactui.workers` 改為系統設定，「worker團隊」改為只帶 harness 層 |
-| W13 | 拖到「代辦」之後怎麼排程？ | **A. 每位 Worker 一條先進先出佇列**，一次跑一個，卡片可指定最早開始時間（沿用 F-08 AC-3）。<br>**B. 依卡片在看板上的順序**，看板重新排序會改變佇列順序。<br>**C. 不排隊**，拖到代辦就立即各自建立 Run | A | B：派工多一個 `rank` 欄位，看板的移動動作同步呼叫 `PATCH /dispatches/{id}`；C：刪掉佇列，V-13 改寫 |
+| W1 | 工作空間和 Team 是什麼關係？ | **A. 工作空間取代 Team**：Org → 工作空間 → 專案。概念只有一個；Team 原本的成員、設定、Runner、執行環境、agent 來源都搬到工作空間。改動面最大（協定、API、文件裡的 Team 全部改名）。F-31 AC-2「每個 Team 有獨立的成員、Worker、Project 與資產」原本就和工作空間的「環境各自獨立」相同。<br>**B. 工作空間包含多個 Team**：Org → 工作空間 → Team → 專案。保留 Team 當人的分組，多一層要維護，權限多一層交集。<br>**C. 工作空間一對一包住一個 Team**：伺服器保留 Team，工作空間是另一個實體，帶 `teamId` 與 rail、核心能力。改動最小，但同一件事有兩個名字，API 仍要用 `teamId` 找資源 | A（已決定，[D-0027](../decisions/0027-workspace-top-scope.md)）。chiayu：「workspace 類似 obsidian 的 vault、discord 的 server」 | 選 B 或 C 時：第五節範圍模型、第七節 `workspaceId` 欄位、第八節路徑、第九節遷移要改；C 的話第九節改成「每個 Team 建一個工作空間」 |
+| W2 | 「工作空間具有資料來源」（D-0025）的資料來源指什麼？ | **A. 一個新實體「資料來源」**：工作空間登記多個資料來源（PactUI 自己的工作狀態、git repo 或資料夾、外部連接器、HTTP API），模組宣告要讀哪幾種；使用者在工作空間設定接上。<br>**B. 只指 PactUI 自己的工作狀態**：任務、待決、記憶等就是唯一的資料來源，外部資料等 M7.5 的連接器。<br>**C. 每個模組自己帶資料來源設定**：不放在工作空間層 | 都不是，改為：每個工作空間只有一個資料來源，就是它所有資料與上下文的真相來源（已決定，[D-0028](../decisions/0028-workspace-source-of-truth.md)）。chiayu：「包含所有資料、上下文的真相來源」。做法見第 7.5 節 | 已依決定改寫第 6.2、6.5、7.5、8.1 節；原本 A 的 DataSource 實體與模組的 `dataSources` 宣告已刪除 |
+| W3 | 「在任何專案熱插拔」和「工作空間是最上層」怎麼對齊？ | **A. 兩段式**：模組先安裝到工作空間（一次性的信任與權限確認、工作空間層設定），再接到工作空間內任一專案（熱插拔，不再問權限）。工作介面放在工作空間的 rail，顯示目前專案的資料。<br>**B. 只到工作空間層**：安裝即對工作空間所有專案生效，沒有專案層的接上與拔掉。<br>**C. 只到專案層**：每個專案各自安裝，權限每次都問；工作空間層只放 rail | A（已決定，D-0029） | B：刪掉第七節的 ModuleAttachment 與對應端點；C：權限確認改到專案層，rail 的工作介面在沒接上的專案顯示「沒有接上」 |
+| W4 | Project 現有的 `workspace` 欄位（執行目錄）改叫什麼？ | **A. `workdir`（工作目錄）**；**B. `checkout`**；**C. 保留舊名**，新概念改叫別的名字（例如 space） | A（已決定，[D-0029](../decisions/0029-m2-5-design-choices.md)），[D-0021](../decisions/0021-workspace-isolation.md) 的「工作區隔離」對應改稱「工作目錄隔離」。chiayu 問「project 內還有工作空間？」：沒有，這個欄位只是 Run 的執行目錄，改名後「工作空間」只指最上層 | 第七節 Project 欄位、第八節 `PUT /projects/{P}/workdir`、Runner 協定的 `workspace.prepare` 名稱 |
+| W5 | 這一版的 LLM 核心能力做到哪裡？ | **A. 只存設定與連線檢查**：工作介面讀得到「用哪個模型」與檢查結果，實際呼叫留到之後。<br>**B. 加上伺服器端統一呼叫端點**：模組經 `llm:invoke` 權限呼叫，金鑰不出伺服器；要處理串流、計費、逾時。<br>**C. 不設 LLM 層**，模型設定繼續放在各 agent 來源的環境變數 | A（已決定，D-0029），第八節保留 B 的端點形狀但標為之後 | B：WP3 多一項，新增一條驗收條件 |
+| W6 | 模組自己的資料（例如流程模組的「任務類型、目前步驟」）存在哪裡？ | **A. 共享集合與記錄**（D-0015 的核心原語，原排在 M4，提前做最小版）：核心不認識模組欄位，模組拔掉後資料保留唯讀。<br>**B. 直接加欄位到核心實體**（例如 Task 加 `sopType`、`sopStep`）：快，但模組語意進了核心，違反 D-0015 與 D-0025 第 3 條的熱插拔 | A（已決定，D-0029） | B：刪掉 WP4，SOP 欄位改寫進第七節的 Task |
+| W7 | 瀏覽器原型裡的工作空間要不要搬進伺服器？ | **A. 第一次登入時提示**：接伺服器的那一個併入遷移後的工作空間；另外兩個列出來讓使用者勾選要不要建立；示範任務不搬。<br>**B. 全部自動建立**。<br>**C. 不搬**，直接丟棄 | A（已決定，D-0029） | B、C 只改第 9.3 節 |
+| W8 | `dev:mock`（瀏覽器內模擬整個 API）怎麼處理？ | **A. 從產品移除**，示範資料改由 `seed-dev` 腳本寫進真實資料庫；元件測試改用測試專用的假 client。<br>**B. 保留給開發預覽**，但產品建置不含。<br>**C. 不動** | A（已決定，D-0029） | B：V-10 改為只檢查產品建置 |
+| W9 | 「把工作空間打包成範本」這一版做到哪？ | **A. 只定範本格式**（第 7.9 節），不做畫面與匯入匯出。<br>**B. 做匯出與匯入**（JSON 檔），不做範本市集。<br>**C. 不做** | A（已決定，D-0029） | B：WP 多一項，新增一條驗收條件 |
+| W10 | Worker 核心能力這一版先做到哪？（D-0026） | **A. 最小核心**：Worker 登錄（名稱、職責、綁定的 agent 來源與執行環境、狀態）、指派、派工佇列與排程時間；個人記憶、範本繼承、權限交集仍在 M4。<br>**B. 整個 F-10 提前**：記憶、範本、指揮者權限一起做，M2.5 變大，M4 變小。<br>**C. 只定介面**：Worker 仍排在 M4，本版的模組直接指定 agent 來源；「目標看板」要等 M4 才能改派給 Worker | A（已決定，D-0029） | B：WP10 加入記憶與範本，新增一條驗收條件；C：刪掉第 7.6a、7.6b 節與 WP10，看板的 `assignee` 改存 agent 來源 |
+| W11 | 沒有任何和 Worker 有關的模組時，工作交給誰？ | **A. 每個工作空間自動有一位「預設執行者」**：綁定核心能力的第一個 agent 來源；模組一律交給某位 Worker，介面不用分兩種情況。<br>**B. 指派可以留空**：留空時核心直接用預設 agent 來源建立 Run，不經 Worker。<br>**C. 一定要先建 Worker 才能派工** | A（已決定，D-0029） | B：`Dispatch.workerId` 改為可空，佇列分成 Worker 佇列與共用佇列；C：V-13 改為沒有 Worker 時回 `core_missing` |
+| W12 | Worker 的新增與管理畫面屬於誰？ | **A. API 在核心，畫面在「worker團隊」模組**：沒接上該模組時，設定頁只顯示預設執行者；接上後才有多位 Worker 的管理畫面與指派選單。<br>**B. 畫面也在核心**：工作空間設定一直有 Worker 管理頁，「worker團隊」模組只做編組與分工規則。<br>**C. 由「worker團隊」模組提供 API 與畫面**：和 D-0026 第 1 條衝突，只在重新決定 D-0026 時才成立 | A（已決定，D-0029） | B：第 6.7 節的 `pactui.workers` 改為系統設定，「worker團隊」改為只帶 harness 層 |
+| W13 | 拖到「代辦」之後怎麼排程？ | **A. 每位 Worker 一條先進先出佇列**，一次跑一個，卡片可指定最早開始時間（沿用 F-08 AC-3）。<br>**B. 依卡片在看板上的順序**，看板重新排序會改變佇列順序。<br>**C. 不排隊**，拖到代辦就立即各自建立 Run | A（已決定，D-0029） | B：派工多一個 `rank` 欄位，看板的移動動作同步呼叫 `PATCH /dispatches/{id}`；C：刪掉佇列，V-13 改寫 |
 
 ## 4. 名詞（建議）
 
-拍板後加進 [concept/02](../concept/02-concepts.md) 的名詞表。
+加進 [concept/02](../concept/02-concepts.md) 的名詞表。
 
 | 名詞 | 指什麼 | 程式名稱 |
 | :--- | :--- | :--- |
-| 工作空間 | 最上層範圍；裡面的專案、資料來源、模組、核心能力、成員都和其他工作空間分開 | `Workspace`，ID 前綴 `wsp` |
+| 工作空間 | 最上層範圍，像 Obsidian 的 vault、Discord 的 server；裡面的專案、資料、模組、核心能力、成員都和其他工作空間分開 | `Workspace`，ID 前綴 `wsp` |
 | 核心能力 | 工作空間共用的底層能力：LLM、agent 來源、執行環境、Worker 與派工（D-0026） | `CoreCapabilities` |
 | Worker | 長期存在、有職責的執行者，綁定 agent 來源與執行環境；所有模組透過核心把工作交給它 | `Worker`，`wkr`（既有前綴） |
 | 預設執行者 | 每個工作空間自動建立的一位 Worker（W11） | `Worker.isDefault` |
 | 派工 | 交給某位 Worker 的一份工作：prompt、關聯任務、最早開始時間、排隊狀態；開始執行時產生 Run | `Dispatch`，`dsp` |
-| 資料來源 | 工作空間登記、模組可以讀取的資料（W2） | `DataSource`，`dsr` |
+| 資料來源 | 工作空間所有資料與上下文的真相來源，每個工作空間一個（D-0028） | 工作空間 scope 的事件日誌與 blob；沒有獨立實體 |
+| 外部參照 | 資料來源記下的外部位置，例如程式碼 repo；內容不在資料來源裡，關於它的紀錄在資料來源裡 | `Project.workdir` 等欄位 |
 | 模組 | 開發者或 agent 打包的功能單位，可帶工作介面、harness 層、資料集合、動作 | `Module`，ID 是反向網域字串，例如 `pactui.sop` |
 | 模組安裝 | 模組進入某個工作空間，並取得使用者核准的權限 | `ModuleInstallation`，`mdi` |
 | 接上（熱插拔） | 已安裝的模組接到工作空間內某個專案；可隨時拔掉 | `ModuleAttachment`，`mda` |
@@ -96,7 +98,7 @@ flowchart TD
   Org --> W1[工作空間 A]
   Org --> W2[工作空間 B]
   W1 --> Core[核心能力：LLM 端點、agent 來源、執行環境、Runner、Worker 與派工]
-  W1 --> DS[資料來源]
+  W1 --> DS[資料來源：所有資料與上下文的真相來源]
   W1 --> Inst[模組安裝]
   W1 --> Rail[rail：工作介面]
   W1 --> P1[專案]
@@ -135,9 +137,8 @@ interface ModuleManifest {
   description?: string;             // ≤ 500 字，Markdown
   author: { kind: "user" | "agent"; name: string; runId?: string };   // D-0025 第 2 條：agent 打包時記下 Run
 
-  // 需要的核心能力與資料來源（D-0025 第 1 條）
+  // 需要的核心能力（D-0025 第 1 條；資料一律從工作空間的資料來源讀，見 6.5）
   requiresCore?: ("llm" | "agents" | "runtime" | "workers")[];   // 缺少時工作介面顯示「未設定」狀態，不報錯
-  dataSources?: { kind: DataSourceKind; access: "read" | "write"; optional?: boolean }[];
 
   // 接上後呈現什麼（D-0025 第 4 條）
   interfaces?: InterfaceContribution[];                // 可放進 rail 的工作介面
@@ -182,12 +183,11 @@ interface ActionDecl {
   roles?: WorkspaceRole[];
 }
 
-type DataSourceKind = "pactui" | "workdir" | "git" | "connector" | "http";
 type Capability =
   | "project:read" | "task:read" | "task:write" | "decision:read" | "decision:answer" | "run:read" | "run:control"
   | "memory:read" | "memory:write" | "message:read" | "message:write"
   | "record:read" | "action:invoke" | "subscribe:project"
-  | "core:read" | "datasource:read" | "datasource:write" | "storage:module"
+  | "core:read" | "context:read" | "storage:module"
   | "worker:read" | "worker:manage" | "dispatch:create" | "dispatch:cancel"     // D-0026：模組使用 Worker 的權限
   | "llm:invoke";                    // W5-B 才會用到
 ```
@@ -231,12 +231,14 @@ stateDiagram-v2
 | 移除 | 安裝者 | 先自動從所有專案拔掉；記錄保留唯讀；rail 上的項目移除 | `module.uninstalled` |
 | 改設定 | 安裝者 | 依 `configSchema` 驗證 | `module.config_changed` |
 
-### 6.5 模組怎麼讀核心能力與資料來源
+### 6.5 模組怎麼讀核心能力與資料來源（D-0028）
 
-- 模組宣告 `requiresCore`、`dataSources` 與權限 `core:read`、`datasource:read`。
-- 讀取只有一個入口：REST `GET /workspaces/{W}/core`、`GET /workspaces/{W}/data-sources`、`GET /workspaces/{W}/workers`；前端是 Host Bridge 的 `host.core`、`host.dataSources`；agent 是 MCP 的 `pactui_get_context`。三者回同一份「核心能力檢視」（第 8.3 節），**不含任何金鑰的值**。
+- 資料來源只有一個，就是工作空間本身：任務、待決、Run、Worker、派工、模組的記錄與設定、rail 都存在裡面，記憶、對話紀錄、產出物這些上下文也是。模組、介面、agent、API 都只是它的檢視，不另存一份當真相；模組自己的快取必須能從資料來源重建。
+- 模組依權限讀取：`task:read`、`record:read` 這類讀資料，`context:read` 讀組好的上下文（`GET /workspaces/{W}/context`），`core:read` 讀核心能力。
+- 核心能力只有一個入口：REST `GET /workspaces/{W}/core`、`GET /workspaces/{W}/workers`；前端是 Host Bridge 的 `host.core`；agent 是 MCP 的 `pactui_get_context`。三者回同一份「核心能力檢視」（第 8.3 節），**不含任何金鑰的值**。
+- 寫入只經過核心的端點或模組宣告的動作，每次寫入都是資料來源裡的一個事件。
 - 交出工作只有一個入口：`POST /workspaces/{W}/dispatches`（第 8.1 節），前端是 `host.dispatch`，agent 是 MCP 的 `pactui_dispatch`。模組不能自己建立 Run，也不能自己建立 Worker（W12-A 時只有拿到 `worker:manage` 的模組可以）。
-- 變更時推 `workspace.core_changed`、`data_source.*`、`worker.*`、`dispatch.*` 事件，工作介面 1 秒內跟著更新，不需要重新整理（原型 `useCoreCapabilities` 的行為改由伺服器事件驅動）。
+- 變更時推 `workspace.core_changed`、`worker.*`、`dispatch.*`、`record.*` 事件，工作介面 1 秒內跟著更新，不需要重新整理（原型 `useCoreCapabilities` 的行為改由伺服器事件驅動）。
 - `requiresCore` 有缺時，工作介面照原型的做法顯示「未設定」與「修改核心能力」按鈕；動作需要該能力時回 `422 core_missing`，`details.missing` 列出缺什麼。
 
 ### 6.6 接上後怎麼呈現與互動（D-0025 第 4、5 條）
@@ -329,7 +331,6 @@ chiayu 的例子：「使用者接上「目標看板」模組，就可以用看�
 | :--- | :--- |
 | `wsp` | Workspace（舊資料的 `team_` 也接受，第 9.1 節） |
 | `llm` | LlmEndpoint |
-| `dsr` | DataSource |
 | `mdi` | ModuleInstallation |
 | `mda` | ModuleAttachment |
 | `wif` | WorkspaceInterface |
@@ -379,16 +380,29 @@ Worker 沿用既有的 `wkr`。
 | `environmentId` | `env_*` \| null | | 本機模型經哪個執行環境連線 |
 | `check` | `{status: "unchecked"\|"ok"\|"error", at: string\|null, error: string\|null, keyPresent: bool}` | 投影欄位，由檢查事件寫入 | |
 
-### 7.5 DataSource（W2-A）
+### 7.5 資料來源（D-0028）
 
-| 欄位 | 型別 | 說明 |
-| :--- | :--- | :--- |
-| `id` | `dsr_*` | |
-| `workspaceId` | `wsp_*` | |
-| `kind` | DataSourceKind | 本版實作 `pactui`（工作空間自己的工作狀態，每個工作空間自動有一個，不可刪）與 `workdir`（指向某個執行環境的目錄）；`git`、`connector`、`http` 只定格式 |
-| `name` | string | |
-| `config` | object | `workdir`：`{environmentId, rootPath}`；`git`：`{url, branch}`；`connector`：`{connectorId}`（M7.5 的 `con_*`）；`http`：`{baseUrl, keyRef}` |
-| `status` | `available` \| `unavailable` \| `unchecked` | |
+每個工作空間只有一個資料來源，不是可以新增或刪除的實體。
+
+| 項目 | 內容 |
+| :--- | :--- |
+| 包含什麼 | 工作空間與其下所有專案的事件（`scope` 為該工作空間或其專案），以及這些事件引用的 blob（附件、產出物、模組套件以外的檔案）。投影表、搜尋索引、模組快取都由它重建 |
+| 資料 | 工作空間、成員、核心能力、LLM 端點、agent 來源、執行環境、Worker、派工、專案、任務、Run、待決、模組安裝與接上、rail、集合與記錄 |
+| 上下文 | 對話紀錄、記憶（M4）、待決的理由、Run 的輸出摘要、驗收證據；`GET /workspaces/{W}/context` 依專案或任務組出給 agent 或模組用的上下文 |
+| 不在裡面的 | 金鑰的值（只存 `secret:<NAME>` 參照）；程式碼 repo 的內容（存成外部參照：`Project.workdir` 記執行環境、路徑與分支，關於它的決定、Run、差異摘要在資料來源裡） |
+| 外部資料 | M7.5 的連接器把外部資料帶進來時，寫成記錄並標明來源；外部系統不算第二個資料來源 |
+| 整包帶走 | 像 Obsidian 的 vault，工作空間可以整包匯出成一個檔案，在另一台伺服器匯入後內容相同（第 8.1 節，P1） |
+
+匯出檔格式 `pactui.workspace-export@1`：
+
+```
+<工作空間名稱>.pactui-workspace.zip
+├── manifest.json        // {format, workspaceId, exportedAt, lastSeq, eventCount, blobCount, sha256}
+├── events.jsonl         // 依 (scope_id, seq) 排序的原始事件，含 upcast 前的 schemaVersion
+└── blobs/<sha256>       // 事件引用的檔案
+```
+
+匯出不含金鑰的值，也不含其他工作空間的任何事件；匯入時目標伺服器若已有相同的工作空間 ID，回 409 `workspace_exists`。
 
 ### 7.6 Module（Org 目錄）、ModuleInstallation、ModuleAttachment
 
@@ -413,7 +427,6 @@ Worker 沿用既有的 `wkr`。
 | `moduleId`, `version` | string, int | |
 | `status` | `enabled` \| `disabled` | |
 | `grantedCapabilities` | Capability[] | 使用者核准的權限；必須涵蓋 manifest 的 `capabilities` |
-| `dataSourceBindings` | `{kind, dataSourceId}[]` | manifest 宣告的資料來源接到哪一個 |
 | `config` | object | 依 `configSchema` 驗證 |
 | `installedBy` | Actor | |
 
@@ -512,7 +525,6 @@ Worker 沿用既有的 `wkr`。
   "modules": [{ "id": "pactui.sop", "minVersion": 1, "config": {}, "attachToNewProjects": true }],
   "rail": [{ "moduleId": "pactui.sop", "interfaceId": "main" }],
   "core": { "llm": { "provider": "anthropic", "model": "", "keyRefName": "ANTHROPIC" }, "agents": ["claude-agent-acp"], "runtime": "local" },
-  "dataSources": [{ "kind": "workdir", "name": "主要程式碼" }],
   "projects": [{ "name": "", "goal": "" }]
 }
 ```
@@ -568,7 +580,6 @@ erDiagram
 | 成員 | `POST /workspaces/{W}/members` | 含在 Workspace | `PATCH .../members/{userId}` | `DELETE .../members/{userId}`；最後一位 owner 回 422 |
 | CoreCapabilities | 隨工作空間建立（全部 null） | `GET /workspaces/{W}/core` | `PUT /workspaces/{W}/core` → `workspace.core_changed` | 欄位設 null |
 | LlmEndpoint | `POST /workspaces/{W}/llm-endpoints` | `GET` 清單與單筆 | `PATCH /llm-endpoints/{id}` | `DELETE` → `llm_endpoint.removed`；被核心能力引用時回 422 `in_use` |
-| DataSource | `POST /workspaces/{W}/data-sources` | `GET` | `PATCH /data-sources/{id}` | `DELETE`；`pactui` 種類不可刪，被模組綁定時回 422 `in_use` |
 | AgentSource、執行環境 | 現有端點改路徑 | 同 | 同 | 同；被核心能力引用時回 422 `in_use` |
 | Worker | `POST /workspaces/{W}/workers` → `worker.created` | `GET /workspaces/{W}/workers`、`/workers/{id}` | `PATCH /workers/{id}`；`POST /workers/{id}/rebind` → `worker.rebound` | `POST /workers/{id}/retire` → `worker.retired`；預設執行者不可退役；佇列中還有派工時回 422 `in_use` |
 | Dispatch | `POST /workspaces/{W}/dispatches` → `dispatch.queued` | `GET /workspaces/{W}/dispatches`、`/projects/{P}/dispatches`、`/dispatches/{id}` | `PATCH /dispatches/{id}`（只限 `queued`：`notBefore`、`workerId`、`input`） | `POST /dispatches/{id}/cancel` → `dispatch.cancelled`；已開始的回 409 `dispatch_started` |
@@ -586,7 +597,7 @@ erDiagram
 | :--- | :--- | :--- |
 | 工作空間 | `workspace.created`、`workspace.updated`、`workspace.archived`、`workspace.reopened`、`workspace.member_added`、`workspace.member_role_changed`、`workspace.member_removed`、`workspace.settings_changed`、`workspace.core_changed` | `core_changed`：`{from, to}`（只有參照） |
 | LLM | `llm_endpoint.created`、`llm_endpoint.updated`、`llm_endpoint.removed`、`llm_endpoint.checked` | `checked`：`{status, error, keyPresent}`，不含金鑰 |
-| 資料來源 | `data_source.created`、`data_source.updated`、`data_source.removed`、`data_source.checked` | |
+| 匯出入 | `workspace.exported`、`workspace.imported` | `exported`：`{lastSeq, sha256}`；`imported`：`{sourceServer, lastSeq}` |
 | 模組（Org scope） | `module.published` | `{moduleId, version, sha256, author}` |
 | 模組（工作空間 scope） | `module.installed`、`module.upgraded`、`module.enabled`、`module.disabled`、`module.config_changed`、`module.uninstalled` | `installed`：`{moduleId, version, grantedCapabilities}` |
 | 模組（專案 scope） | `module.attached`、`module.detached` | |
@@ -600,7 +611,7 @@ erDiagram
 
 SQLite 加一次遷移（`user_version` +1）：
 
-- 新表：`workspaces`、`workspace_members`、`llm_endpoints`、`data_sources`、`modules`（`(id, version)` 主鍵）、`module_installations`、`module_attachments`、`workspace_interfaces`、`collections`、`records`（索引 `(collection_id, scope_id, seq)`）、`workers`、`dispatches`（索引 `(worker_id, status, queued_at)`）。
+- 新表：`workspaces`、`workspace_members`、`llm_endpoints`、`modules`（`(id, version)` 主鍵）、`module_installations`、`module_attachments`、`workspace_interfaces`、`collections`、`records`（索引 `(collection_id, scope_id, seq)`）、`workers`、`dispatches`（索引 `(worker_id, status, queued_at)`）。
 - 改欄位：`projects`、`runners`、`environments`、`agent_sources` 的 `team_id` → `workspace_id`。投影表都可以重建，所以做法是丟掉舊投影表、建新表、跑 `rebuild-projections`。
 - `events` 表不改任何一列。
 - 模組套件檔存在 `blobs`。
@@ -614,7 +625,7 @@ SQLite 加一次遷移（`user_version` +1）：
 | 方法 | 路徑 | 說明 | 權限 |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/workspaces` | 我所屬的工作空間；`?status=active,archived` | 登入 |
-| `POST` | `/workspaces` | `{name, description?, icon?, templateId?}`；建立者為 owner；自動建立 `pactui` 資料來源並安裝內建模組 | 登入 |
+| `POST` | `/workspaces` | `{name, description?, icon?, templateId?}`；建立者為 owner；自動安裝內建模組、建立預設執行者 | 登入 |
 | `GET`／`PATCH` | `/workspaces/{W}` | | 成員／maintainer |
 | `POST` | `/workspaces/{W}/archive`、`/reopen` | | owner |
 | `POST`／`PATCH`／`DELETE` | `/workspaces/{W}/members[/{userId}]` | | owner |
@@ -623,9 +634,9 @@ SQLite 加一次遷移（`user_version` +1）：
 | `GET`／`PATCH`／`DELETE` | `/llm-endpoints/{id}` | | |
 | `POST` | `/llm-endpoints/{id}/check` | 送一個最小請求，回 `{status, latencyMs, error, keyPresent}` | maintainer |
 | `POST` | `/llm-endpoints/{id}/complete` | W5-B 才實作：`{messages, maxTokens?}` → `{text, usage}` | 模組需 `llm:invoke` |
-| `GET`／`POST` | `/workspaces/{W}/data-sources` | | |
-| `GET`／`PATCH`／`DELETE` | `/data-sources/{id}` | | |
-| `POST` | `/data-sources/{id}/check` | | |
+| `GET` | `/workspaces/{W}/context` | `?projectId=&taskId=`；組好的上下文，形狀同 MCP `pactui_get_context` | 成員（模組需 `context:read`） |
+| `POST` | `/workspaces/{W}/export` | 產生匯出檔（第 7.5 節），完成後推 `workspace.exported`，回下載位置；P1 | owner |
+| `POST` | `/workspaces/import` | 上傳匯出檔，建立同 ID 的工作空間；P1 | Org admin（Personal：本人） |
 | `GET`／`POST` | `/workspaces/{W}/agent-sources`、`/runners/pairing-codes`、`/runners`、`/environments` | 原 `/teams/{T}/...`，舊路徑保留一版作別名 | 同現況 |
 | `GET`／`POST` | `/workspaces/{W}/workers` | `?projectId=&status=`；建立：`{name, responsibility?, binding, projectId?}` | 成員／maintainer（模組需 `worker:read`／`worker:manage`） |
 | `GET`／`PATCH` | `/workers/{id}` | | 同上 |
@@ -637,7 +648,7 @@ SQLite 加一次遷移（`user_version` +1）：
 | `GET` | `/modules` | Org 目錄；`?origin=builtin,uploaded` | 登入 |
 | `GET` | `/modules/{moduleId}/versions/{version}` | manifest | 登入 |
 | `POST` | `/modules` | 上傳套件（multipart）；agent 經 MCP 發布時改為開 Decision | Org admin（Personal：本人） |
-| `GET`／`POST` | `/workspaces/{W}/modules` | 安裝：`{moduleId, version, grantedCapabilities, dataSourceBindings?, config?}` | maintainer |
+| `GET`／`POST` | `/workspaces/{W}/modules` | 安裝：`{moduleId, version, grantedCapabilities, config?}` | maintainer |
 | `PATCH`／`DELETE` | `/workspaces/{W}/modules/{moduleId}` | `{version?, status?, config?, grantedCapabilities?}` | maintainer |
 | `GET`／`POST` | `/projects/{P}/modules` | 接上：`{moduleId, config?}`；模組必須已安裝在該專案的工作空間 | 專案 lead 以上 |
 | `PATCH`／`DELETE` | `/projects/{P}/modules/{moduleId}` | 拔掉 | 專案 lead 以上 |
@@ -721,14 +732,14 @@ POST /api/v1/workspaces/wsp_01JFZ7.../dispatches
 ### 8.4 即時訂閱（WebSocket）
 
 - 訂閱的 scope 新增 `workspace`；切換工作空間時改訂新的 scope。
-- 工作介面要知道的變更都以事件推送：`workspace.core_changed`、`llm_endpoint.*`、`data_source.*`、`worker.*`、`dispatch.*`、`module.*`、`interface.*`、`record.*`。
+- 工作介面要知道的變更都以事件推送：`workspace.core_changed`、`llm_endpoint.*`、`worker.*`、`dispatch.*`、`module.*`、`interface.*`、`record.*`。
 - 訊息格式不變（[04](04-protocols.md)）。
 
 ### 8.5 MCP（agent 端）
 
 | 工具 | 改動 |
 | :--- | :--- |
-| `pactui_get_context` | 回應加上 `workspace: {id, name}`、`core`（同 8.3，不含金鑰）、`modules`（專案已接上的模組與版本）、`dataSources`（名稱與種類） |
+| `pactui_get_context` | 回應加上 `workspace: {id, name}`、`core`（同 8.3，不含金鑰）、`modules`（專案已接上的模組與版本）、`workdir`（外部參照：執行環境、路徑、分支） |
 | `pactui_list_workers`、`pactui_dispatch`、`pactui_get_dispatch` | 新增（D-0026）；agent 也能把工作交給其他 Worker，交出的派工 `origin.kind` 為 `agent` 並記下 Run |
 | `pactui_list_records` | 新增；讀專案或工作空間的集合，需模組已接上 |
 | `<moduleId>.<action>` | 新增；接上的模組中 `exposeTo` 含 `agent` 的動作，以工具出現；拔掉後 1 秒內消失並送 `list_changed` |
@@ -742,7 +753,7 @@ Run token 與外部 session token 只看得到自己專案接上的模組。
 host.context;                      // { orgId, workspaceId, projectId?, stage? }
 host.core.get();                   // 8.3 的核心能力檢視
 host.core.onChange(cb);
-host.dataSources.list();           // 只列安裝時綁定的
+host.context.get({ taskId });      // 組好的上下文（需 context:read）
 host.workers.list();               // 核心的 Worker 清單（需 worker:read）
 host.workers.onChange(cb);
 host.dispatch.create({ projectId, workerId, taskId, input, notBefore });   // 需 dispatch:create
@@ -759,7 +770,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 
 ### 8.7 SDK（`@pactui/sdk`）
 
-新增命名空間：`client.workspaces`、`client.core`、`client.workers`、`client.dispatches`、`client.llmEndpoints`、`client.dataSources`、`client.modules`（目錄、安裝、接上）、`client.interfaces`、`client.records`、`client.actions`。`client.teams` 保留一版，內部轉呼叫 `client.workspaces`。
+新增命名空間：`client.workspaces`、`client.core`、`client.workers`、`client.dispatches`、`client.llmEndpoints`、`client.context`、`client.modules`（目錄、安裝、接上）、`client.interfaces`、`client.records`、`client.actions`。`client.teams` 保留一版，內部轉呼叫 `client.workspaces`。
 
 ### 8.8 新增的錯誤碼
 
@@ -773,7 +784,8 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 | 409 | `dispatch_started` | 取消或修改已開始的派工 |
 | 409 | `task_already_assigned` | 任務已有另一位 Worker 的派工在跑（F-07 AC-4） |
 | 422 | `worker_unavailable` | 派給 `retired` 的 Worker，或其 agent 來源不可用 |
-| 422 | `in_use` | 刪除仍被引用的 LLM 端點、資料來源、agent 來源、執行環境 |
+| 409 | `workspace_exists` | 匯入的工作空間 ID 已存在 |
+| 422 | `in_use` | 刪除仍被引用的 LLM 端點、agent 來源、執行環境 |
 
 ## 9. 遷移
 
@@ -781,7 +793,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 
 - 不改寫事件表。事件讀出時經 upcaster 轉換：`team.*` 讀成 `workspace.*`；`scope.kind: "team"` 讀成 `"workspace"`；payload 的 `teamId` 讀成 `workspaceId`；`project.workspace_bound` 讀成 `project.workdir_bound`；`project.module_installed`／`removed` 讀成 `module.attached`／`detached`。
 - 既有 ID 不換：`idSchema("workspace")` 同時接受 `wsp_` 與舊的 `team_`，新建的才用 `wsp_`。
-- 投影表丟掉重建（第 7.14 節）；每個遷移後的工作空間補一個 `pactui` 資料來源、補內建模組安裝、補一位預設執行者（綁定該工作空間第一個可用的 agent 來源，沒有時綁定留空並在核心能力檢視列為缺少）。補的這些寫成新事件，actor 為 `system`，`causationId` 指向原本的 `team.created`。
+- 投影表丟掉重建（第 7.14 節）；每個遷移後的工作空間補內建模組安裝、補一位預設執行者（綁定該工作空間第一個可用的 agent 來源，沒有時綁定留空並在核心能力檢視列為缺少）。補的這些寫成新事件，actor 為 `system`，`causationId` 指向原本的 `team.created`。
 - `/teams/...` 端點與 `client.teams` 保留一版，回應形狀照舊，內部讀工作空間。
 
 ### 9.2 Project 的 `workspace` 改名（W4）
@@ -811,12 +823,12 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 
 | sop/03 的缺口 | 處理 |
 | :--- | :--- |
-| 伺服器資料模型沒有工作空間 | 第七節、第 9.1 節（依 W1） |
-| 範圍模型是 Org → Team → Project，工作空間和 Team 的關係沒定 | W1；第五節 |
+| 伺服器資料模型沒有工作空間 | 第七節、第 9.1 節（D-0027） |
+| 範圍模型是 Org → Team → Project，工作空間和 Team 的關係沒定 | D-0027：工作空間取代 Team；第五節 |
 | agent 來源與 Runner 有兩份 | 第 7.3 節：核心能力只存參照，資源屬於工作空間，只剩一份 |
 | LLM API 沒有對應的伺服器功能 | 第 7.4 節 LLM 端點與連線檢查；實際呼叫看 W5 |
 | 只有「流程」讀核心能力 | 第 6.5 節：所有模組經同一個核心能力檢視讀取；第 6.7 節列出各內建模組需要哪些 |
-| 「工作空間」一詞和 D-0021 的工作區、`workspace.prepare` 撞名 | W4；第 9.2 節 |
+| 「工作空間」一詞和 D-0021 的工作區、`workspace.prepare` 撞名 | D-0029（W4）；第 9.2 節 |
 | 範本沒做 | W9；第 7.9 節格式 |
 | 工作模式與 agent 編組沒有位置 | 工作模式＝模組的 `harness` 層（第 6.2 節），經「接上專案」組合；agent 編組依 D-0026 改為核心能力，本版做 W10 決定的範圍（第 7.6a、7.6b 節），編組畫面在「worker團隊」模組（W12） |
 | 手機版底部分頁依工作介面順序 | 改讀伺服器上的 rail 順序；行為不變 |
@@ -827,16 +839,17 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 
 | # | 項目 | 內容 | 依賴 | 優先度 |
 | :--- | :--- | :--- | :--- | :--- |
-| WP1 | 協定 | `packages/protocol`：新 ID、實體 schema、事件、upcaster、錯誤碼、ModuleManifest schema | W1、W4 拍板 | P0 |
+| WP1 | 協定 | `packages/protocol`：新 ID、實體 schema、事件、upcaster、錯誤碼、ModuleManifest schema | D-0027、D-0029 | P0 |
 | WP2 | 儲存與投影 | SQLite 遷移、投影表、reducer、`rebuild-projections` 通過 | WP1 | P0 |
-| WP3 | 工作空間與核心能力 API | 工作空間、成員、核心能力、LLM 端點（含檢查）、資料來源（`pactui`、`workdir`）、資源路徑改名、SDK | WP2 | P0 |
+| WP3 | 工作空間與核心能力 API | 工作空間、成員、核心能力、LLM 端點（含檢查）、上下文端點、資源路徑改名、SDK | WP2 | P0 |
 | WP10 | Worker 與派工 | Worker 登錄、預設執行者、派工佇列與排程、Run 建立改經派工、MCP 與 Host Bridge 的 Worker 介面 | WP3 | P0（W10-A 時） |
 | WP4 | 共享集合與動作最小版 | 集合註冊、schema 驗證、動作呼叫、記錄讀取與增量 | WP2 | P0（W6-A 時） |
 | WP5 | 模組目錄、安裝、接上與 rail | 內建模組登錄、安裝與接上端點、rail 端點、權限檢查、`tools/list` 熱更新 | WP3、WP4 | P0 |
 | WP6 | Web 改接真實資料 | 切換鈕、rail、設定頁、流程頁改讀伺服器；瀏覽器資料匯入；移除 mock | WP3、WP5 | P0 |
 | WP7 | MCP 與 Host Bridge | `get_context` 擴充、記錄與動作工具、Host Bridge 的 `core`、`records`、`actions` | WP4、WP5 | P1 |
+| WP11 | 工作空間匯出與匯入 | 匯出檔、匯入、匯入後重建投影 | WP2 | P1 |
 | WP8 | 模組開發與打包 | `pactui module init/check/pack`、上傳端點、MCP 打包工具、agent 發布的核准 Decision | WP5 | P1 |
-| WP9 | 文件 | 拍板後新增決策紀錄、改 concept/02、03，spec/02、03、04、06、08，sdk/scope、resources、ui、mcp，D-0021 改稱 | 第三節拍板 | P0 |
+| WP9 | 文件 | 依 D-0025 至 D-0029 改 concept/02、03，spec/02、03、04、06、08，sdk/scope、resources、ui、mcp，D-0021 改稱 | D-0025 至 D-0029 | P0 |
 
 順序：WP1 → WP2 → WP3 與 WP4 可並行 → WP10 → WP5 → WP6；WP7、WP8 在 WP5 之後；「目標看板」範例模組在 WP8 之後用上傳流程做，作為 V-11 與 E2E-12 的素材；WP9 隨各項完成更新。
 
@@ -845,7 +858,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 - 上傳模組的沙盒 iframe 與 Host Bridge 權限代理（F-28 P2）；本版的上傳模組只能帶 `collections`、`actions` 與 harness 層，不帶前端 view。
 - 範本的畫面、匯入匯出（W9-A 時）。
 - LLM 統一呼叫（W5-A 時）、串流、用量計費。
-- `git`、`connector`、`http` 三種資料來源的實作。
+- 外部資料經連接器寫進資料來源（M7.5）。
 - Worker 的個人記憶、範本繼承、指揮者權限，以及記憶池、白板、懸賞、租約（M4）。
 - 每位使用者自己的 rail 排序。
 
@@ -853,7 +866,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 
 | # | 條件 |
 | :--- | :--- |
-| V-01 | 隔離：建立工作空間 A、B，使用者只屬於 B。A 的工作空間、專案、任務、LLM 端點、資料來源、模組安裝、rail、記錄，用 B 的身分呼叫任何讀寫端點都回 404；A 專案的 Run token 讀不到 B，也讀不到 A 的其他專案 |
+| V-01 | 隔離：建立工作空間 A、B，使用者只屬於 B。A 的工作空間、專案、任務、LLM 端點、上下文、模組安裝、rail、記錄，用 B 的身分呼叫任何讀寫端點都回 404；A 專案的 Run token 讀不到 B，也讀不到 A 的其他專案 |
 | V-02 | CRUD：第 7.12 節每個實體都能新增、讀取、修改、刪除；過期的 `If-Match` 回 409；每次寫入都追加事件；重建投影後與線上投影逐列相同（延伸 F-01 AC-4） |
 | V-03 | 伺服器遷移：以 `2992c86` 與 `seed-dev` 產生的資料庫升級後，每個 Team 都以同一個 ID 出現為工作空間；專案、任務、Run、待決的筆數不變；`events` 表內容的雜湊值升級前後相同；`/teams/...` 舊端點仍回原形狀 |
 | V-04 | 瀏覽器匯入：放入原型的三個示範工作空間後登入，接伺服器的那一個的 rail 與核心能力併入；另兩個列出可勾選；不產生任何示範任務；重新整理後不再詢問 |
@@ -867,6 +880,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 | V-12 | `pnpm typecheck`、`pnpm test`、`pnpm build`、`lint:tokens` 全部通過 |
 | V-13 | 派工：新工作空間自動有一位預設執行者；不指定 Worker 的派工進入它的佇列；同一位 Worker 的派工依先後一次執行一個；`notBefore` 未到不開始；取消未開始的派工成功，取消已開始的回 409；同一任務同時只有一筆派工在跑 |
 | V-14 | 解耦：「目標看板」在沒有接上「worker團隊」時可以派工；接上後不更新看板版本就能改派給指定的 Worker；拔掉「worker團隊」後已建立的 Worker 與排隊中的派工都不受影響 |
+| V-15 | 真相來源：刪掉所有投影表、搜尋索引與模組快取後重建，每個工作介面的畫面和刪除前相同；工作空間匯出後匯入另一台空的伺服器，投影逐列相同，匯出檔裡找不到金鑰的值與其他工作空間的事件 |
 
 端到端情境 **E2E-11 工作空間與模組熱插拔**：
 
