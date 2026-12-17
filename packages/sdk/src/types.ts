@@ -17,6 +17,9 @@ import type {
   CreateProjectRequest,
   CreateTaskRequest,
   CreateTeamRequest,
+  CreateTokenRequest,
+  CreateTokenResponse,
+  TokenInfo,
   ErrorCode,
   LoginRequest,
   MeResponse,
@@ -45,6 +48,13 @@ export interface PactClient {
   login(req: LoginRequest): Promise<SessionResponse>;
   logout(): Promise<void>;
   me(): Promise<MeResponse>;
+
+  /** Personal access tokens for scripts and CLI (F-03 AC-6). The secret is only in the create response. */
+  tokens: {
+    create(req: CreateTokenRequest): Promise<CreateTokenResponse>;
+    list(): Promise<Page<TokenInfo>>;
+    revoke(tokenId: string): Promise<void>;
+  };
 
   teams: {
     list(): Promise<Page<Team>>;

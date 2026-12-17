@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { idSchema } from "./ids.js";
 import { Actor, Edition, IsoDateTime, OrgRole, Scope, TeamRole } from "./common.js";
-import { AcceptanceCriterion, Assignee, Workspace } from "./entities.js";
+import { AcceptanceCriterion, Assignee, BlockerRef, Workspace } from "./entities.js";
 import { TaskStatus } from "./task-transitions.js";
 import {
   AcpSourceConfig,
@@ -70,6 +70,7 @@ export const EventSchemas = {
     parentId: idSchema("task").nullable(),
     labels: z.array(z.string()),
     rank: z.string(),
+    blockedBy: z.array(BlockerRef).optional(),
   }),
   "task.updated": z.object({
     taskId: idSchema("task"),
@@ -78,6 +79,7 @@ export const EventSchemas = {
     labels: z.array(z.string()).optional(),
     acceptanceCriteria: z.array(AcceptanceCriterion).optional(),
     rank: z.string().optional(),
+    blockedBy: z.array(BlockerRef).optional(),
   }),
   "task.assigned": z.object({ taskId: idSchema("task"), assignee: Assignee }),
   "task.unassigned": z.object({ taskId: idSchema("task") }),

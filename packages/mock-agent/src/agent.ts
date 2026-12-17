@@ -21,7 +21,9 @@ export type MockStep =
   | { type: "read"; path: string }
   /** pactui_update_task on the task from pactui_get_context (skipped when there is none). */
   | { type: "update_task"; status?: string; note?: string }
-  | { type: "terminal"; command: string; args?: string[] };
+  | { type: "terminal"; command: string; args?: string[] }
+  /** Send one recorded `session/update` verbatim (ACP record/replay tests, F-19 AC-5). */
+  | { type: "raw"; update: Record<string, unknown> };
 
 export interface MockScript {
   steps: MockStep[];
@@ -132,6 +134,9 @@ export function createMockAgent(script: MockScript = DEFAULT_SCRIPT, log: (msg: 
           break;
         case "plan":
           await update({ sessionUpdate: "plan", entries: step.entries });
+          break;
+        case "raw":
+          await update(step.update);
           break;
         case "delay":
           await sleep(step.ms, signal);

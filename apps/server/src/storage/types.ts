@@ -99,6 +99,8 @@ export interface ProjectionStore {
   putTask(task: Task): Promise<void>;
   listTasks(projectId: string, filter: TaskFilter, page: PageRequest): Promise<PageResult<Task>>;
   maxTaskNumber(projectId: string): Promise<number>;
+  /** Tasks of a project whose blockedBy contains this reference (F-07 AC-5). */
+  listTasksBlockedBy(projectId: string, ref: { kind: "task" | "decision"; id: string }): Promise<Task[]>;
   /** Highest rank in a board column, null when the column is empty. */
   maxRank(projectId: string, status: TaskStatus): Promise<string | null>;
 
@@ -119,6 +121,9 @@ export interface ProjectionStore {
   putDecision(decision: Decision): Promise<void>;
   /** Oldest first (F-09 AC-6). */
   listDecisions(projectId: string, filter: { status?: DecisionStatus[] | undefined; runId?: string | undefined }, page: PageRequest): Promise<PageResult<Decision>>;
+
+  /** Open decisions in any project whose expiresAt is at or before `now` (F-09 AC-5). */
+  listExpiredDecisions(now: string): Promise<Decision[]>;
 
   addToolAllowance(projectId: string, toolKey: string, workerId: string | null): Promise<void>;
   /** True when allowed for the whole project or for this worker. */
@@ -172,6 +177,9 @@ export interface AuthStore {
   findTokenByHash(tokenHash: string): Promise<AccessTokenRecord | null>;
   touchToken(id: string, lastUsedAt: string, expiresAt: string | null): Promise<void>;
   revokeToken(id: string, at: string): Promise<void>;
+  /** A user's tokens of one kind, newest first (hash never returned). */
+  listTokens(userId: string, kind: AccessTokenRecord["kind"]): Promise<AccessTokenRecord[]>;
+  getToken(id: string): Promise<AccessTokenRecord | null>;
 
   /* ----- M2 credentials (hashes only) ----- */
   insertPairingCode(rec: PairingCodeRecord): Promise<void>;

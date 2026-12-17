@@ -223,6 +223,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
       labels: ["follow-up"],
       rank: rankBetween(todoRanks.at(-1) ?? null, null),
       blockedBy: [],
+      subtasks: { done: 0, total: 0 },
       createdAt: nowIso(),
       updatedAt: nowIso(),
       version: 0,
@@ -279,6 +280,16 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
 
     async logout() {
       await wait();
+    },
+
+    tokens: {
+      async create() {
+        throw err(422, "validation_failed", "tokens are not available in mock mode");
+      },
+      async list() {
+        return { items: [], nextCursor: null };
+      },
+      async revoke() {},
     },
 
     async me(): Promise<MeResponse> {
@@ -417,6 +428,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
           labels: req.labels ?? [],
           rank: rankBetween(ranks.at(-1) ?? null, null),
           blockedBy: [],
+          subtasks: { done: 0, total: 0 },
           createdAt: nowIso(),
           updatedAt: nowIso(),
           version: 0,

@@ -26,6 +26,8 @@ import { AppError, conflict, forbidden, notFound } from "../errors.js";
 import type { ProjectionStore } from "../storage/types.js";
 import { actorOf, requireProject, requireProjectFor, requireTaskFor, requireTeam, type Caller } from "./access.js";
 import type { CommandContext, Core } from "./core.js";
+import { validateWorkspace } from "./validate.js";
+import { releaseBlockers, validateBlockers } from "./blockers.js";
 
 /** Write preconditions shared by modifying requests (spec/03 §1). */
 export interface WriteOpts {
@@ -210,7 +212,10 @@ export class Services {
       const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_project");
       const scope = { kind: "project", id: projectId } as const;
       await ctx.emit(scope, "project.created", { teamId: team.id, name: req.name, goal: req.goal }, { expectedSeq: 0 });
-      if (req.workspace) await ctx.emit(scope, "project.workspace_bound", { workspace: req.workspace });
+      if (req.workspace) {
+        const workspace = await validateWorkspace(ctx.tx.projections, team.id, req.workspace);
+        await ctx.emit(scope, "project.workspace_bound", { workspace });
+      }
       await ctx.emit({ kind: "team", id: team.id }, "team.project_listed", { projectId, name: req.name });
       return load(ctx.tx.projections.getProject(projectId), "project");
     });
@@ -283,6 +288,7 @@ export class Services {
         }
       }
       if (req.assignee) await this.validateAssignee(ctx, project.teamId, req.assignee);
+      const blockedBy = await validateBlockers(store, project.id, taskId, req.blockedBy);
       const number = (await store.maxTaskNumber(project.id)) + 1;
       const rank = rankBetween(await store.maxRank(project.id, req.status), null);
       const acceptanceCriteria: AcceptanceCriterion[] = req.acceptanceCriteria.map((c, i) => ({
@@ -304,6 +310,7 @@ export class Services {
           parentId: req.parentId,
           labels: req.labels,
           rank,
+          ...(blockedBy.length ? { blockedBy } : {}),
         },
         { expectedSeq: opts.expectedSeq, correlationId: taskId },
       );
@@ -329,6 +336,9 @@ export class Services {
       if (req.rank !== undefined && req.rank !== task.rank) {
         checkRank(req.rank);
         changes.rank = req.rank;
+      }
+      if (req.blockedBy !== undefined && JSON.stringify(req.blockedBy) !== JSON.stringify(task.blockedBy)) {
+        changes.blockedBy = await validateBlockers(ctx.tx.projections, task.projectId, task.id, req.blockedBy);
       }
       if (Object.keys(changes).length === 0) return task;
       await ctx.emit(
@@ -373,6 +383,7 @@ export class Services {
         { expectedSeq: opts.expectedSeq, correlationId: task.id },
       );
       if (rank !== task.rank) await ctx.emit(scope, "task.updated", { taskId: task.id, rank }, { correlationId: task.id });
+      if (req.to === "done") await releaseBlockers(ctx, task.projectId, { kind: "task", id: task.id });
       return load(ctx.tx.projections.getTask(task.id), "task");
     });
     return result;

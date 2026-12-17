@@ -162,11 +162,14 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
         parentId: e.payload.parentId,
         labels: e.payload.labels,
         rank: e.payload.rank,
-        blockedBy: [],
+        blockedBy: e.payload.blockedBy ?? [],
+        subtasks: { done: 0, total: 0 },
         createdAt: at,
         ...meta,
       };
-      return store.putTask(task);
+      await store.putTask(task);
+      if (task.parentId) await adjustSubtasks(store, task.parentId, task.status === "done" ? 1 : 0, task.status === "cancelled" ? 0 : 1);
+      return;
     }
     case "task.updated": {
       const t = await must(store.getTask(e.payload.taskId), e);
@@ -184,7 +187,14 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
     }
     case "task.status_changed": {
       const t = await must(store.getTask(e.payload.taskId), e);
-      return store.putTask({ ...t, status: e.payload.to, ...meta });
+      await store.putTask({ ...t, status: e.payload.to, ...meta });
+      if (t.parentId) {
+        const { from, to } = e.payload;
+        const done = (to === "done" ? 1 : 0) - (from === "done" ? 1 : 0);
+        const total = (to === "cancelled" ? -1 : 0) + (from === "cancelled" ? 1 : 0);
+        if (done || total) await adjustSubtasks(store, t.parentId, done, total);
+      }
+      return;
     }
     case "task.criterion_met": {
       const t = await must(store.getTask(e.payload.taskId), e);
@@ -479,6 +489,14 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
 }
 
 type ToolCallEntry = Extract<TranscriptEntry, { kind: "tool_call" }>;
+
+/** Derived parent progress (F-07 AC-3); leaves the parent's version and updatedAt alone. */
+async function adjustSubtasks(store: ProjectionStore, parentId: string, done: number, total: number) {
+  const parent = await store.getTask(parentId);
+  if (!parent) return;
+  const cur = parent.subtasks ?? { done: 0, total: 0 };
+  await store.putTask({ ...parent, subtasks: { done: Math.max(0, cur.done + done), total: Math.max(0, cur.total + total) } });
+}
 
 const toolKey = (sessionId: string, toolCallId: string) => `tc:${sessionId}:${toolCallId}`;
 

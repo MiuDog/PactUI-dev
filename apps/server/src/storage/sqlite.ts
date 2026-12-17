@@ -405,6 +405,17 @@ class SqliteProjectionStore implements ProjectionStore {
       .all(...params, page.limit + 1) as { id: string; rank: string; data: string }[];
     return this.toPage(rows, page.limit, (r) => [r.rank, r.id]);
   }
+  async listTasksBlockedBy(projectId: string, ref: { kind: "task" | "decision"; id: string }) {
+    const rows = this.db
+      .prepare(
+        `SELECT data FROM tasks WHERE project_id = ? AND EXISTS (
+           SELECT 1 FROM json_each(tasks.data, '$.blockedBy') b
+           WHERE json_extract(b.value, '$.kind') = ? AND json_extract(b.value, '$.id') = ?)
+         ORDER BY rank, id`,
+      )
+      .all(projectId, ref.kind, ref.id) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Task);
+  }
   async maxTaskNumber(projectId: string) {
     const r = this.db.prepare("SELECT MAX(number) AS n FROM tasks WHERE project_id = ?").get(projectId) as { n: number | null };
     return r.n ?? 0;
@@ -513,6 +524,16 @@ class SqliteProjectionStore implements ProjectionStore {
     return this.toPage(rows, page.limit, (r) => r.id);
   }
 
+  async listExpiredDecisions(now: string) {
+    const rows = this.db
+      .prepare(
+        `SELECT data FROM decisions WHERE status = 'open' AND json_extract(data, '$.expiresAt') IS NOT NULL
+           AND json_extract(data, '$.expiresAt') <= ? ORDER BY id`,
+      )
+      .all(now) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Decision);
+  }
+
   async addToolAllowance(projectId: string, toolKey: string, workerId: string | null) {
     this.db
       .prepare("INSERT OR IGNORE INTO tool_allowances (project_id, tool_key, worker_id) VALUES (?, ?, ?)")
@@ -609,6 +630,19 @@ interface TokenRow {
   revoked_at: string | null;
 }
 
+function tokenRow(r: TokenRow): AccessTokenRecord {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    kind: r.kind,
+    name: r.name,
+    createdAt: r.created_at,
+    expiresAt: r.expires_at,
+    lastUsedAt: r.last_used_at,
+    revokedAt: r.revoked_at,
+  };
+}
+
 class SqliteAuthStore implements AuthStore {
   constructor(private readonly db: DB) {}
 
@@ -632,17 +666,15 @@ class SqliteAuthStore implements AuthStore {
   }
   async findTokenByHash(hash: string): Promise<AccessTokenRecord | null> {
     const r = this.db.prepare("SELECT * FROM access_tokens WHERE token_hash = ?").get(hash) as TokenRow | undefined;
-    if (!r) return null;
-    return {
-      id: r.id,
-      userId: r.user_id,
-      kind: r.kind,
-      name: r.name,
-      createdAt: r.created_at,
-      expiresAt: r.expires_at,
-      lastUsedAt: r.last_used_at,
-      revokedAt: r.revoked_at,
-    };
+    return r ? tokenRow(r) : null;
+  }
+  async getToken(id: string): Promise<AccessTokenRecord | null> {
+    const r = this.db.prepare("SELECT * FROM access_tokens WHERE id = ?").get(id) as TokenRow | undefined;
+    return r ? tokenRow(r) : null;
+  }
+  async listTokens(userId: string, kind: AccessTokenRecord["kind"]): Promise<AccessTokenRecord[]> {
+    const rows = this.db.prepare("SELECT * FROM access_tokens WHERE user_id = ? AND kind = ? ORDER BY id DESC").all(userId, kind) as TokenRow[];
+    return rows.map(tokenRow);
   }
   async touchToken(id: string, lastUsedAt: string, expiresAt: string | null) {
     this.db.prepare("UPDATE access_tokens SET last_used_at = ?, expires_at = ? WHERE id = ?").run(lastUsedAt, expiresAt, id);

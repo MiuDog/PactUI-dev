@@ -94,6 +94,12 @@ export function createPactClient(options: PactClientOptions): PactClient {
     logout: () => request("POST", "/auth/logout"),
     me: () => request("GET", "/me"),
 
+    tokens: {
+      create: (req) => request("POST", "/tokens", { body: req }),
+      list: () => request("GET", "/tokens"),
+      revoke: (tokenId) => request("DELETE", `/tokens/${enc(tokenId)}`),
+    },
+
     teams: {
       list: () => request("GET", "/teams"),
       create: (req) => request("POST", "/teams", { body: req }),

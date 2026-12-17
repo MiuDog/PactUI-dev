@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { idSchema } from "./ids.js";
 import { DeploymentProfile, Edition, TeamRole } from "./common.js";
-import { AcceptanceCriterion, Assignee, Org, Project, Task, Team, User, Workspace } from "./entities.js";
+import { AcceptanceCriterion, Assignee, BlockerRef, Org, Project, Task, Team, User, Workspace } from "./entities.js";
 import { TaskStatus } from "./task-transitions.js";
 import {
   AcpSourceConfig,
@@ -99,6 +99,25 @@ export type LoginRequest = z.infer<typeof LoginRequest>;
 export const SessionResponse = z.object({ token: z.string(), user: User });
 export type SessionResponse = z.infer<typeof SessionResponse>;
 
+/** POST /tokens (spec/03 §2.1, F-03 AC-6): personal access token for CLI / SDK; the value is returned once. */
+export const CreateTokenRequest = z.object({
+  name: z.string().min(1).max(80),
+  expiresAt: z.iso.datetime().nullable().optional(),
+});
+export type CreateTokenRequest = z.infer<typeof CreateTokenRequest>;
+export const TokenInfo = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  kind: z.enum(["session", "personal"]),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable(),
+  lastUsedAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+});
+export type TokenInfo = z.infer<typeof TokenInfo>;
+export const CreateTokenResponse = z.object({ token: z.string(), info: TokenInfo });
+export type CreateTokenResponse = z.infer<typeof CreateTokenResponse>;
+
 export const MeResponse = z.object({ user: User, org: Org, teams: z.array(Team) });
 export type MeResponse = z.infer<typeof MeResponse>;
 
@@ -137,6 +156,7 @@ export const CreateTaskRequest = z.object({
   parentId: idSchema("task").nullable().default(null),
   labels: z.array(z.string()).default([]),
   assignee: Assignee.nullable().default(null),
+  blockedBy: z.array(BlockerRef).default([]),
 });
 export type CreateTaskRequest = z.input<typeof CreateTaskRequest>;
 
@@ -148,6 +168,8 @@ export const UpdateTaskRequest = z.object({
   acceptanceCriteria: z.array(AcceptanceCriterion).optional(),
   /** Move within a column: place after/before another task. */
   rank: z.string().optional(),
+  /** Replace the list of blockers (F-07 AC-5). Each must be a task or decision of the same project. */
+  blockedBy: z.array(BlockerRef).optional(),
 });
 export type UpdateTaskRequest = z.infer<typeof UpdateTaskRequest>;
 
@@ -238,6 +260,9 @@ export const ENDPOINTS = {
   login: { method: "POST", path: "/auth/login", req: LoginRequest, res: SessionResponse },
   logout: { method: "POST", path: "/auth/logout" },
   me: { method: "GET", path: "/me", res: MeResponse },
+  createToken: { method: "POST", path: "/tokens", req: CreateTokenRequest, res: CreateTokenResponse },
+  listTokens: { method: "GET", path: "/tokens", res: z.object({ items: z.array(TokenInfo) }) },
+  revokeToken: { method: "DELETE", path: "/tokens/{tokenId}" },
   listTeams: { method: "GET", path: "/teams", res: page(Team) },
   createTeam: { method: "POST", path: "/teams", req: CreateTeamRequest, res: Team },
   getTeam: { method: "GET", path: "/teams/{teamId}", res: Team },

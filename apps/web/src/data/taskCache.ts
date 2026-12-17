@@ -30,6 +30,7 @@ export function applyTaskEvent(tasks: Task[], e: PactEvent): Task[] {
       labels: c.labels,
       rank: c.rank,
       blockedBy: [],
+      subtasks: { done: 0, total: 0 },
       createdAt: e.occurredAt,
       updatedAt: e.occurredAt,
       version: e.seq,

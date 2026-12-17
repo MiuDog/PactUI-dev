@@ -132,6 +132,10 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
       status: TaskStatus.optional(),
       note: z.string().optional(),
       criterionMet: z.string().optional().describe("acceptance criterion id, e.g. ac1"),
+      blockedBy: z
+        .array(z.object({ kind: z.enum(["task", "decision"]), id: z.string() }))
+        .optional()
+        .describe("replace what the task waits on; a blocked task resumes when all are resolved"),
     },
     async (a) => {
       const { task } = await requireTaskFor(store, caller, a.taskId, "write_task");
@@ -141,6 +145,7 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
           ctx.emit({ kind: "project", id: task.projectId }, "task.criterion_met", { taskId: task.id, criterionId: a.criterionMet! }, { correlationId: task.id }),
         );
       }
+      if (a.blockedBy) await deps.services.updateTask(caller, task.id, { blockedBy: a.blockedBy });
       if (a.status && a.status !== task.status) {
         await deps.services.transitionTask(caller, task.id, { to: a.status, ...(a.note ? { reason: a.note } : {}) });
       }
@@ -158,6 +163,7 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
       kind: z.enum(["choice", "approval", "input"]),
       options: z.array(z.object({ id: z.string().optional(), label: z.string(), description: z.string().optional() })).optional(),
       taskId: z.string().optional(),
+      timeoutSeconds: z.number().int().positive().optional().describe("expire the decision after this many seconds (default: never)"),
     },
     async (a) => {
       const projectId = projectFor(a.projectId);
@@ -166,6 +172,7 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
         kind: a.kind,
         ...(a.options ? { options: a.options } : {}),
         ...(a.taskId ? { taskId: a.taskId } : {}),
+        ...(a.timeoutSeconds ? { timeoutSeconds: a.timeoutSeconds } : {}),
       });
       return { decisionId: d.id };
     },

@@ -1,0 +1,30 @@
+{
+  "description": "Recorded ACP session/update notifications of one agent turn (F-19 AC-5), replayed by the mock agent. Covers every update type the spec names; types PactUI does not record (user_message_chunk, available_commands_update, current_mode_update) must produce no events.",
+  "updates": [
+    { "sessionUpdate": "available_commands_update", "availableCommands": [{ "name": "test", "description": "run tests" }] },
+    { "sessionUpdate": "current_mode_update", "currentModeId": "code" },
+    { "sessionUpdate": "user_message_chunk", "content": { "type": "text", "text": "請修好測試" } },
+    { "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "先看失敗的測試。" } },
+    { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "我先讀檔，" } },
+    { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "再修改。" } },
+    { "sessionUpdate": "plan", "entries": [
+      { "content": "讀 sum.test.ts", "priority": "high", "status": "in_progress" },
+      { "content": "修 sum.ts", "priority": "medium", "status": "pending" }
+    ] },
+    { "sessionUpdate": "tool_call", "toolCallId": "rec-1", "title": "Read sum.test.ts", "kind": "read", "status": "in_progress",
+      "rawInput": { "path": "sum.test.ts" }, "locations": [{ "path": "sum.test.ts", "line": 3 }] },
+    { "sessionUpdate": "tool_call_update", "toolCallId": "rec-1", "status": "completed",
+      "content": [{ "type": "content", "content": { "type": "text", "text": "expect(sum(1, 2)).toBe(3)" } }] },
+    { "sessionUpdate": "tool_call", "toolCallId": "rec-2", "title": "Edit sum.ts", "kind": "edit", "status": "pending" },
+    { "sessionUpdate": "tool_call_update", "toolCallId": "rec-2", "status": "in_progress",
+      "content": [{ "type": "diff", "path": "sum.ts", "oldText": "return a - b;", "newText": "return a + b;" }] },
+    { "sessionUpdate": "tool_call_update", "toolCallId": "rec-2", "status": "completed" },
+    { "sessionUpdate": "tool_call", "toolCallId": "rec-3", "title": "npm test", "kind": "execute", "status": "in_progress" },
+    { "sessionUpdate": "tool_call_update", "toolCallId": "rec-3", "status": "failed", "rawOutput": { "exitCode": 1 } },
+    { "sessionUpdate": "plan", "entries": [
+      { "content": "讀 sum.test.ts", "priority": "high", "status": "completed" },
+      { "content": "修 sum.ts", "priority": "medium", "status": "completed" }
+    ] },
+    { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "已修好 sum.ts。" } }
+  ]
+}

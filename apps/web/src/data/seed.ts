@@ -166,6 +166,7 @@ export function seedData(now: number): Seed {
         labels: t.labels ?? [],
         rank,
         blockedBy: t.status === "blocked" ? [{ kind: "decision", id: sid("dec", taskN) }] : [],
+        subtasks: { done: 0, total: 0 },
         createdAt: iso((20 - i) * day, now),
         updatedAt: iso((i + 1) * 3_600_000, now),
         version: i + 2,

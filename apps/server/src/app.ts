@@ -63,6 +63,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
     ...(config.runnerOfflineAfterMs ? { offlineAfterMs: config.runnerOfflineAfterMs } : {}),
   });
   const agents = new AgentServices(core, runners);
+  agents.startExpirySweep();
   const engine = new HarnessEngine(core, services, runners, app.log, {
     publicUrl: () => {
       if (config.publicUrl) return config.publicUrl;
@@ -263,6 +264,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
 
   app.addHook("onClose", async () => {
     engine.close();
+    agents.stop();
     runners.close();
     hub.close();
     await storage.close();

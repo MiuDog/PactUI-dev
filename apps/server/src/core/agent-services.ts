@@ -21,9 +21,22 @@ import { hashToken } from "../auth/auth.js";
 import { AppError, conflict, notFound } from "../errors.js";
 import { STRINGS } from "../harness/strings.js";
 import type { RunnerHub } from "../runners/hub.js";
-import { isWithinAny, normalizeAbsolute } from "../util/paths.js";
+import { validateWorkspace } from "./validate.js";
+import { releaseBlockers } from "./blockers.js";
 import { actorOf, requireProject, requireProjectFor, requireTeam, type Caller } from "./access.js";
 import type { Core } from "./core.js";
+
+/** GET <baseUrl>/api/tags with a short timeout; offline on any failure. */
+export async function probeOllama(baseUrl: string, timeoutMs = 3000): Promise<{ online: boolean; models: string[] }> {
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/tags`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return { online: false, models: [] };
+    const body = (await res.json()) as { models?: { name?: string; model?: string }[] };
+    return { online: true, models: (body.models ?? []).map((m) => m.name ?? m.model ?? "").filter(Boolean) };
+  } catch {
+    return { online: false, models: [] };
+  }
+}
 
 const PAIRING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I
 const normalizeCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -47,6 +60,37 @@ export class AgentServices {
 
   private get store() {
     return this.core.storage.projections;
+  }
+
+  private expiryTimer: NodeJS.Timeout | null = null;
+
+  /** F-09 AC-5: expire open decisions past their expiresAt (checked every `intervalMs`). */
+  startExpirySweep(intervalMs = 1000): void {
+    if (this.expiryTimer) return;
+    this.expiryTimer = setInterval(() => void this.expireDue().catch(() => undefined), intervalMs);
+    this.expiryTimer.unref();
+  }
+
+  stop(): void {
+    if (this.expiryTimer) clearInterval(this.expiryTimer);
+    this.expiryTimer = null;
+  }
+
+  /** Writes decision.expired for every open decision whose time is up; returns how many expired. */
+  async expireDue(now = new Date()): Promise<number> {
+    const due = await this.store.listExpiredDecisions(now.toISOString());
+    let n = 0;
+    for (const d of due) {
+      await this.core
+        .execute({ kind: "system", id: "decision-expiry" }, async (ctx) => {
+          const cur = await ctx.tx.projections.getDecision(d.id);
+          if (cur?.status !== "open") return;
+          await ctx.emit({ kind: "project", id: d.projectId }, "decision.expired", { decisionId: d.id });
+          n++;
+        })
+        .catch(() => undefined);
+    }
+    return n;
   }
 
   /* ---------------- decisions (F-09) ---------------- */
@@ -86,6 +130,7 @@ export class AgentServices {
         optionId: req.optionId ?? null,
         text: req.text ?? null,
       });
+      await releaseBlockers(ctx, d.projectId, { kind: "decision", id: d.id });
       return (await ctx.tx.projections.getDecision(d.id))!;
     });
     return result;
@@ -95,9 +140,19 @@ export class AgentServices {
   async requestDecision(
     caller: Caller,
     projectId: string,
-    req: { question: string; kind: Decision["kind"]; options?: { id?: string; label: string; description?: string }[]; taskId?: string | null },
+    req: {
+      question: string;
+      kind: Decision["kind"];
+      options?: { id?: string; label: string; description?: string }[];
+      taskId?: string | null;
+      /** F-09 AC-5: the decision expires after this many seconds (default: never). */
+      timeoutSeconds?: number | null;
+    },
   ): Promise<Decision> {
     const decisionId = newId("decision");
+    if (req.timeoutSeconds != null && (!Number.isFinite(req.timeoutSeconds) || req.timeoutSeconds <= 0)) {
+      throw new AppError("validation_failed", "timeoutSeconds must be positive", { field: "timeoutSeconds" });
+    }
     const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
       const { project } = await requireProjectFor(ctx.tx.projections, caller, projectId, "write_task");
       if (project.status === "archived") throw new AppError("project_archived", "project is archived");
@@ -126,7 +181,7 @@ export class AgentServices {
         question: req.question,
         context: {},
         options,
-        expiresAt: null,
+        expiresAt: req.timeoutSeconds ? new Date(Date.parse(ctx.now) + req.timeoutSeconds * 1000).toISOString() : null,
       });
       return (await ctx.tx.projections.getDecision(decisionId))!;
     });
@@ -168,9 +223,7 @@ export class AgentServices {
 
   /** Availability per environment: runner online + command detected (F-18 AC-2). */
   availability(src: AgentSource, envs: ExecutionEnvironment[]): AgentSourceAvailability[] {
-    if (src.kind !== "acp") {
-      return [{ sourceId: src.id, environmentId: src.config.environmentId ?? null, status: "unknown", reason: "ollama_not_checked" }];
-    }
+    if (src.kind === "ollama") return [this.ollamaAvailability(src, envs)];
     if (envs.length === 0) return [{ sourceId: src.id, environmentId: null, status: "unavailable", reason: "no_environment" }];
     return envs.map((env) => {
       if (!this.hub.isOnline(env.runnerId)) return { sourceId: src.id, environmentId: env.id, status: "unavailable", reason: "runner_offline" };
@@ -179,6 +232,31 @@ export class AgentServices {
       if (found === false) return { sourceId: src.id, environmentId: env.id, status: "unavailable", reason: "command_not_found" };
       return { sourceId: src.id, environmentId: env.id, status: "unknown", reason: "not_checked" };
     });
+  }
+
+  /** Results of probing Ollama servers named by a source's baseUrl (server-side), keyed by base URL. */
+  private readonly ollamaProbes = new Map<string, { online: boolean; models: string[] }>();
+
+  /**
+   * F-18 AC-2 for Ollama sources: the model must exist on the Ollama server. A source with `baseUrl`
+   * is probed from the server; one bound to an environment uses the runner's last env.check probe.
+   */
+  private ollamaAvailability(src: Extract<AgentSource, { kind: "ollama" }>, envs: ExecutionEnvironment[]): AgentSourceAvailability {
+    const environmentId = src.config.environmentId ?? null;
+    let probe: { online: boolean; models: string[] } | null | undefined;
+    if (src.config.baseUrl) {
+      probe = this.ollamaProbes.get(src.config.baseUrl);
+    } else {
+      const env = envs.find((e) => e.id === environmentId) ?? (environmentId ? undefined : envs[0]);
+      if (!env) return { sourceId: src.id, environmentId, status: "unavailable", reason: "no_environment" };
+      if (!this.hub.isOnline(env.runnerId)) return { sourceId: src.id, environmentId: env.id, status: "unavailable", reason: "runner_offline" };
+      probe = env.capabilities.ollama;
+    }
+    if (!probe) return { sourceId: src.id, environmentId, status: "unknown", reason: "not_checked" };
+    if (!probe.online) return { sourceId: src.id, environmentId, status: "unavailable", reason: "ollama_offline" };
+    const want = src.config.model;
+    const found = probe.models.some((m) => m === want || m === `${want}:latest` || m.split(":")[0] === want);
+    return found ? { sourceId: src.id, environmentId, status: "available", reason: null } : { sourceId: src.id, environmentId, status: "unavailable", reason: "model_not_found" };
   }
 
   async checkAgentSource(user: User, sourceId: string): Promise<AgentSourceWithStatus> {
@@ -194,6 +272,14 @@ export class AgentServices {
     if (src.kind === "acp") {
       for (const env of envs) {
         if (this.hub.isOnline(env.runnerId)) await this.runEnvCheck(env, [src.config.command]).catch(() => undefined);
+      }
+    } else if (src.config.baseUrl) {
+      this.ollamaProbes.set(src.config.baseUrl, await probeOllama(src.config.baseUrl));
+    } else {
+      for (const env of envs) {
+        if ((!src.config.environmentId || env.id === src.config.environmentId) && this.hub.isOnline(env.runnerId)) {
+          await this.runEnvCheck(env, [], true).catch(() => undefined);
+        }
       }
     }
     return { source: maskSource(src), availability: this.availability(src, await this.store.listEnvironments(src.teamId)) };
@@ -284,18 +370,26 @@ export class AgentServices {
   async checkEnvironment(user: User, environmentId: string): Promise<ExecutionEnvironment> {
     const env = await this.getEnvironment(user, environmentId);
     if (!this.hub.isOnline(env.runnerId)) throw new AppError("runner_offline", "the runner for this environment is offline");
-    const commands = (await this.store.listAgentSources(env.teamId)).flatMap((s) => (s.kind === "acp" ? [s.config.command] : []));
-    await this.runEnvCheck(env, commands);
+    const sources = await this.store.listAgentSources(env.teamId);
+    const commands = sources.flatMap((s) => (s.kind === "acp" ? [s.config.command] : []));
+    const ollama = sources.some((s) => s.kind === "ollama" && !s.config.baseUrl && (!s.config.environmentId || s.config.environmentId === env.id));
+    await this.runEnvCheck(env, commands, ollama);
     return this.withLiveStatus((await this.store.getEnvironment(env.id))!);
   }
 
-  private async runEnvCheck(env: ExecutionEnvironment, commands: string[]) {
-    const r = await this.hub.request(env.runnerId, "env.check", { envKey: env.envKey, commands });
+  private async runEnvCheck(env: ExecutionEnvironment, commands: string[], ollama = false) {
+    const r = await this.hub.request(env.runnerId, "env.check", { envKey: env.envKey, commands, ...(ollama ? { ollama: {} } : {}) });
     await this.core.execute({ kind: "system", id: env.runnerId }, (ctx) =>
       ctx.emit({ kind: "team", id: env.teamId }, "environment.checked", {
         environmentId: env.id,
         status: r.status,
-        capabilities: { ...env.capabilities, agentCommands: { ...env.capabilities.agentCommands, ...r.agentCommands }, os: r.os, arch: r.arch },
+        capabilities: {
+          ...env.capabilities,
+          agentCommands: { ...env.capabilities.agentCommands, ...r.agentCommands },
+          os: r.os,
+          arch: r.arch,
+          ...(r.ollama ? { ollama: r.ollama } : {}),
+        },
         reason: r.reason ?? null,
       }),
     );
@@ -308,14 +402,8 @@ export class AgentServices {
     const { result } = await this.core.execute(actorOf(user), async (ctx) => {
       const { project } = await requireProject(ctx.tx.projections, user, projectId, "manage_project");
       if (project.status === "archived") throw new AppError("project_archived", "project is archived");
-      const env = await ctx.tx.projections.getEnvironment(ws.environmentId);
-      if (!env || env.teamId !== project.teamId) throw new AppError("validation_failed", "environment not found in this team", { field: "environmentId" });
-      const root = normalizeAbsolute(ws.rootPath);
-      if (!root) throw new AppError("validation_failed", "rootPath must be absolute", { field: "rootPath" });
-      if (!isWithinAny(root, env.allowedRoots)) {
-        throw new AppError("validation_failed", "rootPath is outside the environment's allowed roots", { field: "rootPath", allowedRoots: env.allowedRoots });
-      }
-      await ctx.emit({ kind: "project", id: project.id }, "project.workspace_bound", { workspace: { ...ws, rootPath: root } });
+      const checked = await validateWorkspace(ctx.tx.projections, project.teamId, ws);
+      await ctx.emit({ kind: "project", id: project.id }, "project.workspace_bound", { workspace: checked });
       return (await ctx.tx.projections.getProject(project.id))!;
     });
     return result;

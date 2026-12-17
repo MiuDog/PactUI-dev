@@ -74,6 +74,10 @@ export type Assignee = z.infer<typeof Assignee>;
 export const AcceptanceCriterion = z.object({ id: z.string(), text: z.string().min(1), met: z.boolean() });
 export type AcceptanceCriterion = z.infer<typeof AcceptanceCriterion>;
 
+/** Something a task waits on (F-07 AC-5): resolving it puts a `blocked` task back to `in_progress`. */
+export const BlockerRef = z.object({ kind: z.enum(["task", "decision"]), id: z.string() });
+export type BlockerRef = z.infer<typeof BlockerRef>;
+
 export const Task = z.object({
   id: idSchema("task"),
   projectId: idSchema("project"),
@@ -88,7 +92,9 @@ export const Task = z.object({
   labels: z.array(z.string()).default([]),
   /** Fractional ordering key within a board column. */
   rank: z.string(),
-  blockedBy: z.array(z.object({ kind: z.enum(["task", "decision"]), id: z.string() })).default([]),
+  blockedBy: z.array(BlockerRef).default([]),
+  /** Subtask progress (F-07 AC-3): children not cancelled, and those done. Derived; does not bump `version`. */
+  subtasks: z.object({ done: z.number().int().nonnegative(), total: z.number().int().nonnegative() }).default({ done: 0, total: 0 }),
   ...Meta,
 });
 export type Task = z.infer<typeof Task>;

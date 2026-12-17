@@ -92,7 +92,12 @@ export const RunnerRequestSchemas = {
     branch: z.string().optional(),
     runId: z.string().optional(),
   }),
-  "env.check": z.object({ envKey: z.string(), commands: z.array(z.string()).default([]) }),
+  "env.check": z.object({
+    envKey: z.string(),
+    commands: z.array(z.string()).default([]),
+    /** Probe an Ollama server reachable from this host (F-18 AC-2); default http://127.0.0.1:11434. */
+    ollama: z.object({ baseUrl: z.string().optional() }).optional(),
+  }),
 } as const;
 export type RunnerRequestType = keyof typeof RunnerRequestSchemas;
 export type RunnerRequest<T extends RunnerRequestType = RunnerRequestType> = {
@@ -112,7 +117,14 @@ export interface RunnerResultData {
   "terminal.kill": Record<string, never>;
   "terminal.release": Record<string, never>;
   "workspace.prepare": { path: string };
-  "env.check": { status: "available" | "unavailable"; agentCommands: Record<string, boolean>; os: string; arch: string; reason?: string };
+  "env.check": {
+    status: "available" | "unavailable";
+    agentCommands: Record<string, boolean>;
+    os: string;
+    arch: string;
+    ollama?: { online: boolean; models: string[] };
+    reason?: string;
+  };
 }
 
 /** Error codes a runner may return. */

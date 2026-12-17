@@ -4,6 +4,7 @@ import {
   API_VERSION,
   AddTeamMemberRequest,
   AssignTaskRequest,
+  CreateTokenRequest,
   CreateProjectRequest,
   CreateTaskRequest,
   CreateTeamRequest,
@@ -20,7 +21,8 @@ import {
   type MeResponse,
   type SystemStatus,
 } from "@pactui/protocol";
-import { issueSessionToken, verifyPassword } from "../auth/auth.js";
+import { issuePersonalToken, issueSessionToken, verifyPassword } from "../auth/auth.js";
+import type { AccessTokenRecord } from "../storage/types.js";
 import { requireProject, requireScopeRead, requireTeam } from "../core/access.js";
 import type { Services } from "../core/services.js";
 import type { ServerConfig } from "../config.js";
@@ -102,6 +104,41 @@ export function registerRoutes(app: FastifyInstance, svc: Services, config: Serv
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
     return { user, org, teams };
+  });
+
+  /* ---------- personal access tokens (spec/03 §2.1, F-03 AC-6) ---------- */
+
+  const tokenInfo = (t: AccessTokenRecord) => ({
+    id: t.id,
+    name: t.name,
+    kind: t.kind,
+    createdAt: t.createdAt,
+    expiresAt: t.expiresAt,
+    lastUsedAt: t.lastUsedAt,
+    revokedAt: t.revokedAt,
+  });
+
+  app.post("/tokens", async (req, reply) => {
+    const user = requireUser(req);
+    const body = parseInput(CreateTokenRequest, req.body);
+    if (body.expiresAt && Date.parse(body.expiresAt) <= Date.now()) {
+      throw new AppError("validation_failed", "expiresAt must be in the future", { field: "expiresAt" });
+    }
+    const { token, record } = await svc.core.storage.transaction((tx) => issuePersonalToken(tx, user.id, body.name, body.expiresAt ?? null));
+    return reply.code(201).send({ token, info: tokenInfo(record) });
+  });
+
+  app.get("/tokens", async (req) => {
+    const user = requireUser(req);
+    return { items: (await svc.core.storage.auth.listTokens(user.id, "personal")).map(tokenInfo) };
+  });
+
+  app.delete<{ Params: { tokenId: string } }>("/tokens/:tokenId", async (req, reply) => {
+    const user = requireUser(req);
+    const t = await svc.core.storage.auth.getToken(req.params.tokenId);
+    if (!t || t.userId !== user.id || t.kind !== "personal") throw notFound("token");
+    if (!t.revokedAt) await svc.core.storage.transaction((tx) => tx.auth.revokeToken(t.id, new Date().toISOString()));
+    return reply.code(204).send();
   });
 
   /* ---------- teams ---------- */
