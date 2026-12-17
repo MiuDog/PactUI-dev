@@ -25,6 +25,7 @@
 | [08 能力邊界與 API](concept/08-capabilities-api.md) | 骨架 | | 待細化 |
 | [問題一至四](README.md#現有問題分析與需求定義) | 草稿 | 2026-12-17 | 由 README 搬到 concept/problem-1～4；問題二的解法與四題結論待 chiayu 填 |
 | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | 草稿 | 2026-12-17 | 以「工作空間」為評估對象；第四節是 chiayu 要求的看法 |
+| [應用範例](README.md#應用範例) | 草稿 | 2026-12-17 | 46 份，自己的專案 17、接案 11、先前場景 18；現況對照依 2026-12-17 的程式（M2） |
 | [參考來源](concept/references.md) | 持續更新 | 2026-12-07 | |
 | [規劃書](spec/00-overview.md) | v0.1 草案 | 2026-12-07 | F-01 至 F-46、E2E 驗收、里程碑 M0–M8 含 M7.5 |
 | [SDK reference](sdk/00-overview.md) | v0.1 草案，實作前的契約來源 | 2026-12-07 | 對應規劃書 v0.1；6 種暴露邊界、10 組系統 API（第 10 組預留）、設計規範 |
@@ -38,6 +39,11 @@
 
 ## 已知問題
 
+- 寫應用範例時對照程式，發現規劃書和 M2 程式有三處不一致（[examples/](README.md#應用範例) 依程式寫）：
+  - `blockedBy`：型別在 `packages/protocol/src/entities.ts`，但 `apps/server/src/core/reducer.ts` 建立任務時固定為空陣列，F-07 AC-5 的自動恢復沒有對應程式。
+  - worktree：規劃書排在 M3（F-05 AC-2），但 `apps/runner/src/runner.ts` 的 `workspace.prepare` 已會建立 git worktree。
+  - 外部 session token：規劃書排在 M4（F-21 AC-5），但 `apps/server/src/http/agent-routes.ts` 已有 `POST /projects/:projectId/session-tokens`。
+- [analysis/prototyper.md](analysis/prototyper.md) 寫的是另一個同名產品，不是 chiayu 的 prototyper；範例 40 寫的是 chiayu 的 prototyper。
 - 文件架構的 01、03 已放進 concept/（2026-12-17）。chiayu 表示 02 不保留，但 36 份產品報告的「對應」欄（P、Q、T）與 [AGENTS.md](AGENTS.md) 都還指向它，處理方式待定。
 - concept/01 至 08 是舊版內容，之後可能整併或刪除。
 - `validation/` 目錄不在本 repo，但 concept/04、concept/07、decisions/0016 至 0024、review/validation-review.md 都連到它，連結目前是斷的。

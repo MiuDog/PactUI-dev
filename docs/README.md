@@ -47,6 +47,7 @@
 | **01** | [現有問題分析與需求定義](#現有問題分析與需求定義) | `concept/problem-1-interaction.md` 至 `concept/problem-4-harness-protocol.md` |
 | **02** | [現成產品重疊性分析](02-product-overlap-analysis.md) | `02-product-overlap-analysis.md` |
 | **03** | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | `concept/cost-benefit-and-feasibility.md` |
+| **04** | [使用情境應用範例](#應用範例) | `examples/00-overview.md` 與 `examples/01` 至 `examples/46` |
 
 ## 延伸實作規格
 
@@ -58,6 +59,7 @@
 |----------|----------|
 | PactUI 是什麼、為什麼要做 | [構想](#構想) 01、02、04 |
 | 範圍與技術邊界 | [構想](#構想) 03、05、06、07、08 |
+| 實際用起來是什麼樣子 | [應用範例](#應用範例)，先讀 [總覽](examples/00-overview.md) |
 | 怎麼實作 | [規劃書](#規劃書) → [SDK reference](#sdk-reference) → [介面](#介面) |
 | 為什麼這樣決定 | [決策紀錄](#決策紀錄) → [分析](#分析) → [前作](#前作) |
 | 還有哪些事沒定 | [待決問題](decisions/open-questions.md) |
@@ -82,6 +84,71 @@ PactUI 為什麼要做、做什麼、範圍與技術邊界在哪裡。建議照�
 | 問題四 | [實驗 harness 缺少共通協定](concept/problem-4-harness-protocol.md) | 問題、解法、現有產品的覆蓋 |
 | — | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | 工作空間與範本的現有覆蓋、各層還要做什麼、看法 |
 | — | [參考來源](concept/references.md) | 外部資料連結 |
+
+## 應用範例
+
+模擬真實使用情境，看「工作空間」在各種專案開發、接案與先前提過的場景中怎麼搭、怎麼用、碰到哪些層，以及哪些部分現在程式已有、哪些要等 M3 之後。先讀 [總覽](examples/00-overview.md)：讀法、七個層的定義、現況欄的字樣，以及 46 個範例的對照表。
+
+### 自己的專案開發
+
+| # | 範例 |
+|---|------|
+| 01 | [個人全端 Web 應用](examples/01-personal-web-app.md) |
+| 02 | [行動 App（跨平台或 PWA）](examples/02-mobile-app.md) |
+| 03 | [設計系統與 UI 元件庫（以 Kallopis 為例）](examples/03-design-system.md) |
+| 04 | [開源函式庫與 SDK 維護](examples/04-open-source-library.md) |
+| 05 | [CLI 與開發者工具](examples/05-cli-dev-tool.md) |
+| 06 | [後端 API 服務](examples/06-backend-api.md) |
+| 07 | [資料管線與爬蟲](examples/07-data-pipeline.md) |
+| 08 | [AI／LLM 應用（RAG、agent 功能）](examples/08-llm-application.md) |
+| 09 | [研究型專案與演算法實驗（大學專題、研究計畫）](examples/09-research-project.md) |
+| 10 | [遊戲開發](examples/10-game-development.md) |
+| 11 | [軟硬體結合的產品原型](examples/11-hardware-prototype.md) |
+| 12 | [瀏覽器擴充與編輯器外掛](examples/12-extension-plugin.md) |
+| 13 | [文件站、部落格與內容網站](examples/13-docs-content-site.md) |
+| 14 | [接手舊專案：重構與遷移](examples/14-legacy-refactor.md) |
+| 15 | [以協作者身分參與他人 repo](examples/15-contribute-others-repo.md) |
+| 16 | [黑客松與快速原型](examples/16-hackathon-prototype.md) |
+| 17 | [課程作業與學習型專案](examples/17-coursework-learning.md) |
+
+### 接案
+
+| # | 範例 |
+|---|------|
+| 18 | [形象網站與一頁式網站接案](examples/18-freelance-landing-site.md) |
+| 19 | [電商網站接案](examples/19-freelance-ecommerce.md) |
+| 20 | [客製內部系統接案（需求訪談到驗收）](examples/20-freelance-internal-system.md) |
+| 21 | [App 接案](examples/21-freelance-app.md) |
+| 22 | [長期維運合約（修錯與小改版）](examples/22-maintenance-contract.md) |
+| 23 | [技術顧問與評估報告](examples/23-tech-consulting.md) |
+| 24 | [資料分析與報表接案](examples/24-freelance-data-report.md) |
+| 25 | [AI 導入接案（客服機器人、內部自動化）](examples/25-freelance-ai-adoption.md) |
+| 26 | [同時接多個案子（多客戶隔離）](examples/26-multiple-clients.md) |
+| 27 | [和其他接案者組小團隊](examples/27-freelance-small-team.md) |
+| 28 | [簽約前的需求釐清與範圍界定](examples/28-presales-scoping.md) |
+
+### 先前提過的場景
+
+| # | 範例 |
+|---|------|
+| 29 | [流程化開發：AI 穩定開發流程八道關卡](examples/29-stable-dev-process.md) |
+| 30 | [專案管理自動化](examples/30-pm-automation.md) |
+| 31 | [養 AI 團隊（長期 Worker）](examples/31-ai-team.md) |
+| 32 | [PM 與開發者共用同一張卡](examples/32-pm-and-developer.md) |
+| 33 | [vibe coder：12 個 session 以白板與懸賞協作](examples/33-vibe-coder.md) |
+| 34 | [AI 研究者比較 harness 策略](examples/34-harness-research.md) |
+| 35 | [自動化：信件分診與早安摘要](examples/35-email-triage-digest.md) |
+| 36 | [領域研究者：資料採集與可追溯報告](examples/36-domain-research.md) |
+| 37 | [Worker 換 agent 來源不失憶（含本地模型）](examples/37-worker-swap-agent.md) |
+| 38 | [本機改程式、遠端跑訓練](examples/38-remote-compute.md) |
+| 39 | [兩週驗證：Claude Code 與 Codex 共用任務、Decision、驗收，再複製到第二個專案](examples/39-two-week-validation.md) |
+| 40 | [需求收斂與驗收條件產生器當模組（prototyper）](examples/40-requirement-convergence.md) |
+| 41 | [把工作模式抽出成範本並沉澱到 Team](examples/41-extract-work-pattern.md) |
+| 42 | [agent 即時設計介面（多模態介面）](examples/42-agent-generated-ui.md) |
+| 43 | [用 API 實驗自己的能力層（含本地模型長期工作）](examples/43-own-capability-layer.md) |
+| 44 | [情報收集與議題探討（筆記庫工作流）](examples/44-research-notes-workflow.md) |
+| 45 | [學習新領域（例如資訊背景學行銷）](examples/45-learning-new-domain.md) |
+| 46 | [用手機處理決定佇列](examples/46-mobile-decision-queue.md) |
 
 ## 規劃書
 
