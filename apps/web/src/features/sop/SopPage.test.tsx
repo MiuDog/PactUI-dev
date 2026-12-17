@@ -2,8 +2,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
+import { seedWorkspaces, switchTo, updateCore, EMPTY_CORE } from "../../workspace/workspaceModel";
+import { resetWorkspaces } from "../../workspace/workspaceStore";
 import { SopPage } from "./SopPage";
 
 // The shell needs a session and the data layer; the prototype only fills sidebar, stage and inspector.
@@ -29,6 +32,8 @@ const renderAt = (url: string) =>
   );
 
 describe("SOP prototype page", () => {
+  beforeEach(() => resetWorkspaces());
+
   it("opens the first demo task at its current step with generic and type sub-steps", () => {
     renderAt("/sop");
     expect(screen.getByRole("heading", { level: 1, name: "讀書時段統計頁" })).toBeInTheDocument();
@@ -54,5 +59,21 @@ describe("SOP prototype page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "新的研究與實驗任務" })).toBeInTheDocument();
     expect(screen.getByText(/類型 D「研究與實驗」的子步驟/)).toBeInTheDocument();
     expect(screen.getByText(/還沒有驗收條件/)).toBeInTheDocument();
+  });
+
+  it("shows only the current workspace's tasks and reads its core capabilities", () => {
+    resetWorkspaces(switchTo(seedWorkspaces(), "ws-client"));
+    renderAt("/sop");
+    expect(screen.getByRole("heading", { level: 1, name: "志工排班系統範圍界定" })).toBeInTheDocument();
+    expect(screen.queryByText("讀書時段統計頁")).not.toBeInTheDocument();
+    const inspector = screen.getByRole("region", { name: "inspector" });
+    expect(within(inspector).getByText("OpenAI · demo-fast")).toBeInTheDocument();
+  });
+
+  it("re-renders when the workspace's core capabilities change", () => {
+    renderAt("/sop?task=t1&step=4");
+    expect(screen.getByText(/會把執行派給 Claude Agent、Codex CLI/)).toBeInTheDocument();
+    act(() => resetWorkspaces(updateCore(seedWorkspaces(), "ws-dev", EMPTY_CORE)));
+    expect(screen.getByText(/還沒設定 agent 來源/)).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import type { RouteObject } from "react-router";
 import { SetupPage, LoginPage } from "../features/auth/AuthPages";
 import { registerBuiltins } from "../registry/builtins";
 import { getBuiltins } from "../registry/registry";
+import { InterfaceGate } from "../workspace/InterfaceGate";
 import { useLink } from "./links";
 import { RequireSession } from "./session";
 
@@ -37,9 +38,11 @@ export function buildRoutes(): RouteObject[] {
       element: <RequireSession />,
       children: [
         ...getBuiltins().map(({ contribution, Component }) => ({ path: contribution.path, element: (
-            <Suspense fallback={<StageFallback />}>
-              <Component />
-            </Suspense>
+            <InterfaceGate contribution={contribution}>
+              <Suspense fallback={<StageFallback />}>
+                <Component />
+              </Suspense>
+            </InterfaceGate>
           ),
         })),
         { path: "*", element: <NotFound /> },

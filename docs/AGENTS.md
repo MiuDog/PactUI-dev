@@ -90,6 +90,7 @@
 - 現況欄用 examples/ 的四種標記，另加「使用慣例」（不需要新功能，靠使用者照做）；依據欄寫 F 編號、D 編號、程式位置或範例編號。
 - 新增範例時，同步 `01-task-types.md` 的對照表。
 - `apps/web/src/features/sop/sopContent.ts` 抄自 `02-unified-sop.md` 的表格；改 02 的表格時一起改。
+- `03-workspace-structure.md` 描述 `apps/web/src/workspace/` 的原型；改了工作空間的結構、示範工作空間或核心能力欄位時一起改。
 
 ### prior-art/
 

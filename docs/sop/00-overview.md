@@ -8,6 +8,7 @@ PactUI 的使用方式整理成一套 SOP：主要步驟對所有任務都一樣
 | :--- | :--- | :--- |
 | 01 | [任務類型分類](01-task-types.md) | 分類規則、七種任務類型、工作空間層的範例、46 份範例對照 |
 | 02 | [統一使用 SOP](02-unified-sop.md) | 八個主要步驟，每步的通用子步驟、各類型子步驟與現況 |
+| 03 | [工作空間結構](03-workspace-structure.md) | 原型以工作空間為最上層：切換、工作介面、核心能力，換掉了什麼與對不上的地方 |
 
 ## SOP 一覽
 
@@ -24,7 +25,7 @@ PactUI 的使用方式整理成一套 SOP：主要步驟對所有任務都一樣
 
 ## 介面原型
 
-SOP 的介面原型是 `apps/web` 的「流程」頁（路徑 `/sop`），沿用現有的四區版面與元件，內容取自 [02](02-unified-sop.md)，任務、條件與待決都是示範資料。用 `pnpm --filter @pactui/web dev:mock` 啟動後，從左側 rail 的「流程」進入。
+SOP 的介面原型是 `apps/web` 的「流程」頁（路徑 `/sop`），沿用現有的四區版面與元件，內容取自 [02](02-unified-sop.md)，任務、條件與待決都是示範資料。原型的最上層是工作空間（[03](03-workspace-structure.md)）：「流程」是其中一個工作介面，每個工作空間有自己的示範任務，並讀該工作空間的核心能力。用 `pnpm --filter @pactui/web dev:mock` 啟動、以示範帳號登入後，從左側 rail 的「流程」進入；按 rail 左上角的切換鈕換工作空間。
 
 畫面對應：
 
@@ -37,3 +38,4 @@ SOP 的介面原型是 `apps/web` 的「流程」頁（路徑 `/sop`），沿用
 | 驗收條件 | stage，步驟二、五、六 | `Progress`、`Checkbox`、`Badge`（條件層級） |
 | 人的決定點 | stage，有待決的步驟 | `DecisionCard`；未回答前不能完成這一步 |
 | 這一步的說明與現況標記 | inspector | `Inspector`、`Card` |
+| 工作空間的核心能力 | inspector；stage 步驟四、五的提示 | `Card`、`Badge` |

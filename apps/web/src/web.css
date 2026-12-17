@@ -1310,4 +1310,85 @@
     align-items: center;
     gap: var(--pactui-space-2);
   }
+
+  /* Workspace switcher (top-left of the rail) and work-interface list. */
+  .web-ws-switch {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: var(--pactui-border-width) var(--pactui-border-style) var(--pactui-color-line);
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface);
+    cursor: pointer;
+    flex: none;
+  }
+
+  .web-ws-switch:hover {
+    border-color: var(--pactui-color-accent);
+  }
+
+  .web-ws-switch:focus-visible {
+    outline: 2px solid var(--pactui-color-focus);
+    outline-offset: 2px;
+  }
+
+  .web-ws-list {
+    display: grid;
+    gap: var(--pactui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .web-ws-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pactui-space-3);
+    padding: var(--pactui-space-3);
+    border: var(--pactui-border-width) var(--pactui-border-style) var(--pactui-color-line);
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface);
+  }
+
+  .web-ws-row__icon {
+    display: inline-grid;
+    place-items: center;
+    color: var(--pactui-color-ink2);
+  }
+
+  .web-ws-row__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .web-ws-row__text {
+    display: grid;
+    flex: 1;
+    min-width: 160px;
+    gap: var(--pactui-space-1);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .web-ws-row__label {
+    color: var(--pactui-color-ink);
+    font-weight: 600;
+  }
+
+  .web-ws-row__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pactui-space-1);
+  }
+
+  .web-sop-core {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    margin: var(--pactui-space-3) 0 0;
+    font-size: var(--pactui-text-sm);
+  }
 }

@@ -1,12 +1,15 @@
 import { Avatar, CommandPalette, Drawer, ListItem, Menu, OfflineBanner, Rail, RailItem, Shell, type CommandItem } from "@pactui/ui";
-import { FolderKanban, LogOut, MoreHorizontal, Palette, Plus } from "lucide-react";
+import { Blocks, FolderKanban, Layers, LogOut, MoreHorizontal, Palette, Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { useProjects, useSignOut } from "../data/queries";
 import { useDecisionsOf } from "../data/agentQueries";
 import { useBackgroundRealtime, useConnectivity } from "../data/realtime";
-import { getBuiltins, hrefFor, isActive, mobileTabs } from "../registry/registry";
+import { getBuiltins, hrefFor, isActive, isSystem, mobileTabs, railFor } from "../registry/registry";
+import { InterfacesDrawer } from "../workspace/InterfacesDrawer";
+import { WorkspaceSwitcher } from "../workspace/WorkspaceSwitcher";
+import { useWorkspace } from "../workspace/workspaceStore";
 import { getLastProjectId, useLink } from "./links";
 import { useSession } from "./session";
 
@@ -30,20 +33,24 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
   const link = useLink();
   const signOut = useSignOut();
   const connectivity = useConnectivity();
-  const projects = useProjects(team?.id);
+  const ws = useWorkspace();
+  // Only the bound workspace reads the server (Team → Project); the others are local environments.
+  const teamId = ws.workspace.boundToServer ? team?.id : undefined;
+  const projects = useProjects(teamId);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [interfacesOpen, setInterfacesOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const activeIds = useMemo(() => (projects.data ?? []).filter((p) => p.status === "active").map((p) => p.id), [projects.data]);
-  useBackgroundRealtime(team?.id, activeIds);
+  useBackgroundRealtime(teamId, activeIds);
   const decisions = useDecisionsOf(activeIds);
   const badges: Record<string, number> = { "pactui.decisions": decisions.open.length };
 
-  const builtins = getBuiltins();
+  const builtins = railFor(getBuiltins(), ws.workspace.interfaces);
   const last = getLastProjectId();
   const ctx = { lastProjectId: last && (projects.data ?? []).some((p) => p.id === last) ? last : (activeIds[0] ?? last) };
-  const main = builtins.filter((b) => b.contribution.contributes.rail && b.contribution.contributes.rail.placement !== "footer");
-  const footer = builtins.filter((b) => b.contribution.contributes.rail?.placement === "footer");
+  const main = builtins.filter((b) => !isSystem(b.contribution));
+  const footer = builtins.filter((b) => isSystem(b.contribution));
   const { tabs, more } = mobileTabs(builtins);
 
   const item = (b: (typeof builtins)[number], after?: () => void) => {
@@ -62,8 +69,19 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
     );
   };
 
+  /** Switching workspace lands on the first work interface of the new one. */
+  const switchWorkspace = (id: string) => {
+    ws.switchTo(id);
+    const next = ws.workspaces.find((w) => w.id === id);
+    const first = next && railFor(getBuiltins(), next.interfaces).find((b) => !isSystem(b.contribution));
+    navigate(first ? hrefFor(first.contribution, { lastProjectId: next?.boundToServer ? ctx.lastProjectId : null }) : "/settings/interfaces");
+  };
+
   const commands = useMemo<CommandItem[]>(() => {
     const list: CommandItem[] = [];
+    for (const w of ws.workspaces)
+      if (w.id !== ws.workspace.id)
+        list.push({ id: `w:${w.id}`, group: t("ws.label"), label: t("ws.switchTo", { name: w.name }), icon: <Layers />, onSelect: () => switchWorkspace(w.id) });
     for (const p of projects.data ?? [])
       list.push({ id: `p:${p.id}`, group: "Project", label: p.name, icon: <FolderKanban />, keywords: [p.goal], onSelect: () => navigate(`/projects/${p.id}/board`) });
     for (const b of builtins) {
@@ -76,7 +94,7 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
     list.push({ id: "c:appearance", group: t("nav.more"), label: t("settings.appearance"), icon: <Palette />, onSelect: () => navigate("/settings/appearance") });
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projects.data, t, navigate]);
+  }, [projects.data, t, navigate, ws.workspace.id, ws.workspace.interfaces]);
 
   const account = (
     <Menu
@@ -108,18 +126,7 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
         rail={
           <Rail
             label={t("nav.label")}
-            brand={
-              <>
-                <a className="web-logo" aria-label={t("nav.home")} {...link("/")}>
-                  P
-                </a>
-                {team && (
-                  <span className="web-team" title={team.name} aria-label={team.name}>
-                    <Avatar name={team.name} size="sm" decorative />
-                  </span>
-                )}
-              </>
-            }
+            brand={<WorkspaceSwitcher onSwitch={switchWorkspace} onCreated={() => navigate("/sop")} />}
             footer={
               <>
                 {footer.map((b) => item(b))}
@@ -128,6 +135,7 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
             }
           >
             {main.map((b) => item(b))}
+            <RailItem icon={<Plus />} label={t("ws.addInterface")} onClick={() => setInterfacesOpen(true)} aria-haspopup="dialog" />
           </Rail>
         }
         mobileTabs={
@@ -147,9 +155,11 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
             const Icon = rail.icon;
             return <ListItem key={b.contribution.id} icon={<Icon />} label={t(rail.label)} active={isActive(b.contribution, location.pathname)} {...link(hrefFor(b.contribution, ctx), () => setMoreOpen(false))} />;
           })}
+          <ListItem icon={<Blocks />} label={t("ws.addInterface")} onClick={() => (setMoreOpen(false), setInterfacesOpen(true))} />
           <ListItem icon={<LogOut />} label={t("nav.signOut")} description={t("nav.signedInAs", { name: me.user.displayName })} onClick={() => void signOut().then(() => navigate("/login"))} />
         </div>
       </Drawer>
+      <InterfacesDrawer open={interfacesOpen} onOpenChange={setInterfacesOpen} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
     </>
   );

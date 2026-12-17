@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { BUILTIN_THEMES, getBuiltinTheme, resolveTheme } from "@pactui/tokens";
 import { Badge, Button, Card, EmptyState, ListItem, Select, SectionHeader, Sidebar, StageHeader } from "@pactui/ui";
-import { Bell, Blocks, Bot, ExternalLink, Palette, Server, User, Users } from "lucide-react";
+import { Bell, Blocks, Bot, Cpu, ExternalLink, LayoutPanelLeft, Palette, Server, User, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { AppFrame } from "../../app/AppFrame";
@@ -11,8 +11,13 @@ import { LANGUAGES, setLanguage, type Lang } from "../../i18n";
 import { setThemePreference, useThemePreference, type ThemePreference } from "../../theme/runtime";
 import { AgentSourcesSection } from "./AgentSourcesSection";
 import { RunnersSection } from "./RunnersSection";
+import { CoreCapabilitiesSection } from "../../workspace/CoreCapabilitiesSection";
+import { InterfacesEditor } from "../../workspace/InterfacesEditor";
+import { useWorkspace } from "../../workspace/workspaceStore";
 
 const SECTIONS = [
+  { id: "core", group: "workspace", icon: Cpu, key: "ws.core", ready: true },
+  { id: "interfaces", group: "workspace", icon: LayoutPanelLeft, key: "ws.interfacesTitle", ready: true },
   { id: "appearance", group: "account", icon: Palette, key: "settings.appearance", ready: true },
   { id: "profile", group: "account", icon: User, key: "settings.profile", ready: false },
   { id: "notifications", group: "account", icon: Bell, key: "settings.notifications", ready: false },
@@ -110,12 +115,16 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const { section = "appearance" } = useParams();
   const link = useLink();
-  const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
+  const { workspace, workspaces } = useWorkspace();
+  const bound = workspaces.find((w) => w.boundToServer);
+  const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS.find((s) => s.id === "appearance")!;
+  const groupLabel = (g: "workspace" | "account" | "team") =>
+    g === "workspace" ? t("ws.settingsOf", { name: workspace.name }) : g === "account" ? t("nav.account") : t("settings.teamSettings");
   const sidebar = (
     <Sidebar title={t("settings.title")}>
-      {(["account", "team"] as const).map((g) => (
+      {(["workspace", "account", "team"] as const).map((g) => (
         <div key={g} className="web-sidebar-group">
-          <SectionHeader label={g === "account" ? t("nav.account") : t("settings.teamSettings")} />
+          <SectionHeader label={groupLabel(g)} />
           {SECTIONS.filter((s) => s.group === g).map((s) => {
             const Icon = s.icon;
             return <ListItem key={s.id} icon={<Icon />} label={t(s.key)} active={current.id === s.id} meta={s.ready ? undefined : t("settings.later")} {...link(`/settings/${s.id}`)} />;
@@ -125,7 +134,19 @@ export function SettingsPage() {
     </Sidebar>
   );
   const stage =
-    current.id === "runners" ? (
+    current.id === "core" ? (
+      <CoreCapabilitiesSection />
+    ) : current.id === "interfaces" ? (
+      <>
+        <StageHeader breadcrumb={workspace.name} title={t("ws.interfacesTitle")} inspectorToggle={false} />
+        <div className="web-scroll">
+          <div className="web-reading web-reading--pad web-stack">
+            <p className="web-p web-muted">{t("ws.interfacesLead", { name: workspace.name })}</p>
+            <InterfacesEditor />
+          </div>
+        </div>
+      </>
+    ) : current.id === "runners" ? (
       <RunnersSection />
     ) : current.id === "agents" ? (
       <AgentSourcesSection />

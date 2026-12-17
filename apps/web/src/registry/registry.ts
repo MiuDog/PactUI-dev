@@ -26,6 +26,11 @@ export interface BuiltinContribution {
     };
   };
   mobile?: { priority: "high" | "normal" | "low" };
+  /**
+   * workspace (default): a work interface the user adds to a workspace's rail.
+   * system: always present, outside any workspace (settings).
+   */
+  scope?: "workspace" | "system";
   /** Where the rail item points; may depend on context (the board needs a project). */
   href?: (ctx: { lastProjectId: string | null }) => string;
   /** Paths (prefix match) for which this package is the active rail item. */
@@ -70,6 +75,23 @@ export function mobileTabs(list: RegisteredBuiltin[]): { tabs: RegisteredBuiltin
       rank[a.contribution.mobile?.priority ?? "normal"] - rank[b.contribution.mobile?.priority ?? "normal"] ||
       a.contribution.contributes.rail!.order - b.contribution.contributes.rail!.order,
   );
-  const tabs = sorted.slice(0, 4).sort((a, b) => a.contribution.contributes.rail!.order - b.contribution.contributes.rail!.order);
+  // Keep the order the caller gave (registry order, or a workspace's own rail order).
+  const tabs = sorted.slice(0, 4).sort((a, b) => withRail.indexOf(a) - withRail.indexOf(b));
   return { tabs, more: sorted.slice(4) };
+}
+
+export function isSystem(c: BuiltinContribution): boolean {
+  return c.scope === "system";
+}
+
+/** The rail of one workspace: its work interfaces in the workspace's order, then system entries. */
+export function railFor(list: RegisteredBuiltin[], interfaces: string[]): RegisteredBuiltin[] {
+  const byId = new Map(list.map((b) => [b.contribution.id, b]));
+  const picked = interfaces.map((id) => byId.get(id)).filter((b): b is RegisteredBuiltin => !!b && !!b.contribution.contributes.rail && !isSystem(b.contribution));
+  return [...picked, ...list.filter((b) => isSystem(b.contribution))];
+}
+
+/** Everything a workspace could add to its rail. */
+export function interfaceCatalog(list: RegisteredBuiltin[]): RegisteredBuiltin[] {
+  return list.filter((b) => b.contribution.contributes.rail && !isSystem(b.contribution));
 }

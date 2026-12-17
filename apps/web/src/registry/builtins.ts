@@ -109,6 +109,7 @@ export function registerBuiltins() {
       path: "/settings/:section?",
       contributes: { rail: { icon: Settings, label: "nav.settings", badge: "none", order: 100, placement: "footer" } },
       mobile: { priority: "low" },
+      scope: "system",
       href: () => "/settings/appearance",
       activeFor: (p) => p.startsWith("/settings"),
     },

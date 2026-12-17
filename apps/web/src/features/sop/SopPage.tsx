@@ -1,9 +1,12 @@
 import { Badge, Button, Card, Checkbox, DecisionCard, EmptyState, Inspector, ListItem, Progress, SectionHeader, Sidebar, StageHeader } from "@pactui/ui";
-import { ArrowLeft, Check, ListChecks, Plus } from "lucide-react";
+import { ArrowLeft, Check, Cpu, ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
+import type { TFunction } from "i18next";
+import { useNavigate, useSearchParams } from "react-router";
 import { AppFrame } from "../../app/AppFrame";
+import type { CoreCapabilities, Workspace } from "../../workspace/workspaceModel";
+import { useCoreCapabilities } from "../../workspace/workspaceStore";
 import { SOP_STEPS } from "./sopContent";
 import { DEMO_TASKS, TASK_TYPES, markTone, typeById, type DemoTask, type MarkKind, type SubStep, type TypeId } from "./sopModel";
 
@@ -17,9 +20,26 @@ const MARKS: MarkKind[] = ["has", "partial", "planned", "none", "practice"];
  * Everything is demo data held in component state; nothing reaches the server.
  */
 export function SopPage() {
+  const { workspace, core } = useCoreCapabilities();
+  // One work interface, many workspaces: each workspace has its own tasks and answers (keyed remount).
+  return <SopWorkspace key={workspace.id} workspace={workspace} core={core} />;
+}
+
+/** What this step does with the workspace's core capabilities (steps 4 and 5 use them). */
+function coreLine(t: TFunction, core: CoreCapabilities, n: number): string | null {
+  const llm = core.llm.provider === "none" ? null : `${t(`ws.provider_${core.llm.provider}`)}${core.llm.model ? ` · ${core.llm.model}` : ""}`;
+  if (n === 4) return core.agents.length ? t("ws.atStep4", { agents: core.agents.map((a) => t(`ws.agent_${a}`)).join("、"), runtime: t(`ws.runtime_${core.runtime}`) }) : t("ws.atStep4None");
+  if (n === 5) return llm ? t("ws.atStep5", { llm }) : t("ws.atStep5None");
+  return null;
+}
+
+function SopWorkspace({ workspace, core }: { workspace: Workspace; core: CoreCapabilities }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [tasks, setTasks] = useState<DemoTask[]>(() => DEMO_TASKS.map((x) => ({ ...x, criteria: x.criteria.map((c) => ({ ...c })) })));
+  const [tasks, setTasks] = useState<DemoTask[]>(() =>
+    DEMO_TASKS.filter((x) => workspace.sopTaskIds.includes(x.id)).map((x) => ({ ...x, criteria: x.criteria.map((c) => ({ ...c })) })),
+  );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
 
@@ -181,7 +201,7 @@ export function SopPage() {
     stage = (
       <>
         <StageHeader
-          breadcrumb={`${t("sop.demoBadge")} · #${task.number}`}
+          breadcrumb={`${workspace.name} · ${t("sop.demoBadge")} · #${task.number}`}
           title={task.title}
           meta={<Badge tone="info">{`${t("sop.typeLabel", { id: task.type })}　${info.name}`}</Badge>}
           actions={newButton}
@@ -212,6 +232,12 @@ export function SopPage() {
               {subStepList(step.generic, "g")}
               <SectionHeader level={3} label={t("sop.typeSpecific", { id: task.type, name: info.name })} count={typed?.length ?? 0} />
               {typed ? subStepList(typed, "t") : <p className="web-p web-muted">{t("sop.typeSpecificNone")}</p>}
+              {coreLine(t, core, stepN) && (
+                <p className="web-sop-core">
+                  <Badge tone="info">{t("ws.core")}</Badge>
+                  <span>{coreLine(t, core, stepN)}</span>
+                </p>
+              )}
             </Card>
 
             {showCriteria && (
@@ -316,6 +342,27 @@ export function SopPage() {
           </dl>
         </Card>
       )}
+      <Card title={t("ws.coreOf", { name: workspace.name })}>
+        <dl className="web-dl web-dl--stack">
+          <div>
+            <dt>{t("ws.llm")}</dt>
+            <dd>{core.llm.provider === "none" ? t("ws.notSet") : `${t(`ws.provider_${core.llm.provider}`)}${core.llm.model ? ` · ${core.llm.model}` : ""}`}</dd>
+          </div>
+          <div>
+            <dt>{t("ws.agents")}</dt>
+            <dd>{core.agents.length ? core.agents.map((a) => t(`ws.agent_${a}`)).join("、") : t("ws.notSet")}</dd>
+          </div>
+          <div>
+            <dt>{t("ws.runtime")}</dt>
+            <dd>{t(`ws.runtime_${core.runtime}`)}</dd>
+          </div>
+        </dl>
+        <div className="web-row">
+          <Button size="sm" variant="ghost" icon={<Cpu />} onClick={() => navigate("/settings/core")}>
+            {t("ws.editCore")}
+          </Button>
+        </div>
+      </Card>
       <Card title={t("sop.legend")}>
         <ul className="web-sop-legend">
           {MARKS.map((k) => (

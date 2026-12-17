@@ -48,7 +48,7 @@
 | **02** | [現成產品重疊性分析](02-product-overlap-analysis.md) | `02-product-overlap-analysis.md` |
 | **03** | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | `concept/cost-benefit-and-feasibility.md` |
 | **04** | [使用情境應用範例](#應用範例) | `examples/00-overview.md` 與 `examples/01` 至 `examples/46` |
-| **05** | [統一使用 SOP](#使用-sop) | `sop/00-overview.md` 至 `sop/02-unified-sop.md` |
+| **05** | [統一使用 SOP](#使用-sop) | `sop/00-overview.md` 至 `sop/03-workspace-structure.md` |
 
 ## 延伸實作規格
 
@@ -154,13 +154,14 @@ PactUI 為什麼要做、做什麼、範圍與技術邊界在哪裡。建議照�
 
 ## 使用 SOP
 
-從 46 份應用範例整理出七種任務類型，再定一套使用方式：八個主要步驟對所有任務通用，子步驟依任務類型拆開，每個子步驟標出目前程式做得到，還是排在哪個里程碑。介面原型在 `apps/web` 的「流程」頁。
+從 46 份應用範例整理出七種任務類型，再定一套使用方式：八個主要步驟對所有任務通用，子步驟依任務類型拆開，每個子步驟標出目前程式做得到，還是排在哪個里程碑。介面原型在 `apps/web`：最上層是工作空間，「流程」頁是其中一個工作介面。
 
 | # | 文件 | 內容 |
 |---|------|------|
 | 00 | [總覽](sop/00-overview.md) | SOP 一覽、介面原型的畫面對應 |
 | 01 | [任務類型分類](sop/01-task-types.md) | 分類規則、七種任務類型、46 份範例對照 |
 | 02 | [統一使用 SOP](sop/02-unified-sop.md) | 八個主要步驟的通用子步驟、各類型子步驟與現況 |
+| 03 | [工作空間結構](sop/03-workspace-structure.md) | 原型以工作空間為最上層：左上角切換、rail 加入工作介面、工作空間設定放核心能力 |
 
 ## 規劃書
 
