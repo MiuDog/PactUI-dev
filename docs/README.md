@@ -27,137 +27,22 @@
 ## 現有問題分析與需求定義
 > 當前生產力出現什麼問題?
 
-### 1. 純對話式介面互動性低，難以控制細節
-
-**問題**
-
-純對話介面的互動性低。使用者用語言難以控制設計型任務的細節，也很難在不附加檔案、只靠對話的情況下，提供足夠完整的資訊。
-
-**解法**
-
-本產品需要提供自由介面 API，分兩個階段：
-
-1. **第一階段**：由開發者設計介面，並由本產品定義好的方法負責溝通，讓 agent 能夠理解，且上下文利用率最高。
-2. **第二階段**：由 agent 即時設計介面，讓使用者在第一時間即時互動回應。這種功能可以視為「多模態介面」。
-
-**現有產品的覆蓋**
-
-| 產品 | 覆蓋到的部分 | 出處 |
-| :--- | :--- | :--- |
-| [MCP Apps](analysis/mcp-apps.md) | 開發者預先把 HTML／JS 介面打包成工具的 `ui://` 資源，agent 呼叫工具後，宿主在對話中以沙盒 iframe 顯示，使用者直接在介面上操作；附開發用 skills | MP1–MP2、MP4 |
-| [A2UI](analysis/a2ui.md) | 開發者提供元件目錄，agent 即時送資料描述畫面（不送程式碼），由應用自己的元件渲染；SDK 協商目錄並產生給 agent 的 prompt 與 skills；渲染端與 agent 可互相呼叫函式 | A21–A24 |
-| [AG-UI](analysis/ag-ui.md) | 應用與 agent 之間的事件協定：共享狀態以快照與 JSON Patch 同步、agent 呼叫應用端工具；生成式 UI 讓 agent 執行中渲染型別化元件，或經 A2UI、MCP Apps 的宣告式介面；輸入可含圖片、音訊、影片、文件 | AU1、AU3、AU5–AU6、AU8 |
-| [Open WebUI](analysis/open-webui.md) | 開發者可在訊息工具列加按鈕、在使用者與模型之間加過濾層、加自訂模型；介面仍以對話為主 | OW1–OW3 |
-| [Agor](analysis/agor.md) | 2D 畫布上的卡片與區域；agent 經 MCP 即時產生小型互動 app（儀表板、mockup、計算機），不需部署就畫在畫布上；agent 用和 UI 相同的 API | AG2、AG13、AG15 |
-| [Prototyper](analysis/prototyper.md) | 人與 agent 共用一張畫布；外部 agent 經 MCP 操作畫布與檔案；agent 建出 React 或單檔 HTML app 並預覽；給 agent 的設計規則（色盤、畫面範式） | PT1–PT3、PT7–PT8 |
-| [Claude Code](analysis/claude-code.md) | 對話中出結構化選擇題，agent 可在選項附自己產生的 HTML 視覺預覽，也可自由回答 | CC10–CC12 |
-| [Kiro](analysis/kiro.md) | 需求、設計、任務三份規格檔，開工前可讀可改、可對段落留言 | KR1、KR3 |
-| [Agent Skills](analysis/agent-skills.md) | 啟動時只載入名稱與描述，任務符合時才讀全文或執行腳本 | AS1–AS2 |
-
-#### 結論
-
-<!-- 由 chiayu 填寫 -->
-
-### 2. 僅提供輕量工具對接，難以將工作模式建立穩定體系並維護
-
-**問題**
-
-大部分工具只提供 MCP、skills 這類輕量工具對接。但如果使用者需要的是從一次任務中，建立可以抽出來重複使用的工作模式呢？這可以拆成兩個問題：
-
-1. 本產品如何處理「工具量級」。
-2. 本產品如何把「工作模式」抽出來。
-
-**解法**
-
-<!-- 由 chiayu 填寫 -->
-
-**現有產品的覆蓋**
-
-| 產品 | 對應的子問題 | 覆蓋到的部分 | 出處 |
+| # | 問題 | 解法 | 文件 |
 | :--- | :--- | :--- | :--- |
-| [Agent Skills](analysis/agent-skills.md) | 工具量級 | 輕量對接的格式：`SKILL.md` 加選用的腳本與參考檔，啟動時只載入名稱與描述 | AS1–AS2 |
-| [Claude Code](analysis/claude-code.md) | 工具量級 | 外掛把 skills、subagent、hooks、MCP server、LSP server、workflows 打包成一個單位；可宣告依賴、附評測；安裝前顯示上下文成本 | CC1–CC6 |
-| [Codex](analysis/codex.md) | 工具量級 | 外掛打包 skills、MCP server、瀏覽器擴充、hooks；hooks 可拒絕或改寫工具呼叫 | CX7–CX8 |
-| [goose](analysis/goose.md) | 工具量級 | recipe 把指示、擴充、參數、結構化輸出、重試與 shell 檢查寫在同一份，可分享、排程、驗證 | GS1–GS7 |
-| [Dify](analysis/dify.md) | 工具量級 | 六種外掛，除了工具與模型，也能換掉 agent 的推理迴圈 | DF7 |
-| [n8n](analysis/n8n.md) | 工具量級 | 視覺工作流與範本；跨 agent 共用的 skills 與知識庫 | N1–N2、N10 |
-| [Make](analysis/make.md) | 工具量級 | 把整個 scenario 變成一個 MCP 工具，可指定哪些參數由 AI 填 | MK3 |
-| [Hermes Agent](analysis/hermes-agent.md) | 工作模式抽出 | agent 在摸出多步驟流程、踩坑後找到解法、被使用者糾正時，自己寫成技能；寫入可先暫存審核；背景整理久未使用或重疊的技能；`/learn` 可從對話中剛做過的流程產生技能 | H6–H9 |
-| [Memorix](analysis/memorix.md) | 工作模式抽出 | procedural 等長期記憶附來源證據，抓到的內容先當候選，審核後才升級；從 commit 萃取工程事實 | MX3–MX4 |
-| [Kiro](analysis/kiro.md) | 工作模式抽出 | 從既有程式產生 steering 文件（結構、技術、產品），並保持更新 | KR6 |
-| [OpenSpec](analysis/openspec.md) | 工作模式抽出 | 每次變更封存時，把該次的規格併回主規格 | OS4 |
+| 1 | 純對話式介面互動性低，難以控制細節 | 自由介面 API，第一階段由開發者設計，第二階段由 agent 即時設計（多模態介面） | [問題一](concept/problem-1-interaction.md) |
+| 2 | 僅提供輕量工具對接，難以將工作模式建立穩定體系並維護 | 拆成「工具量級」與「工作模式抽出」兩個子問題 | [問題二](concept/problem-2-work-patterns.md) |
+| 3 | 單次僅能與單一 Agent 互動，並由 Agent 自行委派任務，分工受限於框架 | 自由建立與管理 agent，並控制上下文 | [問題三](concept/problem-3-multi-agent.md) |
+| 4 | 實驗 harness 缺少共通協定，只能依賴現成工具 | 使用者透過 API 與本產品溝通，只改想改的部分，設計自己的能力層 | [問題四](concept/problem-4-harness-protocol.md) |
 
-#### 結論
-
-<!-- 由 chiayu 填寫 -->
-
-### 3. 單次僅能與單一 Agent 互動，並由 Agent 自行委派任務，分工受限於框架
-
-**問題**
-
-現有服務的主流是只與單一 agent 溝通，再交由內部 orchestrator 控制任務。但這種架構不一定能適應所有工作任務類型，尤其是需要追蹤階段與工作職責的模式。
-
-**解法**
-
-自由建立與管理 agent，並控制上下文，可能可以提供更適合使用者的工作型態。
-
-**現有產品的覆蓋**
-
-| 產品 | 覆蓋到的部分 | 出處 |
-| :--- | :--- | :--- |
-| [Hermes Agent](analysis/hermes-agent.md) | 每個 agent 是獨立的 profile，有自己的設定、記憶、技能與人格檔；`delegate_task` 開隔離上下文的子 agent，可平行；持久的 Kanban 看板把每張卡派給一個具名 agent，有任務相依與審查交接 | H5、H15–H17 |
-| [Agor](analysis/agor.md) | 每件工作一個 worktree；session 可 fork（複製上下文）或 spawn（新上下文的子 session）；每個 session 選不同 runtime；Teammate 以身分檔定義、有自己的記憶；工作區共享知識庫 | AG1、AG3、AG6–AG8、AG10 |
-| [AionUi](analysis/aionui.md) | Leader 拆解任務並委派給 Teammate 平行執行；信箱與任務板共享結果；執行中可增減成員，每個 agent 有自己的權限確認 | AI5–AI7 |
-| [open-tag](analysis/open-tag.md) | 任務板有 todo、in_progress、in_review、done、closed 等階段，認領是原子操作；agent 之間交接留稽核紀錄；一般頻道工作只有一個負責人；每個 agent 依序排隊 | OT2–OT3、OT10–OT11 |
-| [Cline](analysis/cline.md) | 協調者 agent 拆任務交給專家 agent，團隊狀態跨 session 保留；看板上的卡可連結相依，完成後自動開始下一張 | CL4、CL10–CL11 |
-| [Vibe Kanban](analysis/vibe-kanban.md) | 看板管理 issue 與優先度；每個 workspace 給 agent 一個 branch、終端機與 dev server | VK1、VK3 |
-| [Claude Squad](analysis/claude-squad.md) | 每個 agent 一個 tmux session 與 worktree，可跑任意 CLI 程式 | CS1、CS5 |
-| [Emdash](analysis/emdash.md) | 每個任務一個 worktree；自動偵測 35 家 CLI agent | EM1–EM2 |
-| [Zed](analysis/zed.md) | 同一視窗多個 thread，各選不同 agent；可控制每個 agent 能存取的資料夾與 repo | ZD8–ZD9 |
-| [Codex](analysis/codex.md) | 自訂子 agent 寫成 TOML 檔；子 agent 繼承父層的沙盒與核准設定 | CX6 |
-| [Letta](analysis/letta.md) | 一個記憶區塊可掛給多個 agent，可設唯讀；任一 agent 可把其他 agent 當子 agent 呼叫 | LT4–LT5 |
-| [Mastra](analysis/mastra.md) | working memory 依 resource 讓 agent 跨 thread 共用；委派時子 agent 的記憶自動隔離 | MA10、MA12 |
-| [OwnPilot](analysis/ownpilot.md) | 多 agent crew 的角色分派與委派協定；agent 之間互傳訊息 | OP10 |
-
-#### 結論
-
-<!-- 由 chiayu 填寫 -->
-
-### 4. 實驗 harness 缺少共通協定，只能依賴現成工具
-
-**問題**
-
-對開發者而言，想實驗一個 harness 卻缺少 ACP 時，往往只能依賴現成工具；但 ACP 在生態系中難以取得共識。
-
-**解法**
-
-使用者可以設計一個環境，透過 API 與本產品溝通，自己只關注想改變的部分，就能設計出自己的一套能力層並實際使用。
-
-**現有產品的覆蓋**
-
-| 產品 | 覆蓋到的部分 | 出處 |
-| :--- | :--- | :--- |
-| [ACP Agent Client](analysis/acp-agent-client.md) | 從官方 ACP registry 安裝 agent；client 在初始化時宣告能力，agent 才會送對應內容；協定沒有的 8 項要由 client 自己做；各家另有私有擴充；線上協定是 v1，v2 仍是草案 | AC5、AC9–AC13 |
-| [Zed](analysis/zed.md) | 已接 ACP 的 client 與約 60 個 agent；ACP Registry 讓 agent 註冊一次就出現在所有支援的 client；可自訂 agent 的啟動指令；MCP 與權限可能經 ACP 轉送 | ZD1–ZD4、ZD6 |
-| [Hermes Agent](analysis/hermes-agent.md) | 同一個 agent 可當 ACP server、OpenAI 相容 API、MCP client 或 MCP server；外掛可加工具、hook、記憶 provider、context engine | H24–H26、H28 |
-| [goose](analysis/goose.md) | 以 `goose acp` 當子行程，讓別的應用把 goose 當 agent；可做預設好供應商與擴充的自家發行版 | GS9、GS11 |
-| [AG-UI](analysis/ag-ui.md) | 應用與 agent 之間的事件協定，已整合多個 agent 框架 | AU1、AU9 |
-| [Dify](analysis/dify.md) | 應用可發佈成 API；Agent Strategy 外掛可換掉推理迴圈 | DF6–DF7 |
-| [Open WebUI](analysis/open-webui.md) | Pipe 把自訂 agent 加進模型選單，可以不接 LLM；Open Terminal 讓它成為 agent harness 的執行層 | OW1、OW7 |
-| [Codex](analysis/codex.md) | hooks 涵蓋十多個事件，可拒絕或改寫工具呼叫 | CX7 |
-
-#### 結論
-
-<!-- 由 chiayu 填寫 -->
-
+每份文件包含問題、解法、現有產品的覆蓋表與結論。
 
 ## 文件架構
 
 | # | 文件 | 檔案路徑 |
 | :--- | :--- | :--- |
-| **01** | [現有問題分析與解法設計](01-problem-and-solution.md) | `01-problem-and-solution.md` |
+| **01** | [現有問題分析與需求定義](#現有問題分析與需求定義) | `concept/problem-1-interaction.md` 至 `concept/problem-4-harness-protocol.md` |
 | **02** | [現成產品重疊性分析](02-product-overlap-analysis.md) | `02-product-overlap-analysis.md` |
-| **03** | [成本效益與可行性評估](03-cost-benefit-and-feasibility.md) | `03-cost-benefit-and-feasibility.md` |
+| **03** | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | `concept/cost-benefit-and-feasibility.md` |
 
 ## 延伸實作規格
 
@@ -187,6 +72,11 @@ PactUI 為什麼要做、做什麼、範圍與技術邊界在哪裡。建議照�
 | 06 | [技術邊界與架構分層](concept/06-architecture.md) | 五層架構、邊界與接口契約、設計原則 |
 | 07 | [可行性評估](concept/07-feasibility.md) | 協定現況、競品比較、主要風險 |
 | 08 | [能力邊界與 API](concept/08-capabilities-api.md) | 擴充點、能力清單 |
+| 問題一 | [純對話式介面互動性低](concept/problem-1-interaction.md) | 問題、解法、現有產品的覆蓋 |
+| 問題二 | [僅提供輕量工具對接](concept/problem-2-work-patterns.md) | 問題、兩個子問題、現有產品的覆蓋 |
+| 問題三 | [單次僅能與單一 Agent 互動](concept/problem-3-multi-agent.md) | 問題、解法、現有產品的覆蓋 |
+| 問題四 | [實驗 harness 缺少共通協定](concept/problem-4-harness-protocol.md) | 問題、解法、現有產品的覆蓋 |
+| — | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | 工作空間與範本的現有覆蓋、各層還要做什麼、看法 |
 | — | [參考來源](concept/references.md) | 外部資料連結 |
 
 ## 規劃書

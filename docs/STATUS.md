@@ -23,6 +23,8 @@
 | [06 技術邊界與架構分層](concept/06-architecture.md) | 草稿 | 2026-12-07 | |
 | [07 可行性評估](concept/07-feasibility.md) | 草稿 | 2026-12-07 | 協定與競品資訊需定期複查 |
 | [08 能力邊界與 API](concept/08-capabilities-api.md) | 骨架 | | 待細化 |
+| [問題一至四](README.md#現有問題分析與需求定義) | 草稿 | 2026-12-17 | 由 README 搬到 concept/problem-1～4；問題二的解法與四題結論待 chiayu 填 |
+| [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | 草稿 | 2026-12-17 | 以「工作空間」為評估對象；第四節是 chiayu 要求的看法 |
 | [參考來源](concept/references.md) | 持續更新 | 2026-12-07 | |
 | [規劃書](spec/00-overview.md) | v0.1 草案 | 2026-12-07 | F-01 至 F-46、E2E 驗收、里程碑 M0–M8 含 M7.5 |
 | [SDK reference](sdk/00-overview.md) | v0.1 草案，實作前的契約來源 | 2026-12-07 | 對應規劃書 v0.1；6 種暴露邊界、10 組系統 API（第 10 組預留）、設計規範 |
@@ -36,5 +38,6 @@
 
 ## 已知問題
 
-- [README.md](README.md) 的「文件架構」表連到 `01-problem-and-solution.md`、`03-cost-benefit-and-feasibility.md`，這兩份還不存在；`02-product-overlap-analysis.md` 已由原 analysis/02、03 合併而成。
+- 文件架構的 01、03 已放進 concept/（2026-12-17）。chiayu 表示 02 不保留，但 36 份產品報告的「對應」欄（P、Q、T）與 [AGENTS.md](AGENTS.md) 都還指向它，處理方式待定。
+- concept/01 至 08 是舊版內容，之後可能整併或刪除。
 - `validation/` 目錄不在本 repo，但 concept/04、concept/07、decisions/0016 至 0024、review/validation-review.md 都連到它，連結目前是斷的。

@@ -1,5 +1,11 @@
 # 變更紀錄
 
+## 2026-12-17（文件架構：01、03 放進 concept/）
+
+- 依 chiayu 的調整，把「現有問題分析與需求定義」的四題（問題、解法、覆蓋表、結論）從 [README.md](README.md) 搬到 [concept/problem-1-interaction.md](concept/problem-1-interaction.md) 至 [concept/problem-4-harness-protocol.md](concept/problem-4-harness-protocol.md)，README 只留一張表與簡短說明。
+- 新增 [concept/cost-benefit-and-feasibility.md](concept/cost-benefit-and-feasibility.md)：工作空間與範本的現有覆蓋（11 個產品）、PactUI 現況、各層還要做什麼，以及 chiayu 要求的看法。
+- README 的「文件架構」表改指向新位置，「構想」表加入五份新文件；同步 [STATUS.md](STATUS.md) 與 [AGENTS.md](AGENTS.md)。02 的去留另外處理。
+
 ## 2026-12-17（計畫發想：核心價值）
 
 - [README.md](README.md) 的「專案原型計畫發想」新增「核心價值：工作空間」：chiayu 說明工作空間是沒有實際功能的基地層，可接上 AI 能力、互動介面與工作模式，並能打包成範本。
