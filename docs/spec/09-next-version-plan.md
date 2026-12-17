@@ -149,10 +149,20 @@ interface ModuleManifest {
   harness?: { layer: "context" | "command" | "loop"; entry: string; provides?: string[]; interfaces?: InterfaceAdaptation }[];  // D-0015 三層
 
   requires?: { contracts?: string[]; modules?: { id: string; minVersion: number }[] };
-  capabilities: Capability[];                          // 安裝時列給使用者核准
+  reads?: FieldRead[];                                 // D-0028：接到工作空間後自動可讀的欄位
+  capabilities: Capability[];                          // 寫入與其他能力；安裝時和 reads 一起列給使用者核准
   configSchema?: JsonSchema;                           // 每個工作空間一份設定
   entry?: string;                                      // 上傳模組的前端進入點（沙盒 iframe，見 sdk/ui §3）
   migrations?: { from: number; to: number; entry: string }[];   // 升級時轉換自己的記錄
+}
+
+interface FieldRead {
+  source:                           // 讀哪一種資料狀態
+    | "workspace" | "core" | "project" | "task" | "decision" | "run" | "worker" | "dispatch" | "member"
+    | `collection:${string}`;       // 任一模組的集合，例如 "collection:pactui.sop:task_state"
+  fields: string[];                 // 欄位路徑，例如 ["id", "title", "status", "assignee", "acceptance[].level"]；不接受 "*"
+  scope: "workspace" | "project";   // project：只讀接上的專案
+  where?: Record<string, unknown>;  // 選用的固定條件，例如 { "status": ["todo", "doing"] }
 }
 
 interface InterfaceContribution {
@@ -184,11 +194,11 @@ interface ActionDecl {
 }
 
 type Capability =
-  | "project:read" | "task:read" | "task:write" | "decision:read" | "decision:answer" | "run:read" | "run:control"
+  | "task:write" | "decision:answer" | "run:control"     // 讀取改由 reads 宣告；舊的 *:read 能力視為讀取該實體全部非敏感欄位，只為相容保留一版
   | "memory:read" | "memory:write" | "message:read" | "message:write"
-  | "record:read" | "action:invoke" | "subscribe:project"
-  | "core:read" | "context:read" | "storage:module"
-  | "worker:read" | "worker:manage" | "dispatch:create" | "dispatch:cancel"     // D-0026：模組使用 Worker 的權限
+  | "action:invoke" | "subscribe:project"
+  | "context:read" | "storage:module"
+  | "worker:manage" | "dispatch:create" | "dispatch:cancel"     // D-0026：模組使用 Worker 的權限
   | "llm:invoke";                    // W5-B 才會用到
 ```
 
@@ -234,12 +244,27 @@ stateDiagram-v2
 ### 6.5 模組怎麼讀核心能力與資料來源（D-0028）
 
 - 資料來源只有一個，就是工作空間本身：任務、待決、Run、Worker、派工、模組的記錄與設定、rail 都存在裡面，記憶、對話紀錄、產出物這些上下文也是。模組、介面、agent、API 都只是它的檢視，不另存一份當真相；模組自己的快取必須能從資料來源重建。
-- 模組依權限讀取：`task:read`、`record:read` 這類讀資料，`context:read` 讀組好的上下文（`GET /workspaces/{W}/context`），`core:read` 讀核心能力。
+- 模組讀資料靠 manifest 的 `reads` 宣告欄位，接到工作空間就自動可讀（第 6.5a 節）；`context:read` 讀組好的上下文（`GET /workspaces/{W}/context`）。
 - 核心能力只有一個入口：REST `GET /workspaces/{W}/core`、`GET /workspaces/{W}/workers`；前端是 Host Bridge 的 `host.core`；agent 是 MCP 的 `pactui_get_context`。三者回同一份「核心能力檢視」（第 8.3 節），**不含任何金鑰的值**。
 - 寫入只經過核心的端點或模組宣告的動作，每次寫入都是資料來源裡的一個事件。
 - 交出工作只有一個入口：`POST /workspaces/{W}/dispatches`（第 8.1 節），前端是 `host.dispatch`，agent 是 MCP 的 `pactui_dispatch`。模組不能自己建立 Run，也不能自己建立 Worker（W12-A 時只有拿到 `worker:manage` 的模組可以）。
 - 變更時推 `workspace.core_changed`、`worker.*`、`dispatch.*`、`record.*` 事件，工作介面 1 秒內跟著更新，不需要重新整理（原型 `useCoreCapabilities` 的行為改由伺服器事件驅動）。
 - `requiresCore` 有缺時，工作介面照原型的做法顯示「未設定」與「修改核心能力」按鈕；動作需要該能力時回 `422 core_missing`，`details.missing` 列出缺什麼。
+
+### 6.5a 接上就能讀：欄位宣告（D-0028 第 4 條）
+
+chiayu：「真相來源只有該工作空間內的資料狀態，當然不包含敏感資訊，只需要各確保模組介面接到工作空間就能自動讀取特定欄位取得資訊」。
+
+| 步驟 | 做法 |
+| :--- | :--- |
+| 宣告 | 模組在 manifest 的 `reads` 列出要讀的資料種類與欄位（上方 `FieldRead`）。只能列欄位，不能用萬用字元 |
+| 核准 | 安裝到工作空間時，安裝畫面把 `reads` 和其他權限一起列出，使用者核准一次（D-0029 的 W3） |
+| 自動可讀 | 安裝後，`scope: workspace` 的欄位立即可讀；接上某個專案後，該專案 `scope: project` 的欄位立即可讀。不需要另外設定連線、填欄位對應或寫查詢 |
+| 只看到宣告的欄位 | 伺服器依 `reads` 把資料裁成只有宣告的欄位再回給模組，事件推送也一樣裁過；沒宣告的欄位不出現在回應裡，而不是回錯誤 |
+| 敏感資訊不可讀 | 資料來源本來就不存金鑰的值；另外有一份不可宣告的欄位清單：`LlmEndpoint.keyRef`、成員的電子郵件與登入資訊、Run 與外部 session 的 token、`Worker.binding.config` 中標為敏感的欄位。宣告這些欄位的模組在檢查與上傳時就被拒（`pactui module check` 與 `POST /modules` 回 422 `field_not_readable`） |
+| 升級 | 新版 `reads` 多了欄位時，升級要重新核准；少了欄位直接生效 |
+
+讀取的入口見第 8.1 節的 `GET /workspaces/{W}/modules/{moduleId}/data/{source}`、第 8.6 節的 `host.data`；agent 經 MCP 呼叫模組動作時，動作拿到的也是同一份裁過的資料。
 
 ### 6.6 接上後怎麼呈現與互動（D-0025 第 4、5 條）
 
@@ -277,7 +302,13 @@ chiayu 的例子：「使用者接上「目標看板」模組，就可以用看�
   "specVersion": 2, "id": "example.goal-board", "version": 1, "name": "目標看板",
   "author": { "kind": "user", "name": "chiayu" },
   "requiresCore": ["agents", "workers"],
-  "capabilities": ["task:read", "task:write", "record:read", "action:invoke", "core:read", "worker:read", "dispatch:create", "dispatch:cancel", "subscribe:project"],
+  "reads": [
+    { "source": "task", "scope": "project", "fields": ["id", "title", "status", "assignee"] },
+    { "source": "worker", "scope": "workspace", "fields": ["id", "name", "status", "isDefault"] },
+    { "source": "dispatch", "scope": "project", "fields": ["id", "workerId", "status", "runId", "error.message"] },
+    { "source": "core", "scope": "workspace", "fields": ["agents[].name", "agents[].availability", "missing"] }
+  ],
+  "capabilities": ["task:write", "action:invoke", "dispatch:create", "dispatch:cancel", "subscribe:project"],
   "interfaces": [{ "id": "main", "label": "目標看板", "icon": "<svg …/>", "stage": { "view": "board" }, "needsProject": true, "badge": "count" }],
   "collections": [{
     "name": "card", "scope": "project", "contract": "goal-board.card@1",
@@ -427,6 +458,7 @@ Worker 沿用既有的 `wkr`。
 | `moduleId`, `version` | string, int | |
 | `status` | `enabled` \| `disabled` | |
 | `grantedCapabilities` | Capability[] | 使用者核准的權限；必須涵蓋 manifest 的 `capabilities` |
+| `grantedReads` | FieldRead[] | 使用者核准的可讀欄位，等於安裝版本 manifest 的 `reads`；伺服器依此裁切資料 |
 | `config` | object | 依 `configSchema` 驗證 |
 | `installedBy` | Actor | |
 
@@ -634,11 +666,12 @@ SQLite 加一次遷移（`user_version` +1）：
 | `GET`／`PATCH`／`DELETE` | `/llm-endpoints/{id}` | | |
 | `POST` | `/llm-endpoints/{id}/check` | 送一個最小請求，回 `{status, latencyMs, error, keyPresent}` | maintainer |
 | `POST` | `/llm-endpoints/{id}/complete` | W5-B 才實作：`{messages, maxTokens?}` → `{text, usage}` | 模組需 `llm:invoke` |
+| `GET` | `/workspaces/{W}/modules/{moduleId}/data/{source}` | `?projectId=&sinceSeq=&limit=&cursor=`；只回 `grantedReads` 中該資料種類的欄位；`scope: project` 的資料只列模組已接上的專案 | 模組本身（模組 token） |
 | `GET` | `/workspaces/{W}/context` | `?projectId=&taskId=`；組好的上下文，形狀同 MCP `pactui_get_context` | 成員（模組需 `context:read`） |
 | `POST` | `/workspaces/{W}/export` | 產生匯出檔（第 7.5 節），完成後推 `workspace.exported`，回下載位置；P1 | owner |
 | `POST` | `/workspaces/import` | 上傳匯出檔，建立同 ID 的工作空間；P1 | Org admin（Personal：本人） |
 | `GET`／`POST` | `/workspaces/{W}/agent-sources`、`/runners/pairing-codes`、`/runners`、`/environments` | 原 `/teams/{T}/...`，舊路徑保留一版作別名 | 同現況 |
-| `GET`／`POST` | `/workspaces/{W}/workers` | `?projectId=&status=`；建立：`{name, responsibility?, binding, projectId?}` | 成員／maintainer（模組需 `worker:read`／`worker:manage`） |
+| `GET`／`POST` | `/workspaces/{W}/workers` | `?projectId=&status=`；建立：`{name, responsibility?, binding, projectId?}` | 成員／maintainer（模組讀取依 `reads`，建立需 `worker:manage`） |
 | `GET`／`PATCH` | `/workers/{id}` | | 同上 |
 | `POST` | `/workers/{id}/rebind`、`/pause`、`/resume`、`/retire` | | maintainer |
 | `GET`／`POST` | `/workspaces/{W}/dispatches` | 建立：`{projectId, workerId?, taskId?, input, notBefore?, recordId?}`；回 `Dispatch` | 成員（模組需 `dispatch:create`，agent 經 MCP 同） |
@@ -648,14 +681,14 @@ SQLite 加一次遷移（`user_version` +1）：
 | `GET` | `/modules` | Org 目錄；`?origin=builtin,uploaded` | 登入 |
 | `GET` | `/modules/{moduleId}/versions/{version}` | manifest | 登入 |
 | `POST` | `/modules` | 上傳套件（multipart）；agent 經 MCP 發布時改為開 Decision | Org admin（Personal：本人） |
-| `GET`／`POST` | `/workspaces/{W}/modules` | 安裝：`{moduleId, version, grantedCapabilities, config?}` | maintainer |
+| `GET`／`POST` | `/workspaces/{W}/modules` | 安裝：`{moduleId, version, grantedCapabilities, grantedReads, config?}` | maintainer |
 | `PATCH`／`DELETE` | `/workspaces/{W}/modules/{moduleId}` | `{version?, status?, config?, grantedCapabilities?}` | maintainer |
 | `GET`／`POST` | `/projects/{P}/modules` | 接上：`{moduleId, config?}`；模組必須已安裝在該專案的工作空間 | 專案 lead 以上 |
 | `PATCH`／`DELETE` | `/projects/{P}/modules/{moduleId}` | 拔掉 | 專案 lead 以上 |
 | `GET`／`POST` | `/workspaces/{W}/interfaces` | 加入：`{moduleId, interfaceId, after?}` | 成員（rail 是工作空間共用的；個人排序之後再談） |
 | `PATCH`／`DELETE` | `/workspace-interfaces/{id}` | `{label?, before?, after?}` | 成員 |
-| `GET` | `/workspaces/{W}/collections`、`/projects/{P}/collections` | | `record:read` |
-| `GET` | `/collections/{collectionId}/records` | `?scopeId=&state=&sinceSeq=&limit=&cursor=` | `record:read` |
+| `GET` | `/workspaces/{W}/collections`、`/projects/{P}/collections` | | 成員；模組依 `reads` |
+| `GET` | `/collections/{collectionId}/records` | `?scopeId=&state=&sinceSeq=&limit=&cursor=` | 成員；模組依 `reads` |
 | `POST` | `/actions/{actionId}/invoke` | `{scope: {kind, id}, input}` → `{result, events: [evtId]}` | `action:invoke`＋動作的 `roles` |
 | `GET`／`POST` | `/workspaces/{W}/projects` | 原 `/teams/{T}/projects` | |
 | `PUT` | `/projects/{P}/workdir` | 原 `/projects/{P}/workspace`（W4） | |
@@ -686,7 +719,7 @@ Idempotency-Key: 6b1c...
 
 ```http
 POST /api/v1/workspaces/wsp_01JFZ7.../modules
-{ "moduleId": "acme.timeline", "version": 3, "grantedCapabilities": ["task:read", "record:read", "action:invoke", "core:read"] }
+{ "moduleId": "acme.timeline", "version": 3, "grantedCapabilities": ["task:write", "action:invoke"], "grantedReads": [{ "source": "task", "scope": "project", "fields": ["id", "title", "status"] }] }
 
 POST /api/v1/projects/prj_01JG.../modules
 { "moduleId": "acme.timeline" }
@@ -695,7 +728,7 @@ POST /api/v1/projects/prj_01JG.../modules
 權限不足時：
 
 ```json
-{ "error": { "code": "capability_not_granted", "message": "acme.timeline 需要 task:read", "details": { "missing": ["task:read"] }, "requestId": "req_01JF..." } }
+{ "error": { "code": "capability_not_granted", "message": "acme.timeline 需要 task:write", "details": { "missing": ["task:write"] }, "requestId": "req_01JF..." } }
 ```
 
 看板把卡片拖到代辦時交出的派工：
@@ -754,7 +787,9 @@ host.context;                      // { orgId, workspaceId, projectId?, stage? }
 host.core.get();                   // 8.3 的核心能力檢視
 host.core.onChange(cb);
 host.context.get({ taskId });      // 組好的上下文（需 context:read）
-host.workers.list();               // 核心的 Worker 清單（需 worker:read）
+host.data.list(source, { projectId, sinceSeq });   // 只含 reads 宣告的欄位
+host.data.subscribe(source, cb);   // 推送的變更同樣裁過
+host.workers.list();               // 核心的 Worker 清單（欄位依 reads 宣告）
 host.workers.onChange(cb);
 host.dispatch.create({ projectId, workerId, taskId, input, notBefore });   // 需 dispatch:create
 host.dispatch.cancel(dispatchId);
@@ -777,6 +812,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 | HTTP | code | 情境 |
 | :--- | :--- | :--- |
 | 403 | `capability_not_granted` | 模組呼叫了安裝時沒核准的能力 |
+| 422 | `field_not_readable` | manifest 的 `reads` 宣告了敏感欄位或不存在的欄位 |
 | 409 | `module_not_attached` | 專案沒接上該模組時呼叫它的動作 |
 | 422 | `core_missing` | 動作需要的核心能力沒設定，`details.missing` |
 | 422 | `module_dependency_missing` | 安裝時缺少依賴契約或模組，`details.providers` 列出可提供者 |
@@ -881,6 +917,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 | V-13 | 派工：新工作空間自動有一位預設執行者；不指定 Worker 的派工進入它的佇列；同一位 Worker 的派工依先後一次執行一個；`notBefore` 未到不開始；取消未開始的派工成功，取消已開始的回 409；同一任務同時只有一筆派工在跑 |
 | V-14 | 解耦：「目標看板」在沒有接上「worker團隊」時可以派工；接上後不更新看板版本就能改派給指定的 Worker；拔掉「worker團隊」後已建立的 Worker 與排隊中的派工都不受影響 |
 | V-15 | 真相來源：刪掉所有投影表、搜尋索引與模組快取後重建，每個工作介面的畫面和刪除前相同；工作空間匯出後匯入另一台空的伺服器，投影逐列相同，匯出檔裡找不到金鑰的值與其他工作空間的事件 |
+| V-16 | 接上就能讀：一個只宣告 `task` 的 `id`、`title` 的模組，安裝並接上專案後，不做任何其他設定就能讀到該專案的任務，回應與推送只含這兩個欄位；讀不到未接上的專案；宣告 `keyRef` 的模組在檢查與上傳時被拒 |
 
 端到端情境 **E2E-11 工作空間與模組熱插拔**：
 

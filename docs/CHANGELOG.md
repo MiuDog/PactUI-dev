@@ -1,5 +1,10 @@
 # 變更紀錄
 
+## 2026-12-17（模組接上工作空間就能讀取指定欄位）
+
+- 依 chiayu 的補充「真相來源只有該工作空間內的資料狀態，當然不包含敏感資訊，只需要各確保模組介面接到工作空間就能自動讀取特定欄位取得資訊」，[D-0028](decisions/0028-workspace-source-of-truth.md) 加上第 4、5 條。
+- [09](spec/09-next-version-plan.md) 新增第 6.5a 節：模組 manifest 用 `reads` 宣告要讀的欄位，安裝時核准，之後自動可讀且只拿到宣告的欄位；不可宣告的敏感欄位清單；模組安裝加 `grantedReads`；新增讀取端點、`host.data`、錯誤碼 `field_not_readable` 與驗收條件 V-16；讀取類能力改由 `reads` 取代。
+
 ## 2026-12-17（下版本計畫：W1 至 W13 定案）
 
 - 依 chiayu 的回覆「workspace 類似 obsidian 的 vault、discord 的 server」新增 [D-0027](decisions/0027-workspace-top-scope.md)：工作空間是最上層範圍，取代 Team。
