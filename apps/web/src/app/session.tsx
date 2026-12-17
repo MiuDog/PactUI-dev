@@ -1,4 +1,4 @@
-import type { MeResponse, Team } from "@pactui/protocol";
+import type { MeResponse, Workspace } from "@pactui/protocol";
 import { Skeleton } from "@pactui/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect } from "react";
@@ -6,12 +6,16 @@ import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { isUnauthenticated, useMe, useStatus } from "../data/queries";
 import { getToken, setToken } from "../data/session";
+import { pickWorkspace, useCurrentWorkspaceId } from "../workspace/workspaceStore";
+import { LegacyImport } from "../workspace/LegacyImport";
 import { FullPageError } from "./FullPageError";
 
 interface Session {
   me: MeResponse;
-  /** Current team (team switcher arrives with M2; the first team for now). */
-  team: Team | undefined;
+  /** The open workspace (spec/09 §7.1); the browser remembers only its id. */
+  workspace: Workspace | undefined;
+  /** @deprecated same as `workspace` (pre-M2.5 name, kept while pages move over). */
+  team: Workspace | undefined;
 }
 
 const SessionCtx = createContext<Session | null>(null);
@@ -39,6 +43,7 @@ export function RequireSession() {
   const qc = useQueryClient();
   const status = useStatus();
   const me = useMe(!!token);
+  const remembered = useCurrentWorkspaceId();
 
   useEffect(() => {
     if (me.error && isUnauthenticated(me.error)) {
@@ -53,8 +58,10 @@ export function RequireSession() {
   if (me.isPending) return <Splash />;
   if (me.error) return <FullPageError error={me.error} onRetry={() => void me.refetch()} />;
 
+  const workspace = pickWorkspace(me.data.workspaces, remembered);
   return (
-    <SessionCtx.Provider value={{ me: me.data, team: me.data.teams[0] }}>
+    <SessionCtx.Provider value={{ me: me.data, workspace, team: workspace }}>
+      <LegacyImport />
       <Outlet />
     </SessionCtx.Provider>
   );

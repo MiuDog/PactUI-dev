@@ -10,7 +10,7 @@ import type {
   Run,
   Runner,
   Transcript,
-  Workspace,
+  Workdir,
 } from "@pactui/protocol";
 import { PactApiError, type PactClient } from "@pactui/sdk";
 import { useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -221,13 +221,13 @@ export function useCheckEnvironment(teamId: string) {
   });
 }
 
-export function useBindWorkspace(project: Project | undefined) {
+export function useBindWorkdir(project: Project | undefined) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (ws: Workspace) => client.projects.bindWorkspace(project!.id, ws),
+    mutationFn: (wd: Workdir) => client.projects.bindWorkdir(project!.id, wd),
     onSuccess: (p) => {
       qc.setQueryData(qk.project(p.id), p);
-      qc.setQueryData<Project[]>(qk.projects(p.teamId), (old) => old?.map((x) => (x.id === p.id ? p : x)));
+      qc.setQueryData<Project[]>(qk.projects(p.workspaceId), (old) => old?.map((x) => (x.id === p.id ? p : x)));
     },
   });
 }

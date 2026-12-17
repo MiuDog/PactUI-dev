@@ -1,7 +1,7 @@
 /**
  * In-browser PactClient: realistic seed data, server-side rules (transitions, ifMatch, archived
  * projects), events with per-scope seq, and simulated teammates so realtime can be seen without a server.
- * Used when VITE_PACTUI_MOCK=1 or when @pactui/sdk has no createPactClient yet (see client.ts).
+ * Test-only fake: component tests mock `data/client` with this (never part of the product build).
  */
 import {
   canTransition,
@@ -21,13 +21,14 @@ import {
   type SessionResponse,
   type Task,
   type TaskStatus,
-  type Team,
+  type Workspace,
   type User,
 } from "@pactui/protocol";
 import { PactApiError, type ConnectionState, type PactClient, type SubscribeOptions, type TaskListQuery } from "@pactui/sdk";
-import type { DirectoryEntry, DirectoryProvider } from "./directory";
+import type { DirectoryEntry, DirectoryProvider } from "../../data/directory";
 import { createAgentMock, type AgentMockOptions } from "./mockAgents";
-import type { Chunk } from "./agentCache";
+import { createWorkspaceMock } from "./mockWorkspace";
+import type { Chunk } from "../../data/agentCache";
 import { ORG_ID, SEED_USERS, SEED_WORKERS, seedData, seedTeam, sid, TEAM_ID, type SeedUser } from "./seed";
 
 export interface MockClientOptions extends AgentMockOptions {
@@ -39,6 +40,8 @@ export interface MockClientOptions extends AgentMockOptions {
   fresh?: boolean;
   /** Simulate teammates and Workers changing tasks while subscribed (default true). */
   simulate?: boolean;
+  /** Initial rail (module ids) per workspace id; default: the seed workspace has the M2 interfaces. */
+  rail?: Record<string, string[]>;
   /** Fail list endpoints with 503 (to exercise error states). */
   failLists?: boolean;
   /** Ms between simulated events (default 14–26 s). */
@@ -59,7 +62,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
   let org: Org | null = setupDone
     ? { id: ORG_ID, name: "Acme", edition: "team", settings: {}, createdAt: new Date(now - 40 * 86_400_000).toISOString(), updatedAt: new Date(now).toISOString(), version: 1 }
     : null;
-  const teams: Team[] = setupDone ? [seedTeam(now)] : [];
+  const teams: Workspace[] = setupDone ? [seedTeam(now)] : [];
   const seed = setupDone ? seedData(now) : { projects: [], tasks: [] };
   const projects: Project[] = seed.projects;
   const tasks: Task[] = seed.tasks;
@@ -251,8 +254,14 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
     options,
   );
 
+  const m25 = createWorkspaceMock(
+    { wait, clone, nowIso, err, teams, projects, tasks, userId: () => currentUser().id },
+    options.rail ?? (setupDone ? { [TEAM_ID]: ["pactui.overview", "pactui.sop", "pactui.board", "pactui.runs", "pactui.decisions"] } : {}),
+  );
+
   // ---------- client ----------
   const client: PactClient & DirectoryProvider = {
+    ...m25,
     async status() {
       await wait();
       return { version: "0.1.0-mock", apiVersion: "1", profile: "solo", setupRequired: !setupDone };
@@ -265,7 +274,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
       const user: SeedUser & { createdAt: string } = { id: sid("usr", 1), email: req.email, displayName: req.displayName, password: req.password, orgRole: "owner", createdAt: nowIso() };
       users.push(user);
       org = { id: ORG_ID, name: req.orgName ?? "Personal", edition: req.edition ?? "personal", settings: {}, createdAt: nowIso(), updatedAt: nowIso(), version: 1 };
-      teams.push({ id: TEAM_ID, orgId: ORG_ID, name: req.teamName, members: [{ userId: user.id, role: "owner" }], settings: {}, createdAt: nowIso(), updatedAt: nowIso(), version: 1 });
+      teams.push({ id: TEAM_ID, orgId: ORG_ID, name: req.workspaceName ?? req.teamName ?? "Workspace", description: "", icon: null, status: "active", core: { llmEndpointId: null, agentSourceIds: [], defaultEnvironmentId: null, defaultWorkerId: null }, templateRef: null, members: [{ userId: user.id, role: "owner" }], settings: {}, createdAt: nowIso(), updatedAt: nowIso(), version: 1 });
       setupDone = true;
       return { token: TOKEN_PREFIX + user.id, user: toUser(user) };
     },
@@ -295,11 +304,12 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
     async me(): Promise<MeResponse> {
       await wait();
       const user = currentUser();
-      return clone({ user: toUser(user), org: org!, teams: teams.filter((t) => t.members.some((m) => m.userId === user.id)) });
+      const mine = teams.filter((t) => t.members.some((m) => m.userId === user.id));
+      return clone({ user: toUser(user), org: org!, workspaces: mine, teams: mine });
     },
 
     teams: {
-      async list(): Promise<Page<Team>> {
+      async list(): Promise<Page<Workspace>> {
         await wait();
         currentUser();
         return clone({ items: teams, nextCursor: null });
@@ -307,7 +317,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
       async create(req) {
         await wait();
         const user = currentUser();
-        const team: Team = { id: newId("team"), orgId: ORG_ID, name: req.name, members: [{ userId: user.id, role: "owner" }], settings: {}, createdAt: nowIso(), updatedAt: nowIso(), version: 1 };
+        const team: Workspace = { id: newId("workspace"), orgId: ORG_ID, name: req.name, description: "", icon: null, status: "active", core: { llmEndpointId: null, agentSourceIds: [], defaultEnvironmentId: null, defaultWorkerId: null }, templateRef: null, members: [{ userId: user.id, role: "owner" }], settings: {}, createdAt: nowIso(), updatedAt: nowIso(), version: 1 };
         teams.push(team);
         return clone(team);
       },
@@ -331,7 +341,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
         await wait();
         currentUser();
         if (options.failLists) throw err(503, "internal", "伺服器暫時無法回應");
-        return clone({ items: projects.filter((p) => p.teamId === teamId), nextCursor: null });
+        return clone({ items: projects.filter((p) => p.workspaceId === teamId), nextCursor: null });
       },
       async create(teamId, req) {
         await wait();
@@ -339,11 +349,11 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
         if (!req.name?.trim()) throw err(422, "validation_failed", "請輸入名稱", { field: "name" });
         const p: Project = {
           id: newId("project"),
-          teamId: teamId as `team_${string}`,
+          workspaceId: teamId as `team_${string}`,
           name: req.name.trim(),
           goal: req.goal ?? "",
           status: "active",
-          workspace: null,
+          workdir: null,
           members: [{ userId: user.id, role: "lead" }],
           modules: [],
           createdAt: nowIso(),
@@ -380,7 +390,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
         p.version++;
         return clone(p);
       },
-      bindWorkspace: agents.bindWorkspace,
+      bindWorkdir: agents.bindWorkdir,
     },
 
     runs: agents.runs,
@@ -421,7 +431,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
           number: Math.max(10, ...list.map((x) => x.number)) + 1,
           title: req.title.trim(),
           description: req.description ?? "",
-          acceptanceCriteria: (req.acceptanceCriteria ?? []).map((c, i) => ({ id: `ac${i + 1}`, text: c.text, met: false })),
+          acceptanceCriteria: (req.acceptanceCriteria ?? []).map((c, i) => ({ id: `ac${i + 1}`, text: c.text, met: false, level: c.level ?? ("manual" as const), evidence: null })),
           status,
           assignee: req.assignee ?? null,
           parentId: (req.parentId ?? null) as Task["parentId"],

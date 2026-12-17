@@ -6,7 +6,6 @@ import { Navigate } from "react-router";
 import { AppFrame } from "../app/AppFrame";
 import { getLastProjectId } from "../app/links";
 import { getBuiltins, hrefFor, isSystem, railFor, type BuiltinContribution } from "../registry/registry";
-import { canAdd } from "./workspaceModel";
 import { useWorkspace } from "./workspaceStore";
 
 /**
@@ -17,10 +16,11 @@ export function InterfaceGate({ contribution, children }: { contribution: Builti
   const { t } = useTranslation();
   const { workspace, addInterface } = useWorkspace();
   if (isSystem(contribution) || workspace.interfaces.includes(contribution.id)) return <>{children}</>;
+  if (!workspace.loaded) return null;
 
   // Home ("/") of a workspace without the overview: go to its first interface that has a page of its own.
   if (contribution.path === "/") {
-    const ctx = { lastProjectId: workspace.boundToServer ? getLastProjectId() : null };
+    const ctx = { lastProjectId: getLastProjectId() };
     const target = railFor(getBuiltins(), workspace.interfaces)
       .filter((b) => !isSystem(b.contribution))
       .map((b) => hrefFor(b.contribution, ctx))
@@ -29,7 +29,6 @@ export function InterfaceGate({ contribution, children }: { contribution: Builti
   }
 
   const name = t(contribution.contributes.rail?.label ?? contribution.name);
-  const addable = canAdd(workspace, contribution.id);
   return (
     <AppFrame
       defaultInspectorOpen={false}
@@ -40,8 +39,8 @@ export function InterfaceGate({ contribution, children }: { contribution: Builti
             <EmptyState
               icon={<Blocks />}
               title={t("ws.notAdded", { name, workspace: workspace.name })}
-              description={addable ? t("ws.notAddedBody") : t("ws.needsServer")}
-              action={addable ? <Button onClick={() => addInterface(contribution.id)}>{t("ws.addNamed", { name })}</Button> : undefined}
+              description={t("ws.notAddedBody")}
+              action={<Button onClick={() => addInterface(contribution.id)}>{t("ws.addNamed", { name })}</Button>}
             />
           </div>
         </>

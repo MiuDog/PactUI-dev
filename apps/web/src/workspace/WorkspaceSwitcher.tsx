@@ -3,6 +3,7 @@ import { Check, Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { errorMessage } from "../app/FullPageError";
 import { useWorkspace } from "./workspaceStore";
 
 interface Props {
@@ -18,12 +19,22 @@ export function WorkspaceSwitcher({ onSwitch, onCreated }: Props) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
 
-  const submit = () => {
-    if (!name.trim()) return;
-    create(name);
-    setName("");
-    setCreating(false);
-    onCreated();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const submit = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await create(name);
+      setName("");
+      setCreating(false);
+      onCreated();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -41,7 +52,7 @@ export function WorkspaceSwitcher({ onSwitch, onCreated }: Props) {
           { id: "label", type: "label", label: t("ws.label") },
           ...workspaces.map((w) => ({
             id: w.id,
-            label: w.boundToServer ? `${w.name}（${t("ws.serverShort")}）` : w.name,
+            label: w.name,
             icon: w.id === workspace.id ? <Check /> : <Avatar name={w.name} size="xs" decorative />,
             onSelect: () => w.id !== workspace.id && onSwitch(w.id),
           })),
@@ -56,7 +67,7 @@ export function WorkspaceSwitcher({ onSwitch, onCreated }: Props) {
         title={t("ws.create")}
         description={t("ws.createLead")}
         footer={
-          <Button variant="primary" disabled={!name.trim()} onClick={submit}>
+          <Button variant="primary" disabled={!name.trim()} loading={busy} onClick={() => void submit()}>
             {t("ws.createSubmit")}
           </Button>
         }
@@ -65,10 +76,15 @@ export function WorkspaceSwitcher({ onSwitch, onCreated }: Props) {
           className="web-stack"
           onSubmit={(e) => {
             e.preventDefault();
-            submit();
+            void submit();
           }}
         >
           <TextField label={t("ws.name")} value={name} onChange={(e) => setName(e.currentTarget.value)} autoFocus />
+          {error != null && (
+            <p className="web-form__error" role="alert">
+              {errorMessage(error, t("errors.network"))}
+            </p>
+          )}
         </form>
       </Drawer>
     </>

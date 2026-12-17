@@ -109,7 +109,7 @@ export function useConnectivity(): Connectivity {
 
 const PROJECT_BACKGROUND_TYPES = ["run.*", "session.*", "decision.*", "project.*"];
 const TRANSCRIPT_TYPES = ["message.*", "tool_call.*", "plan.*"];
-const TEAM_TYPES = ["runner.*", "environment.*", "agent_source.*"];
+const TEAM_TYPES = ["runner.*", "environment.*", "agent_source.*", "interface.*", "workspace.*", "llm_endpoint.*", "module.*", "worker.*", "dispatch.*"];
 
 /**
  * Route one event into every cache it affects. Idempotent (the folds skip applied events), so the
@@ -134,9 +134,9 @@ export function applyAgentEvent(qc: QueryClient, e: PactEvent): void {
       const run = qc.getQueryData<Run[]>(ak.runs(projectId))?.find((r) => r.id === e.payload.runId);
       if (run?.taskId) void qc.invalidateQueries({ queryKey: qk.tasks(projectId) });
     }
-    if (e.type === "project.workspace_bound") {
-      const ws = e.payload.workspace;
-      const patch = (p: Project): Project => (p.version < e.seq ? { ...p, workspace: ws, version: e.seq } : p);
+    if (e.type === "project.workdir_bound") {
+      const workdir = e.payload.workdir;
+      const patch = (p: Project): Project => (p.version < e.seq ? { ...p, workdir, version: e.seq } : p);
       const one = qc.getQueryData<Project>(qk.project(projectId));
       if (one) qc.setQueryData(qk.project(projectId), patch(one));
       for (const [key, list] of qc.getQueriesData<Project[]>({ queryKey: ["projects"] }))
@@ -145,8 +145,15 @@ export function applyAgentEvent(qc: QueryClient, e: PactEvent): void {
     return;
   }
 
-  if (e.scope.kind === "team") {
+  if (e.scope.kind === "workspace") {
     const teamId = e.scope.id;
+    // Rail, core capabilities, LLM endpoints and installed modules (spec/09 V-05).
+    if (e.type.startsWith("interface.")) void qc.invalidateQueries({ queryKey: ["ws", "interfaces", teamId] });
+    if (e.type === "workspace.core_changed" || e.type.startsWith("llm_endpoint.")) void qc.invalidateQueries({ queryKey: ["ws", "core", teamId] });
+    if (e.type.startsWith("llm_endpoint.")) void qc.invalidateQueries({ queryKey: ["ws", "llm", teamId] });
+    if (e.type.startsWith("module.")) void qc.invalidateQueries({ queryKey: ["ws", "modules", teamId] });
+    if (e.type.startsWith("worker.") || e.type.startsWith("dispatch.")) void qc.invalidateQueries({ queryKey: ["ws", "workers", teamId] });
+    if (e.type === "workspace.updated" || e.type.startsWith("workspace.member")) void qc.invalidateQueries({ queryKey: ["me"] });
     fold<Runner[]>(ak.runners(teamId), applyRunnerEvent);
     fold<ExecutionEnvironment[]>(ak.environments(teamId), applyEnvironmentEvent);
     fold<AgentSourceWithStatus[]>(ak.agentSources(teamId), applyAgentSourceEvent);
@@ -174,7 +181,7 @@ export function useBackgroundRealtime(teamId: string | undefined, projectIds: st
     if (teamId)
       offs.push(
         client.realtime.subscribe(
-          { kind: "team", id: teamId as `team_${string}` },
+          { kind: "workspace", id: teamId as `wsp_${string}` },
           {
             types: TEAM_TYPES,
             onEvent: (e) => applyAgentEvent(qc, e),

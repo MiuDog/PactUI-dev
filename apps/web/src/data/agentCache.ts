@@ -306,7 +306,7 @@ export function applyRunnerEvent(list: Runner[], e: Ev): Runner[] {
       ...list,
       {
         id: p.runnerId,
-        teamId: e.scope.id as Runner["teamId"],
+        workspaceId: e.scope.id as Runner["workspaceId"],
         kind: p.kind,
         name: p.name,
         os: null,
@@ -350,7 +350,7 @@ export function applyEnvironmentEvent(list: ExecutionEnvironment[], e: Ev): Exec
       ...list,
       {
         id: p.environmentId,
-        teamId: e.scope.id as ExecutionEnvironment["teamId"],
+        workspaceId: e.scope.id as ExecutionEnvironment["workspaceId"],
         name: p.name,
         kind: p.kind,
         runnerId: p.runnerId,
@@ -394,7 +394,7 @@ export function applyAgentSourceEvent(list: AgentSourceWithStatus[], e: Ev): Age
   if (e.type === "agent_source.created") {
     if (i !== -1) return list;
     const p = e.payload;
-    const meta = { id: p.sourceId, teamId: e.scope.id as AgentSourceWithStatus["source"]["teamId"], createdAt: e.occurredAt, updatedAt: e.occurredAt, version: e.seq };
+    const meta = { id: p.sourceId, workspaceId: e.scope.id as AgentSourceWithStatus["source"]["workspaceId"], createdAt: e.occurredAt, updatedAt: e.occurredAt, version: e.seq };
     const source: AgentSourceWithStatus["source"] =
       p.kind === "acp" ? { ...meta, kind: "acp", name: p.name, config: p.config } : { ...meta, kind: "ollama", name: p.name, config: p.config };
     return [...list, { source, availability: [] }];

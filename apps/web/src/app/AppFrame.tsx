@@ -27,15 +27,14 @@ interface AppFrameProps {
  */
 export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = true }: AppFrameProps) {
   const { t } = useTranslation();
-  const { me, team } = useSession();
+  const { me, workspace } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const link = useLink();
   const signOut = useSignOut();
   const connectivity = useConnectivity();
   const ws = useWorkspace();
-  // Only the bound workspace reads the server (Team → Project); the others are local environments.
-  const teamId = ws.workspace.boundToServer ? team?.id : undefined;
+  const teamId = workspace?.id;
   const projects = useProjects(teamId);
   const [moreOpen, setMoreOpen] = useState(false);
   const [interfacesOpen, setInterfacesOpen] = useState(false);
@@ -69,12 +68,10 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
     );
   };
 
-  /** Switching workspace lands on the first work interface of the new one. */
+  /** Switching workspace lands on its home; the gate there forwards to its first work interface. */
   const switchWorkspace = (id: string) => {
     ws.switchTo(id);
-    const next = ws.workspaces.find((w) => w.id === id);
-    const first = next && railFor(getBuiltins(), next.interfaces).find((b) => !isSystem(b.contribution));
-    navigate(first ? hrefFor(first.contribution, { lastProjectId: next?.boundToServer ? ctx.lastProjectId : null }) : "/settings/interfaces");
+    navigate("/");
   };
 
   const commands = useMemo<CommandItem[]>(() => {
