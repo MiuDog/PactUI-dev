@@ -9,6 +9,7 @@
 | **M0 骨架** | 專案結構、CI、容器與主機程式可建置；React＋TS 前端骨架與 design tokens | F-25（部分）、F-03（AC-1、2）、F-30（AC-1） | `docker compose up` 後可登入；`pactui --version` |
 | **M1 核心** | 事件日誌、投影、Team／Project／Task、即時訂閱 | F-01、F-02、F-03、F-04、F-05（不含 worktree）、F-07 | 兩個瀏覽器同時看同一塊看板，即時同步 |
 | **M2 接上 agent** | Host Runner、ACP client 端、MCP server、單 agent harness | F-14、F-15、F-18、F-19、F-21、F-22、F-11、F-09 | 在 Web UI 對 Claude Agent 下任務，agent 透過 MCP 更新任務，權限請求出現在待決面板 |
+| **M2.5 工作空間與真實資料**（建議，[09](09-next-version-plan.md)） | 工作空間取代 Team 成為最上層；模組依 [D-0025](../decisions/0025-module-hot-plug.md) 安裝到工作空間並熱插拔到專案；Worker 與派工依 [D-0026](../decisions/0026-worker-core.md) 成為核心能力；介面資料全部改由伺服器提供，移除 mock | F-04、F-05、F-10（部分）、F-18、F-22、F-23、F-31、F-36（AC-1、2）、F-37 | E2E-11、E2E-12：兩個工作空間互相隔離；目標看板的卡片拖到代辦後由 Worker 排程執行，接上 worker團隊後可改派 |
 | **M3 編輯器** | ACP agent 端 | F-20、F-05（worktree） | 在 Zed 中透過 PactUI 對話，Web UI 即時看到同一個 Run |
 | **M4 Worker、記憶與第一個驗證情境** | Worker、記憶池、@Worker；共享狀態原語、白板與懸賞模組、模組管理、多 session 總覽、每 Run worktree（vibe coder，[D-0018](../decisions/0018-vibe-coder-first.md)） | F-10、F-12、F-08、F-36、F-37、F-44、F-45、F-21（AC-5） | 替換 Worker 的 agent 來源後，Worker 仍記得先前的專案慣例；E2E-9 |
 | **M5 本地模型與協作** | Ollama 自建迴圈、多角色 harness | F-17、F-16 | `builtin.trio` 以 Claude（dev）＋Codex（reviewer）完成任務；`builtin.focus` 以 Ollama 完成任務 |

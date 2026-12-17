@@ -41,6 +41,8 @@ chiayu 的方向（2026-12-17）：「應該將原本最大的 scope 改為『�
 
 ## 對不上的地方
 
+伺服器端怎麼補齊這些缺口，寫在 [下版本計畫](../spec/09-next-version-plan.md) 第十節；模組的規範見 [D-0025](../decisions/0025-module-hot-plug.md)，Worker 是核心能力見 [D-0026](../decisions/0026-worker-core.md)。
+
 - **伺服器資料模型沒有工作空間。** 伺服器與 SDK 仍是 Team → Project → Task。原型用「接伺服器」來接：只有一個工作空間接到目前登入的 Team，總覽、看板、Run、待決這四個讀伺服器的工作介面只能放進它；其他工作空間只能放本機示範資料與還沒實作的工作介面。
 - **規劃書的範圍模型是 Org → Team → Project**（[範圍模型](../concept/03-scope-model.md)），繼承與沉澱都以 Team 為資產層。工作空間和 Team 的關係（一對一、一個工作空間含多個 Team，或取代 Team）規劃書沒有定；原型的做法是一個工作空間對一個 Team。
 - **agent 來源與 Runner 有兩份。** 伺服器上 agent 來源與 Runner 是 Team 層級設定（設定頁「Team 設定」），核心能力裡的 agent 來源與執行環境是原型自己的一份，兩者沒有接起來。
