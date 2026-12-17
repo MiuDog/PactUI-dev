@@ -12,6 +12,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./module-kit": {
+      "types": "./src/module-kit.ts",
+      "default": "./src/module-kit.ts"
     }
   },
   "scripts": {

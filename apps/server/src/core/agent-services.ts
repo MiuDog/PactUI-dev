@@ -3,7 +3,7 @@ import {
   CreateAgentSourceRequest,
   PAIRING_CODE_TTL_MS,
   PairRunnerRequest,
-  Workspace,
+  Workdir,
   newId,
   type AgentSource,
   type AgentSourceAvailability,
@@ -21,9 +21,9 @@ import { hashToken } from "../auth/auth.js";
 import { AppError, conflict, notFound } from "../errors.js";
 import { STRINGS } from "../harness/strings.js";
 import type { RunnerHub } from "../runners/hub.js";
-import { validateWorkspace } from "./validate.js";
+import { validateWorkdir } from "./validate.js";
 import { releaseBlockers } from "./blockers.js";
-import { actorOf, requireProject, requireProjectFor, requireTeam, type Caller } from "./access.js";
+import { actorOf, requireProject, requireProjectFor, requireWorkspace, type Caller } from "./access.js";
 import type { Core } from "./core.js";
 
 /** GET <baseUrl>/api/tags with a short timeout; offline on any failure. */
@@ -147,6 +147,8 @@ export class AgentServices {
       taskId?: string | null;
       /** F-09 AC-5: the decision expires after this many seconds (default: never). */
       timeoutSeconds?: number | null;
+      /** Server-set details shown with the decision (e.g. a module waiting to be published). */
+      context?: Record<string, unknown>;
     },
   ): Promise<Decision> {
     const decisionId = newId("decision");
@@ -179,7 +181,7 @@ export class AgentServices {
         taskId,
         kind: req.kind,
         question: req.question,
-        context: {},
+        context: req.context ?? {},
         options,
         expiresAt: req.timeoutSeconds ? new Date(Date.parse(ctx.now) + req.timeoutSeconds * 1000).toISOString() : null,
       });
@@ -190,12 +192,17 @@ export class AgentServices {
 
   /* ---------------- agent sources (F-18) ---------------- */
 
-  async createAgentSource(user: User, teamId: string, input: z.input<typeof CreateAgentSourceRequest>): Promise<AgentSource> {
+  async createAgentSource(user: User, workspaceId: string, input: z.input<typeof CreateAgentSourceRequest>): Promise<AgentSource> {
     const req = CreateAgentSourceRequest.parse(input);
     const sourceId = newId("agentSource");
     const { result } = await this.core.execute(actorOf(user), async (ctx) => {
-      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_agents");
-      await ctx.emit({ kind: "team", id: team.id }, "agent_source.created", { sourceId, ...req } as never);
+      const { workspace } = await requireWorkspace(ctx.tx.projections, user, workspaceId, "manage_agents");
+      await ctx.emit({ kind: "workspace", id: workspace.id }, "agent_source.created", { sourceId, ...req } as never);
+      // The default executor gets the first agent source when it has none yet (W11-A).
+      const def = workspace.core.defaultWorkerId ? await ctx.tx.projections.getWorker(workspace.core.defaultWorkerId) : null;
+      if (def && def.status !== "retired" && !def.binding.agentSourceId) {
+        await ctx.emit({ kind: "workspace", id: workspace.id }, "worker.rebound", { workerId: def.id, binding: { ...def.binding, agentSourceId: sourceId } });
+      }
       return (await ctx.tx.projections.getAgentSource(sourceId))!;
     });
     return maskSource(result);
@@ -206,18 +213,27 @@ export class AgentServices {
       const src = await ctx.tx.projections.getAgentSource(sourceId);
       if (!src) throw notFound("agent source");
       try {
-        await requireTeam(ctx.tx.projections, user, src.teamId, "manage_agents");
+        await requireWorkspace(ctx.tx.projections, user, src.workspaceId, "manage_agents");
       } catch (err) {
         if (err instanceof AppError && err.code === "not_found") throw notFound("agent source");
         throw err;
       }
-      await ctx.emit({ kind: "team", id: src.teamId }, "agent_source.removed", { sourceId: src.id });
+      // spec/09 §7.12: a source the core capabilities or a worker still uses cannot be removed.
+      const ws = await ctx.tx.projections.getWorkspace(src.workspaceId);
+      const workers = (await ctx.tx.projections.listWorkers(src.workspaceId)).filter((w) => w.status !== "retired" && w.binding.agentSourceId === src.id);
+      if (ws?.core.agentSourceIds.includes(src.id) || workers.length) {
+        throw new AppError("in_use", "agent source is used by the core capabilities or a worker", {
+          core: !!ws?.core.agentSourceIds.includes(src.id),
+          workers: workers.map((w) => w.id),
+        });
+      }
+      await ctx.emit({ kind: "workspace", id: src.workspaceId }, "agent_source.removed", { sourceId: src.id });
     });
   }
 
-  async listAgentSources(user: User, teamId: string): Promise<{ items: AgentSourceWithStatus[] }> {
-    await requireTeam(this.store, user, teamId, "read");
-    const [sources, envs] = await Promise.all([this.store.listAgentSources(teamId), this.store.listEnvironments(teamId)]);
+  async listAgentSources(user: User, workspaceId: string): Promise<{ items: AgentSourceWithStatus[] }> {
+    await requireWorkspace(this.store, user, workspaceId, "read");
+    const [sources, envs] = await Promise.all([this.store.listAgentSources(workspaceId), this.store.listEnvironments(workspaceId)]);
     return { items: sources.map((s) => ({ source: maskSource(s), availability: this.availability(s, envs) })) };
   }
 
@@ -263,12 +279,12 @@ export class AgentServices {
     const src = await this.store.getAgentSource(sourceId);
     if (!src) throw notFound("agent source");
     try {
-      await requireTeam(this.store, user, src.teamId, "read");
+      await requireWorkspace(this.store, user, src.workspaceId, "read");
     } catch (err) {
       if (err instanceof AppError && err.code === "not_found") throw notFound("agent source");
       throw err;
     }
-    const envs = await this.store.listEnvironments(src.teamId);
+    const envs = await this.store.listEnvironments(src.workspaceId);
     if (src.kind === "acp") {
       for (const env of envs) {
         if (this.hub.isOnline(env.runnerId)) await this.runEnvCheck(env, [src.config.command]).catch(() => undefined);
@@ -282,44 +298,44 @@ export class AgentServices {
         }
       }
     }
-    return { source: maskSource(src), availability: this.availability(src, await this.store.listEnvironments(src.teamId)) };
+    return { source: maskSource(src), availability: this.availability(src, await this.store.listEnvironments(src.workspaceId)) };
   }
 
   /* ---------------- runners (F-22) ---------------- */
 
-  async createPairingCode(user: User, teamId: string, kind: "host" | "remote"): Promise<{ code: string; expiresAt: string }> {
-    const { team } = await requireTeam(this.store, user, teamId, "manage_agents");
+  async createPairingCode(user: User, workspaceId: string, kind: "host" | "remote"): Promise<{ code: string; expiresAt: string }> {
+    const { workspace } = await requireWorkspace(this.store, user, workspaceId, "manage_agents");
     let raw = "";
     for (let i = 0; i < 8; i++) raw += PAIRING_ALPHABET[randomInt(PAIRING_ALPHABET.length)];
     const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
     const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS).toISOString();
     await this.core.storage.transaction((tx) =>
-      tx.auth.insertPairingCode({ codeHash: hashCode(code), teamId: team.id, kind, createdBy: user.id, expiresAt, usedAt: null }),
+      tx.auth.insertPairingCode({ codeHash: hashCode(code), workspaceId: workspace.id, kind, createdBy: user.id, expiresAt, usedAt: null }),
     );
     return { code, expiresAt };
   }
 
   /** POST /runners/pair: the code is the credential (single use, 10 min). Returns the runner token once. */
-  async pairRunner(input: z.input<typeof PairRunnerRequest>): Promise<{ runnerId: Runner["id"]; teamId: Runner["teamId"]; token: string }> {
+  async pairRunner(input: z.input<typeof PairRunnerRequest>): Promise<{ runnerId: Runner["id"]; workspaceId: Runner["workspaceId"]; token: string }> {
     const req = PairRunnerRequest.parse(input);
     const runnerId = newId("runner");
     const token = `pact_r_${randomBytes(32).toString("base64url")}`;
     const now = new Date().toISOString();
-    // The pairing code (created by a team owner/maintainer) is the credential; the event's actor is the runner itself.
+    // The pairing code (created by a workspace owner/maintainer) is the credential; the event's actor is the runner itself.
     const { result } = await this.core.execute({ kind: "system", id: runnerId }, async (ctx) => {
       const rec = await ctx.tx.auth.consumePairingCode(hashCode(req.code), now);
       if (!rec) throw new AppError("unauthenticated", "pairing code is invalid, expired or already used");
-      const teamId = rec.teamId as Runner["teamId"];
-      await ctx.emit({ kind: "team", id: teamId }, "runner.paired", { runnerId, kind: rec.kind, name: req.name, ephemeral: req.ephemeral });
-      await ctx.tx.auth.insertRunnerCredential({ runnerId, tokenHash: hashToken(token), teamId, createdAt: now, revokedAt: null });
-      return { runnerId, teamId, token };
+      const workspaceId = rec.workspaceId as Runner["workspaceId"];
+      await ctx.emit({ kind: "workspace", id: workspaceId }, "runner.paired", { runnerId, kind: rec.kind, name: req.name, ephemeral: req.ephemeral });
+      await ctx.tx.auth.insertRunnerCredential({ runnerId, tokenHash: hashToken(token), workspaceId, createdAt: now, revokedAt: null });
+      return { runnerId, workspaceId, teamId: workspaceId, token };
     });
     return result;
   }
 
-  async listRunners(user: User, teamId: string): Promise<{ items: Runner[] }> {
-    await requireTeam(this.store, user, teamId, "read");
-    const runners = await this.store.listRunners(teamId);
+  async listRunners(user: User, workspaceId: string): Promise<{ items: Runner[] }> {
+    await requireWorkspace(this.store, user, workspaceId, "read");
+    const runners = await this.store.listRunners(workspaceId);
     // Liveness is the hub's (heartbeat-based); the projection follows via runner.* events.
     return { items: runners.map((r) => (r.status === "online" && !this.hub.isOnline(r.id) ? { ...r, status: "offline" } : r)) };
   }
@@ -329,14 +345,14 @@ export class AgentServices {
       const r = await ctx.tx.projections.getRunner(runnerId);
       if (!r) throw notFound("runner");
       try {
-        await requireTeam(ctx.tx.projections, user, r.teamId, "manage_agents");
+        await requireWorkspace(ctx.tx.projections, user, r.workspaceId, "manage_agents");
       } catch (err) {
         if (err instanceof AppError && err.code === "not_found") throw notFound("runner");
         throw err;
       }
       if (r.status !== "revoked") {
         await ctx.tx.auth.revokeRunnerCredential(r.id, ctx.now);
-        await ctx.emit({ kind: "team", id: r.teamId }, "runner.revoked", { runnerId: r.id });
+        await ctx.emit({ kind: "workspace", id: r.workspaceId }, "runner.revoked", { runnerId: r.id });
       }
       return (await ctx.tx.projections.getRunner(r.id))!;
     });
@@ -350,16 +366,16 @@ export class AgentServices {
     return this.hub.isOnline(env.runnerId) ? env : { ...env, status: "unavailable" };
   }
 
-  async listEnvironments(user: User, teamId: string): Promise<{ items: ExecutionEnvironment[] }> {
-    await requireTeam(this.store, user, teamId, "read");
-    return { items: (await this.store.listEnvironments(teamId)).map((e) => this.withLiveStatus(e)) };
+  async listEnvironments(user: User, workspaceId: string): Promise<{ items: ExecutionEnvironment[] }> {
+    await requireWorkspace(this.store, user, workspaceId, "read");
+    return { items: (await this.store.listEnvironments(workspaceId)).map((e) => this.withLiveStatus(e)) };
   }
 
   async getEnvironment(user: User, environmentId: string): Promise<ExecutionEnvironment> {
     const env = await this.store.getEnvironment(environmentId);
     if (!env) throw notFound("environment");
     try {
-      await requireTeam(this.store, user, env.teamId, "read");
+      await requireWorkspace(this.store, user, env.workspaceId, "read");
     } catch (err) {
       if (err instanceof AppError && err.code === "not_found") throw notFound("environment");
       throw err;
@@ -370,7 +386,7 @@ export class AgentServices {
   async checkEnvironment(user: User, environmentId: string): Promise<ExecutionEnvironment> {
     const env = await this.getEnvironment(user, environmentId);
     if (!this.hub.isOnline(env.runnerId)) throw new AppError("runner_offline", "the runner for this environment is offline");
-    const sources = await this.store.listAgentSources(env.teamId);
+    const sources = await this.store.listAgentSources(env.workspaceId);
     const commands = sources.flatMap((s) => (s.kind === "acp" ? [s.config.command] : []));
     const ollama = sources.some((s) => s.kind === "ollama" && !s.config.baseUrl && (!s.config.environmentId || s.config.environmentId === env.id));
     await this.runEnvCheck(env, commands, ollama);
@@ -380,7 +396,7 @@ export class AgentServices {
   private async runEnvCheck(env: ExecutionEnvironment, commands: string[], ollama = false) {
     const r = await this.hub.request(env.runnerId, "env.check", { envKey: env.envKey, commands, ...(ollama ? { ollama: {} } : {}) });
     await this.core.execute({ kind: "system", id: env.runnerId }, (ctx) =>
-      ctx.emit({ kind: "team", id: env.teamId }, "environment.checked", {
+      ctx.emit({ kind: "workspace", id: env.workspaceId }, "environment.checked", {
         environmentId: env.id,
         status: r.status,
         capabilities: {
@@ -395,15 +411,15 @@ export class AgentServices {
     );
   }
 
-  /* ---------------- workspace (F-05) ---------------- */
+  /* ---------------- project workdir (F-05, W4-A) ---------------- */
 
-  async bindWorkspace(user: User, projectId: string, input: unknown): Promise<Project> {
-    const ws = Workspace.parse(input);
+  async bindWorkdir(user: User, projectId: string, input: unknown): Promise<Project> {
+    const ws = Workdir.parse(input);
     const { result } = await this.core.execute(actorOf(user), async (ctx) => {
       const { project } = await requireProject(ctx.tx.projections, user, projectId, "manage_project");
       if (project.status === "archived") throw new AppError("project_archived", "project is archived");
-      const checked = await validateWorkspace(ctx.tx.projections, project.teamId, ws);
-      await ctx.emit({ kind: "project", id: project.id }, "project.workspace_bound", { workspace: checked });
+      const checked = await validateWorkdir(ctx.tx.projections, project.workspaceId, ws);
+      await ctx.emit({ kind: "project", id: project.id }, "project.workdir_bound", { workdir: checked });
       return (await ctx.tx.projections.getProject(project.id))!;
     });
     return result;

@@ -9,3 +9,5 @@ export * from "./rank.js";
 export * from "./agents.js";
 export * from "./runner-protocol.js";
 export * from "./mcp.js";
+export * from "./workspace.js";
+export * from "./upcast.js";

@@ -74,7 +74,12 @@ describe("teams (F-04)", () => {
     expect(created.status).toBe(201);
     expect(Team.parse(created.body).members).toEqual([{ userId: fx.owner.user.id, role: "owner" }]);
     const events = await owner.get(`/events?scope=team:${created.body.id}`);
-    expect(events.body.items.map((e: { type: string }) => e.type)).toEqual(["team.created", "team.member_added"]);
+    // M2.5: a workspace is provisioned with built-in modules, collections, a default worker and the rail.
+    const types = events.body.items.map((e: { type: string }) => e.type) as string[];
+    expect(types.slice(0, 2)).toEqual(["workspace.created", "workspace.member_added"]);
+    expect(types.filter((t) => t === "module.installed")).toHaveLength(8);
+    expect(types).toContain("worker.created");
+    expect(types.at(-1)).toBe("interface.added");
 
     const list = await owner.get("/teams?limit=1");
     expect(list.body.items).toHaveLength(1);
@@ -119,13 +124,14 @@ describe("projects (F-05)", () => {
     fx = await setupFixture(s);
   });
 
-  it("writes project.created in the project scope and team.project_listed in the team scope", async () => {
+  it("writes project.created in the project scope and workspace.project_listed in the workspace scope", async () => {
     const owner = api(s, fx.owner.token);
     expect(Project.parse(fx.project).status).toBe("active");
     const pe = await owner.get(`/events?scope=project:${fx.project.id}`);
     expect(pe.body.items.map((e: { type: string; seq: number }) => [e.type, e.seq])).toEqual([["project.created", 1]]);
     const te = await owner.get(`/events?scope=team:${fx.team.id}&types=team.project_listed`);
-    expect(te.body.items.map((e: { type: string }) => e.type)).toEqual(["team.project_listed"]);
+    // The pre-M2.5 filter name still works and returns today's type.
+    expect(te.body.items.map((e: { type: string }) => e.type)).toEqual(["workspace.project_listed"]);
     const list = await owner.get(`/teams/${fx.team.id}/projects`);
     expect(list.body.items.map((p: Project) => p.id)).toEqual([fx.project.id]);
   });

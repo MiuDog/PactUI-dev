@@ -11,10 +11,10 @@ import {
   PostRunMessageRequest,
   ResolveDecisionRequest,
   RunStatus,
-  Workspace,
+  Workdir,
   type Transcript,
 } from "@pactui/protocol";
-import { requireProject, requireTeam } from "../core/access.js";
+import { requireProject, requireWorkspace } from "../core/access.js";
 import type { AgentServices } from "../core/agent-services.js";
 import { AppError, notFound } from "../errors.js";
 import type { HarnessEngine } from "../harness/engine.js";
@@ -114,13 +114,6 @@ export function registerAgentRoutes(app: FastifyInstance, agents: AgentServices,
 
   /* ---------- agent sources & harnesses ---------- */
 
-  app.get<{ Params: { teamId: string } }>("/teams/:teamId/agent-sources", async (req) => agents.listAgentSources(requireUser(req), req.params.teamId));
-
-  app.post<{ Params: { teamId: string } }>("/teams/:teamId/agent-sources", async (req, reply) => {
-    const user = requireUser(req);
-    return reply.code(201).send(await agents.createAgentSource(user, req.params.teamId, parseInput(CreateAgentSourceRequest, req.body)));
-  });
-
   app.delete<{ Params: { sourceId: string } }>("/agent-sources/:sourceId", async (req, reply) => {
     await agents.deleteAgentSource(requireUser(req), req.params.sourceId);
     return reply.code(204).send();
@@ -128,28 +121,13 @@ export function registerAgentRoutes(app: FastifyInstance, agents: AgentServices,
 
   app.post<{ Params: { sourceId: string } }>("/agent-sources/:sourceId/check", async (req) => agents.checkAgentSource(requireUser(req), req.params.sourceId));
 
-  app.get<{ Params: { teamId: string } }>("/teams/:teamId/harnesses", async (req) => {
-    await requireTeam(store, requireUser(req), req.params.teamId, "read");
-    return { items: listHarnesses() };
-  });
-
   /* ---------- runners & environments ---------- */
-
-  app.post<{ Params: { teamId: string } }>("/teams/:teamId/runners/pairing-codes", async (req, reply) => {
-    const user = requireUser(req);
-    const body = parseInput(CreatePairingCodeRequest, req.body);
-    return reply.code(201).send(await agents.createPairingCode(user, req.params.teamId, body.kind));
-  });
 
   app.post("/runners/pair", async (req, reply) => {
     return reply.code(201).send(await agents.pairRunner(parseInput(PairRunnerRequest, req.body)));
   });
 
-  app.get<{ Params: { teamId: string } }>("/teams/:teamId/runners", async (req) => agents.listRunners(requireUser(req), req.params.teamId));
-
   app.post<{ Params: { runnerId: string } }>("/runners/:runnerId/revoke", async (req) => agents.revokeRunner(requireUser(req), req.params.runnerId));
-
-  app.get<{ Params: { teamId: string } }>("/teams/:teamId/environments", async (req) => agents.listEnvironments(requireUser(req), req.params.teamId));
 
   app.get<{ Params: { environmentId: string } }>("/environments/:environmentId", async (req) => agents.getEnvironment(requireUser(req), req.params.environmentId));
 
@@ -157,5 +135,32 @@ export function registerAgentRoutes(app: FastifyInstance, agents: AgentServices,
     agents.checkEnvironment(requireUser(req), req.params.environmentId),
   );
 
-  app.put<{ Params: { projectId: string } }>("/projects/:projectId/workspace", async (req) => agents.bindWorkspace(requireUser(req), req.params.projectId, parseInput(Workspace, req.body)));
+  /* Workspace resources: /workspaces/{W}/… and the pre-M2.5 /teams/{T}/… alias (spec/09 §8.1). */
+  for (const base of ["workspaces", "teams"] as const) {
+    app.get<{ Params: { workspaceId: string } }>(`/${base}/:workspaceId/agent-sources`, async (req) => agents.listAgentSources(requireUser(req), req.params.workspaceId));
+
+    app.post<{ Params: { workspaceId: string } }>(`/${base}/:workspaceId/agent-sources`, async (req, reply) => {
+      const user = requireUser(req);
+      return reply.code(201).send(await agents.createAgentSource(user, req.params.workspaceId, parseInput(CreateAgentSourceRequest, req.body)));
+    });
+
+    app.get<{ Params: { workspaceId: string } }>(`/${base}/:workspaceId/harnesses`, async (req) => {
+      await requireWorkspace(store, requireUser(req), req.params.workspaceId, "read");
+      return { items: listHarnesses() };
+    });
+
+    app.post<{ Params: { workspaceId: string } }>(`/${base}/:workspaceId/runners/pairing-codes`, async (req, reply) => {
+      const user = requireUser(req);
+      const body = parseInput(CreatePairingCodeRequest, req.body);
+      return reply.code(201).send(await agents.createPairingCode(user, req.params.workspaceId, body.kind));
+    });
+
+    app.get<{ Params: { workspaceId: string } }>(`/${base}/:workspaceId/runners`, async (req) => agents.listRunners(requireUser(req), req.params.workspaceId));
+
+    app.get<{ Params: { workspaceId: string } }>(`/${base}/:workspaceId/environments`, async (req) => agents.listEnvironments(requireUser(req), req.params.workspaceId));
+  }
+
+  app.put<{ Params: { projectId: string } }>("/projects/:projectId/workdir", async (req) => agents.bindWorkdir(requireUser(req), req.params.projectId, parseInput(Workdir, req.body)));
+  /** @deprecated pre-M2.5 path (W4-A). */
+  app.put<{ Params: { projectId: string } }>("/projects/:projectId/workspace", async (req) => agents.bindWorkdir(requireUser(req), req.params.projectId, parseInput(Workdir, req.body)));
 }

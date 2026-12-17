@@ -6,7 +6,9 @@ import {
   newId,
   type Actor,
   type ContentBlock,
+  type Project,
   type Run,
+  type RunOrigin,
   type RunStatus,
   type User,
 } from "@pactui/protocol";
@@ -103,18 +105,36 @@ export class HarnessEngine {
   /* ---------------- commands ---------------- */
 
   async createRun(user: User, projectId: string, input: z.input<typeof CreateRunRequest>): Promise<Run> {
+    const { result } = await this.core.execute(actorOf(user), async (ctx) => {
+      const { project } = await requireProject(ctx.tx.projections, user, projectId, "run");
+      return this.createRunIn(ctx, project, input, "web");
+    });
+    this.afterCreate(result.id, projectId);
+    return result;
+  }
+
+  /** Queues the first input and lets the per-project scheduler start the run. */
+  afterCreate(runId: string, projectId: string) {
+    void this.schedule(projectId);
+    void runId;
+  }
+
+  /**
+   * Writes run.created + the first user message inside a command (REST runs and dispatches,
+   * spec/09 §7.6b). Permission checks are the caller's.
+   */
+  async createRunIn(ctx: CommandContext, project: Project, input: z.input<typeof CreateRunRequest>, origin: RunOrigin): Promise<Run> {
     const req = CreateRunRequest.parse(input);
     const harness = resolveHarness(req.harness);
     const runId = newId("run");
-    const { result } = await this.core.execute(actorOf(user), async (ctx) => {
-      const { project } = await requireProject(ctx.tx.projections, user, projectId, "run");
+    {
       if (project.status === "archived") throw new AppError("project_archived", "project is archived");
       const source = await ctx.tx.projections.getAgentSource(req.agentSourceId);
-      if (!source || source.teamId !== project.teamId) throw new AppError("validation_failed", "agent source not found in this team", { field: "agentSourceId" });
-      const environmentId = req.environmentId ?? project.workspace?.environmentId ?? null;
+      if (!source || source.workspaceId !== project.workspaceId) throw new AppError("validation_failed", "agent source not found in this workspace", { field: "agentSourceId" });
+      const environmentId = req.environmentId ?? project.workdir?.environmentId ?? null;
       if (environmentId) {
         const env = await ctx.tx.projections.getEnvironment(environmentId);
-        if (!env || env.teamId !== project.teamId) throw new AppError("validation_failed", "environment not found in this team", { field: "environmentId" });
+        if (!env || env.workspaceId !== project.workspaceId) throw new AppError("validation_failed", "environment not found in this workspace", { field: "environmentId" });
       } else if (source.kind === "acp") {
         throw new AppError("validation_failed", "no environment: bind a workspace to the project or pass environmentId", { field: "environmentId" });
       }
@@ -138,7 +158,7 @@ export class HarnessEngine {
           harness: harness.ref,
           agentSourceId: source.id,
           environmentId,
-          origin: "web",
+          origin,
           externalName: null,
         },
         { correlationId: runId },
@@ -157,11 +177,18 @@ export class HarnessEngine {
         },
         { correlationId: runId },
       );
+      this.pendingInput.set(runId, req.input);
       return (await ctx.tx.projections.getRun(runId))!;
-    });
-    this.pendingInput.set(runId, req.input);
-    void this.schedule(projectId);
-    return result;
+    }
+  }
+
+  /** Runs started by a dispatch: they complete when a turn ends instead of waiting for more input. */
+  private readonly dispatchRuns = new Set<string>();
+  markDispatchRun(runId: string) {
+    this.dispatchRuns.add(runId);
+  }
+  isDispatchRun(runId: string) {
+    return this.dispatchRuns.has(runId);
   }
 
   /** First-turn input of runs still waiting for a slot. */
@@ -281,6 +308,7 @@ export class HarnessEngine {
   }
 
   executionEnded(ex: RunExecution) {
+    this.dispatchRuns.delete(ex.runId);
     if (this.executions.get(ex.runId) === ex) this.executions.delete(ex.runId);
     void this.schedule(ex.projectId);
   }

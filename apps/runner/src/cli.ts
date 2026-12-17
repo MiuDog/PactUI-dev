@@ -4,6 +4,23 @@ import { Command } from "commander";
 import { API_BASE, API_VERSION } from "@pactui/protocol";
 import { configPath, defaultRoots, loadConfig, saveConfig, type RunnerConfig } from "./config.js";
 import { startRunner } from "./runner.js";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { MANIFEST_FILE, pack, scaffold } from "./module-kit.js";
+
+/** Text files of a module directory (skips dot folders, node_modules and packed zips). */
+export function readModuleDir(root: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      if (name.startsWith(".") || name === "node_modules" || name.endsWith(".zip")) continue;
+      const abs = path.join(dir, name);
+      if (statSync(abs).isDirectory()) walk(abs);
+      else files[path.relative(root, abs).split(path.sep).join("/")] = readFileSync(abs, "utf8");
+    }
+  };
+  walk(root);
+  return files;
+}
 
 /** CLI version; the server API major it speaks is API_VERSION from @pactui/protocol. */
 export const RUNNER_VERSION = "0.0.0";
@@ -42,7 +59,7 @@ async function pair(deps: CliDeps, opts: { url: string; code: string; name?: str
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code: opts.code, name: opts.name ?? os.hostname(), kind: "host" }),
   });
-  const body = (await res.json()) as { runnerId?: string; teamId?: string; token?: string; error?: { message: string } };
+  const body = (await res.json()) as { runnerId?: string; workspaceId?: string; teamId?: string; token?: string; error?: { message: string } };
   if (!res.ok || !body.token || !body.runnerId) throw new Error(`pairing failed: ${body.error?.message ?? res.statusText}`);
   const file = deps.configFile();
   const prev = (() => {
@@ -60,7 +77,7 @@ async function pair(deps: CliDeps, opts: { url: string; code: string; name?: str
     environments: { local: { allowedRoots: prev?.environments.local.allowedRoots ?? defaultRoots() } },
   };
   saveConfig(cfg, file);
-  deps.out(`paired as ${body.runnerId} (team ${body.teamId}); config saved to ${file}`);
+  deps.out(`paired as ${body.runnerId} (workspace ${body.workspaceId ?? body.teamId}); config saved to ${file}`);
   deps.out(`allowed roots: ${cfg.environments.local.allowedRoots.join(", ")}  (change with \`pactui runner roots add|remove\`)`);
 }
 
@@ -141,6 +158,48 @@ export function buildCli(partial: Partial<CliDeps> | ((line: string) => void) = 
       cfg.environments.local.allowedRoots = cfg.environments.local.allowedRoots.filter((r) => r !== abs && r !== dir);
       saveConfig(cfg, deps.configFile());
       deps.out(`allowed roots: ${cfg.environments.local.allowedRoots.join(", ") || "(none)"}`);
+    });
+
+  /* ----- module development (spec/09 §6.3) ----- */
+  const mod = program.command("module").description("build PactUI modules: init, check, pack");
+  mod
+    .command("init <id>")
+    .description("create a module skeleton (pactui.module.json with one collection and one action)")
+    .option("--name <name>", "display name")
+    .option("--dir <dir>", "target directory (default: ./<id>)")
+    .action((id: string, opts: { name?: string; dir?: string }) => {
+      const dir = path.resolve(opts.dir ?? id);
+      if (existsSync(path.join(dir, MANIFEST_FILE))) throw new Error(`${path.join(dir, MANIFEST_FILE)} already exists`);
+      mkdirSync(dir, { recursive: true });
+      for (const [name, content] of Object.entries(scaffold(id, opts.name ?? id, { kind: "user", name: os.userInfo().username }))) {
+        writeFileSync(path.join(dir, name), content);
+      }
+      deps.out(`created ${dir}`);
+    });
+  mod
+    .command("check [dir]")
+    .description("validate the manifest: schema, declared reads (sensitive fields are refused), unique names")
+    .action((dir: string | undefined) => {
+      const r = pack(readModuleDir(path.resolve(dir ?? ".")));
+      for (const i of r.issues) deps.out(`${i.code}  ${i.path}  ${i.message}`);
+      if (r.issues.length || !r.manifest) throw new Error(`module check failed (${r.issues.length} issue(s))`);
+      deps.out(`ok  ${r.manifest.id} v${r.manifest.version}`);
+      deps.out(`capabilities: ${r.manifest.capabilities.join(", ") || "(none)"}`);
+      for (const read of r.manifest.reads) deps.out(`reads ${read.source} (${read.scope}): ${read.fields.join(", ")}`);
+    });
+  mod
+    .command("pack [dir]")
+    .description("check and pack into <id>-<version>.zip; prints the SHA-256")
+    .option("--out <dir>", "output directory (default: the module directory)")
+    .action((dir: string | undefined, opts: { out?: string }) => {
+      const root = path.resolve(dir ?? ".");
+      const r = pack(readModuleDir(root));
+      for (const i of r.issues) deps.out(`${i.code}  ${i.path}  ${i.message}`);
+      if (!r.bytes || !r.filename) throw new Error("module check failed; nothing packed");
+      const file = path.join(path.resolve(opts.out ?? root), r.filename);
+      writeFileSync(file, r.bytes);
+      deps.out(`${file}`);
+      deps.out(`sha256 ${r.sha256}  (${r.size} bytes)`);
     });
 
   program

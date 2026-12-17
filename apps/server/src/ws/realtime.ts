@@ -62,9 +62,9 @@ export class RealtimeHub {
   ) {
     this.heartbeat = setInterval(() => this.sweep(), HEARTBEAT_MS);
     this.heartbeat.unref();
-    // F-04 AC-4: a removed member loses live subscriptions to the team and its projects.
+    // F-04 AC-4: a removed member loses live subscriptions to the workspace and its projects.
     this.unlistenAll = core.bus.subscribeAll((e) => {
-      if (e.type === "team.member_removed") void this.revokeTeamAccess(e.scope.id, e.payload.userId);
+      if (e.type === "workspace.member_removed") void this.revokeWorkspaceAccess(e.scope.id, e.payload.userId);
     });
   }
 
@@ -195,14 +195,14 @@ export class RealtimeHub {
     if (matchesType(e.type, sub.types)) conn.send({ op: "event", sub: sub.id, event: e });
   }
 
-  private async revokeTeamAccess(teamId: string, userId: string) {
+  private async revokeWorkspaceAccess(workspaceId: string, userId: string) {
     for (const c of this.conns) {
       if (c.user.id !== userId) continue;
       for (const s of [...c.subs.values()]) {
-        let affected = s.scope.kind === "team" && s.scope.id === teamId;
+        let affected = s.scope.kind === "workspace" && s.scope.id === workspaceId;
         if (!affected && s.scope.kind === "project") {
           const p = await this.core.storage.projections.getProject(s.scope.id);
-          affected = p?.teamId === teamId;
+          affected = p?.workspaceId === workspaceId;
         }
         if (affected) {
           s.unlisten();

@@ -11,8 +11,18 @@ import type {
   RunStatus,
   Task,
   TaskStatus,
-  Team,
-  TeamRole,
+  Workspace,
+  WorkspaceRole,
+  Collection,
+  Dispatch,
+  DispatchStatus,
+  LlmEndpoint,
+  Module,
+  ModuleAttachment,
+  ModuleInstallation,
+  PactRecord,
+  Worker,
+  WorkspaceInterface,
   TranscriptEntry,
   User,
 } from "@pactui/protocol";
@@ -32,6 +42,8 @@ export interface Storage {
   /** Liveness probe for /readyz. */
   ping(): Promise<void>;
   close(): Promise<void>;
+  /** True after a schema migration that dropped projections; the app rebuilds them on start (spec/09 §7.14). */
+  readonly needsRebuild?: boolean;
 }
 
 export interface StorageTx {
@@ -85,15 +97,17 @@ export interface ProjectionStore {
   getUserByEmail(email: string): Promise<User | null>;
   putUser(user: User): Promise<void>;
 
-  getTeam(id: string): Promise<Team | null>;
-  putTeam(team: Team): Promise<void>;
-  /** Teams the user is a member of, ordered by id. */
-  listTeamsForUser(userId: string, page: PageRequest): Promise<PageResult<Team>>;
-  getMemberRole(teamId: string, userId: string): Promise<TeamRole | null>;
+  getWorkspace(id: string): Promise<Workspace | null>;
+  putWorkspace(workspace: Workspace): Promise<void>;
+  /** Workspaces the user is a member of, ordered by id. */
+  listWorkspacesForUser(userId: string, page: PageRequest): Promise<PageResult<Workspace>>;
+  getMemberRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
+  /** Every workspace (startup backfill of built-in modules and default workers). */
+  listAllWorkspaces(): Promise<Workspace[]>;
 
   getProject(id: string): Promise<Project | null>;
   putProject(project: Project): Promise<void>;
-  listProjects(teamId: string, page: PageRequest): Promise<PageResult<Project>>;
+  listProjects(workspaceId: string, page: PageRequest): Promise<PageResult<Project>>;
 
   getTask(id: string): Promise<Task | null>;
   putTask(task: Task): Promise<void>;
@@ -129,21 +143,77 @@ export interface ProjectionStore {
   /** True when allowed for the whole project or for this worker. */
   isToolAllowed(projectId: string, toolKey: string, workerId: string | null): Promise<boolean>;
 
-  /* ----- M2: runners, environments, agent sources (team scope) ----- */
+  /* ----- M2: runners, environments, agent sources (workspace scope) ----- */
   getRunner(id: string): Promise<Runner | null>;
   putRunner(runner: Runner): Promise<void>;
-  listRunners(teamId: string): Promise<Runner[]>;
+  listRunners(workspaceId: string): Promise<Runner[]>;
 
   getEnvironment(id: string): Promise<ExecutionEnvironment | null>;
   putEnvironment(env: ExecutionEnvironment): Promise<void>;
   deleteEnvironment(id: string): Promise<void>;
-  listEnvironments(teamId: string): Promise<ExecutionEnvironment[]>;
+  listEnvironments(workspaceId: string): Promise<ExecutionEnvironment[]>;
   findEnvironment(runnerId: string, envKey: string): Promise<ExecutionEnvironment | null>;
 
   getAgentSource(id: string): Promise<AgentSource | null>;
   putAgentSource(source: AgentSource): Promise<void>;
   deleteAgentSource(id: string): Promise<void>;
-  listAgentSources(teamId: string): Promise<AgentSource[]>;
+  listAgentSources(workspaceId: string): Promise<AgentSource[]>;
+
+  /* ----- M2.5: LLM endpoints ----- */
+  getLlmEndpoint(id: string): Promise<LlmEndpoint | null>;
+  putLlmEndpoint(e: LlmEndpoint): Promise<void>;
+  deleteLlmEndpoint(id: string): Promise<void>;
+  listLlmEndpoints(workspaceId: string): Promise<LlmEndpoint[]>;
+
+  /* ----- M2.5: module catalogue, installations, attachments, rail ----- */
+  getModule(id: string, version?: number): Promise<Module | null>;
+  putModule(m: Module): Promise<void>;
+  listModules(origin?: Module["origin"][]): Promise<Module[]>;
+  getInstallation(workspaceId: string, moduleId: string): Promise<ModuleInstallation | null>;
+  putInstallation(i: ModuleInstallation): Promise<void>;
+  deleteInstallation(workspaceId: string, moduleId: string): Promise<void>;
+  listInstallations(workspaceId: string): Promise<ModuleInstallation[]>;
+  getAttachment(projectId: string, moduleId: string): Promise<ModuleAttachment | null>;
+  putAttachment(a: ModuleAttachment): Promise<void>;
+  listAttachments(projectId: string): Promise<ModuleAttachment[]>;
+  /** Attachments of one module across a workspace's projects. */
+  listAttachmentsOfModule(workspaceId: string, moduleId: string): Promise<ModuleAttachment[]>;
+  getInterface(id: string): Promise<WorkspaceInterface | null>;
+  putInterface(i: WorkspaceInterface): Promise<void>;
+  deleteInterface(id: string): Promise<void>;
+  /** Rail order (rank ascending). */
+  listInterfaces(workspaceId: string): Promise<WorkspaceInterface[]>;
+
+  /* ----- M2.5: collections & records ----- */
+  getCollection(workspaceId: string, id: string): Promise<Collection | null>;
+  putCollection(c: Collection): Promise<void>;
+  listCollections(workspaceId: string, scope?: Collection["scope"]): Promise<Collection[]>;
+  getRecord(id: string): Promise<PactRecord | null>;
+  putRecord(r: PactRecord): Promise<void>;
+  /** Records of one collection; `scopeIds` restricts to these workspaces/projects. Ordered by seq then id. */
+  listRecords(
+    workspaceId: string,
+    collectionId: string,
+    filter: { scopeIds?: string[] | undefined; state?: string | undefined; sinceSeq?: number | undefined; includeArchived?: boolean | undefined },
+    page: PageRequest,
+  ): Promise<PageResult<PactRecord>>;
+  /** Unique-key lookup (e.g. sop task_state by taskId). */
+  findRecordBy(workspaceId: string, collectionId: string, scopeId: string, field: string, value: unknown): Promise<PactRecord | null>;
+
+  /* ----- M2.5: workers & dispatches ----- */
+  getWorker(id: string): Promise<Worker | null>;
+  putWorker(w: Worker): Promise<void>;
+  listWorkers(workspaceId: string, filter?: { projectId?: string | undefined; status?: string[] | undefined }): Promise<Worker[]>;
+  getDispatch(id: string): Promise<Dispatch | null>;
+  putDispatch(d: Dispatch): Promise<void>;
+  listDispatches(
+    filter: { workspaceId?: string; projectId?: string; workerId?: string; status?: DispatchStatus[] | undefined },
+    page: PageRequest,
+  ): Promise<PageResult<Dispatch>>;
+  /** A worker's queued dispatches in FIFO order (queuedAt, id). */
+  listQueue(workerId: string): Promise<Dispatch[]>;
+  /** Dispatches whose run is this one (at most one). */
+  findDispatchByRun(runId: string): Promise<Dispatch | null>;
 
   /** Drop every projection row (rebuild). */
   clear(): Promise<void>;
@@ -199,7 +269,7 @@ export interface AuthStore {
 
 export interface PairingCodeRecord {
   codeHash: string;
-  teamId: string;
+  workspaceId: string;
   kind: "host" | "remote";
   createdBy: string;
   expiresAt: string;
@@ -209,7 +279,7 @@ export interface PairingCodeRecord {
 export interface RunnerCredentialRecord {
   runnerId: string;
   tokenHash: string;
-  teamId: string;
+  workspaceId: string;
   createdAt: string;
   revokedAt: string | null;
 }

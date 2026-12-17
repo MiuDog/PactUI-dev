@@ -291,7 +291,7 @@ export function startRunner(opts: RunnerOptions): RunnerHandle {
       }
       return {};
     },
-    "workspace.prepare": async (m) => {
+    "workdir.prepare": async (m) => {
       checkEnv(m.envKey);
       const root = guard.resolve(m.rootPath);
       if (m.mode !== "worktree") {
@@ -370,7 +370,8 @@ export function startRunner(opts: RunnerOptions): RunnerHandle {
       }
       return;
     }
-    const handler = handlers[type];
+    // W4-A: `workspace.prepare` is the pre-M2.5 name of `workdir.prepare`, accepted for one version.
+    const handler = handlers[type === "workspace.prepare" ? "workdir.prepare" : type];
     if (!handler || typeof m.id !== "string") return;
     try {
       const data = await handler(m);

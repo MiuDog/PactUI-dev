@@ -1,7 +1,25 @@
 import { z } from "zod";
 import { idSchema } from "./ids.js";
-import { DeploymentProfile, Edition, TeamRole } from "./common.js";
-import { AcceptanceCriterion, Assignee, BlockerRef, Org, Project, Task, Team, User, Workspace } from "./entities.js";
+import { DeploymentProfile, Edition, WorkspaceRole } from "./common.js";
+import { AcceptanceCriterion, Assignee, BlockerRef, CriterionLevel, Org, Project, Task, Team, User, Workdir, Workspace } from "./entities.js";
+import {
+  Capability,
+  Collection,
+  CoreView,
+  Dispatch,
+  FieldRead,
+  KeyRef,
+  LlmEndpoint,
+  LlmProvider,
+  Module,
+  ModuleAttachment,
+  ModuleInstallation,
+  PactRecord,
+  Worker,
+  WorkerBinding,
+  WorkerStatus,
+  WorkspaceInterface,
+} from "./workspace.js";
 import { TaskStatus } from "./task-transitions.js";
 import {
   AcpSourceConfig,
@@ -37,6 +55,18 @@ export const ErrorCode = z.enum([
   "environment_unavailable",
   "agent_unavailable",
   "internal",
+  // M2.5 (spec/09 §8.8)
+  "capability_not_granted",
+  "field_not_readable",
+  "module_not_attached",
+  "core_missing",
+  "module_dependency_missing",
+  "module_disabled",
+  "dispatch_started",
+  "task_already_assigned",
+  "worker_unavailable",
+  "workspace_exists",
+  "in_use",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -55,6 +85,17 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   environment_unavailable: 503,
   agent_unavailable: 503,
   internal: 500,
+  capability_not_granted: 403,
+  field_not_readable: 422,
+  module_not_attached: 409,
+  core_missing: 422,
+  module_dependency_missing: 422,
+  module_disabled: 422,
+  dispatch_started: 409,
+  task_already_assigned: 409,
+  worker_unavailable: 422,
+  workspace_exists: 409,
+  in_use: 422,
 };
 
 export const ApiError = z.object({
@@ -89,7 +130,9 @@ export const SetupRequest = z.object({
   email: z.email(),
   displayName: z.string().min(1).max(80),
   password: z.string().min(8).max(200),
-  teamName: z.string().min(1).max(80),
+  /** First workspace's name. `teamName` is the pre-M2.5 spelling, still accepted. */
+  workspaceName: z.string().min(1).max(80).optional(),
+  teamName: z.string().min(1).max(80).optional(),
 });
 export type SetupRequest = z.input<typeof SetupRequest>;
 
@@ -118,17 +161,158 @@ export type TokenInfo = z.infer<typeof TokenInfo>;
 export const CreateTokenResponse = z.object({ token: z.string(), info: TokenInfo });
 export type CreateTokenResponse = z.infer<typeof CreateTokenResponse>;
 
-export const MeResponse = z.object({ user: User, org: Org, teams: z.array(Team) });
+/** `teams` is the pre-M2.5 shape of `workspaces`, kept for one version. */
+export const MeResponse = z.object({ user: User, org: Org, workspaces: z.array(Workspace), teams: z.array(Team) });
 export type MeResponse = z.infer<typeof MeResponse>;
 
-/* ---------- teams ---------- */
+/* ---------- workspaces (spec/09 §8.1) ---------- */
+
+export const CreateWorkspaceRequest = z.object({
+  name: z.string().min(1).max(80),
+  description: z.string().max(500).default(""),
+  icon: z.string().max(8).nullable().default(null),
+  templateId: z.string().optional(),
+});
+export type CreateWorkspaceRequest = z.input<typeof CreateWorkspaceRequest>;
+export const UpdateWorkspaceRequest = z.object({
+  name: z.string().min(1).max(80).optional(),
+  description: z.string().max(500).optional(),
+  icon: z.string().max(8).nullable().optional(),
+  settings: z.record(z.string(), z.unknown()).optional(),
+});
+export type UpdateWorkspaceRequest = z.infer<typeof UpdateWorkspaceRequest>;
+export const AddMemberRequest = z.object({ userId: idSchema("user"), role: WorkspaceRole });
+export type AddMemberRequest = z.infer<typeof AddMemberRequest>;
+export const UpdateMemberRequest = z.object({ role: WorkspaceRole });
+
+/** PUT /workspaces/{W}/core — references only. The default worker is changed by rebinding it. */
+export const PutCoreRequest = z.object({
+  llmEndpointId: idSchema("llmEndpoint").nullable(),
+  agentSourceIds: z.array(idSchema("agentSource")),
+  defaultEnvironmentId: idSchema("environment").nullable(),
+});
+export type PutCoreRequest = z.infer<typeof PutCoreRequest>;
+
+export const CreateLlmEndpointRequest = z.object({
+  name: z.string().min(1).max(80),
+  provider: LlmProvider,
+  model: z.string().min(1).max(120),
+  baseUrl: z.string().nullable().default(null),
+  keyRef: KeyRef.nullable().default(null),
+  options: z.object({ temperature: z.number().optional(), maxTokens: z.number().int().positive().optional() }).default({}),
+  environmentId: idSchema("environment").nullable().default(null),
+});
+export type CreateLlmEndpointRequest = z.input<typeof CreateLlmEndpointRequest>;
+export const UpdateLlmEndpointRequest = CreateLlmEndpointRequest.partial().omit({ provider: true });
+export type UpdateLlmEndpointRequest = z.input<typeof UpdateLlmEndpointRequest>;
+export const LlmCheckResponse = z.object({
+  status: z.enum(["ok", "error"]),
+  latencyMs: z.number().nullable(),
+  error: z.string().nullable(),
+  keyPresent: z.boolean(),
+});
+export type LlmCheckResponse = z.infer<typeof LlmCheckResponse>;
+
+/** GET /workspaces/{W}/context — same shape as MCP pactui_get_context (§8.5). */
+export const WorkspaceContext = z.object({
+  workspace: z.object({ id: idSchema("workspace"), name: z.string() }),
+  core: CoreView,
+  project: Project.nullable(),
+  modules: z.array(z.object({ id: z.string(), version: z.number().int() })),
+  workdir: Workdir.nullable(),
+  task: Task.nullable(),
+  decisions: z.array(z.record(z.string(), z.unknown())),
+});
+export type WorkspaceContext = z.infer<typeof WorkspaceContext>;
+
+/* ---------- workers & dispatches (§7.6a, §7.6b) ---------- */
+
+export const CreateWorkerRequest = z.object({
+  name: z.string().min(1).max(40),
+  responsibility: z.string().max(4000).default(""),
+  binding: WorkerBinding,
+  projectId: idSchema("project").nullable().default(null),
+});
+export type CreateWorkerRequest = z.input<typeof CreateWorkerRequest>;
+export const UpdateWorkerRequest = z.object({ name: z.string().min(1).max(40).optional(), responsibility: z.string().max(4000).optional() });
+export type UpdateWorkerRequest = z.infer<typeof UpdateWorkerRequest>;
+export const ListWorkersQuery = z.object({ projectId: z.string().optional(), status: z.string().optional() });
+
+export const CreateDispatchRequest = z.object({
+  projectId: idSchema("project"),
+  workerId: idSchema("worker").optional(),
+  taskId: idSchema("task").optional(),
+  input: z.array(z.any()).min(1),
+  notBefore: z.iso.datetime().nullable().optional(),
+  /** A module may attach its own record id; the server fills the rest of `origin`. */
+  recordId: z.string().optional(),
+});
+export type CreateDispatchRequest = z.input<typeof CreateDispatchRequest>;
+export const UpdateDispatchRequest = z.object({
+  workerId: idSchema("worker").optional(),
+  input: z.array(z.any()).min(1).optional(),
+  notBefore: z.iso.datetime().nullable().optional(),
+});
+export type UpdateDispatchRequest = z.input<typeof UpdateDispatchRequest>;
+
+/* ---------- modules (§6.4, §8.1) ---------- */
+
+export const InstallModuleRequest = z.object({
+  moduleId: z.string(),
+  version: z.number().int().positive().optional(),
+  grantedCapabilities: z.array(Capability).default([]),
+  grantedReads: z.array(FieldRead).default([]),
+  config: z.record(z.string(), z.unknown()).default({}),
+});
+export type InstallModuleRequest = z.input<typeof InstallModuleRequest>;
+export const UpdateInstallationRequest = z.object({
+  version: z.number().int().positive().optional(),
+  status: z.enum(["enabled", "disabled"]).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  grantedCapabilities: z.array(Capability).optional(),
+  grantedReads: z.array(FieldRead).optional(),
+});
+export type UpdateInstallationRequest = z.infer<typeof UpdateInstallationRequest>;
+export const AttachModuleRequest = z.object({ moduleId: z.string(), config: z.record(z.string(), z.unknown()).default({}) });
+export type AttachModuleRequest = z.input<typeof AttachModuleRequest>;
+export const AddInterfaceRequest = z.object({ moduleId: z.string(), interfaceId: z.string(), after: z.string().optional() });
+export type AddInterfaceRequest = z.infer<typeof AddInterfaceRequest>;
+export const UpdateInterfaceRequest = z.object({
+  label: z.string().max(12).nullable().optional(),
+  before: z.string().optional(),
+  after: z.string().optional(),
+});
+export type UpdateInterfaceRequest = z.infer<typeof UpdateInterfaceRequest>;
+export const InvokeActionRequest = z.object({
+  scope: z.object({ kind: z.enum(["workspace", "project"]), id: z.string() }),
+  input: z.unknown(),
+});
+export type InvokeActionRequest = z.infer<typeof InvokeActionRequest>;
+export const InvokeActionResponse = z.object({ result: z.unknown(), events: z.array(z.string()) });
+export type InvokeActionResponse = z.infer<typeof InvokeActionResponse>;
+export const ListRecordsQuery = z.object({
+  scopeId: z.string().optional(),
+  state: z.string().optional(),
+  sinceSeq: z.coerce.number().int().nonnegative().optional(),
+  includeArchived: z.coerce.boolean().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  cursor: z.string().optional(),
+});
+export const ModuleDataQuery = z.object({
+  projectId: z.string().optional(),
+  sinceSeq: z.coerce.number().int().nonnegative().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+  cursor: z.string().optional(),
+});
+
+/* ---------- teams (pre-M2.5 aliases, one version) ---------- */
 
 export const CreateTeamRequest = z.object({ name: z.string().min(1).max(80) });
 export const UpdateTeamRequest = z.object({
   name: z.string().min(1).max(80).optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
 });
-export const AddTeamMemberRequest = z.object({ userId: idSchema("user"), role: TeamRole });
+export const AddTeamMemberRequest = AddMemberRequest;
 export type CreateTeamRequest = z.infer<typeof CreateTeamRequest>;
 export type UpdateTeamRequest = z.infer<typeof UpdateTeamRequest>;
 
@@ -137,7 +321,9 @@ export type UpdateTeamRequest = z.infer<typeof UpdateTeamRequest>;
 export const CreateProjectRequest = z.object({
   name: z.string().min(1).max(80),
   goal: z.string().default(""),
-  workspace: Workspace.optional(),
+  workdir: Workdir.optional(),
+  /** @deprecated pre-M2.5 name of `workdir` */
+  workspace: Workdir.optional(),
 });
 export const UpdateProjectRequest = z.object({
   name: z.string().min(1).max(80).optional(),
@@ -151,7 +337,7 @@ export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequest>;
 export const CreateTaskRequest = z.object({
   title: z.string().min(1).max(200),
   description: z.string().default(""),
-  acceptanceCriteria: z.array(z.object({ text: z.string().min(1) })).default([]),
+  acceptanceCriteria: z.array(z.object({ text: z.string().min(1), level: CriterionLevel.optional() })).default([]),
   status: TaskStatus.default("todo"),
   parentId: idSchema("task").nullable().default(null),
   labels: z.array(z.string()).default([]),
@@ -249,7 +435,13 @@ export const PairRunnerRequest = z.object({
   kind: z.enum(["host", "remote"]).default("host"),
   ephemeral: z.boolean().default(false),
 });
-export const PairRunnerResponse = z.object({ runnerId: idSchema("runner"), teamId: idSchema("team"), token: z.string() });
+export const PairRunnerResponse = z.object({
+  runnerId: idSchema("runner"),
+  workspaceId: idSchema("workspace"),
+  /** @deprecated same as workspaceId */
+  teamId: idSchema("workspace"),
+  token: z.string(),
+});
 export type PairRunnerResponse = z.infer<typeof PairRunnerResponse>;
 
 /* ---------- endpoint map (documentation + SDK generation) ---------- */
@@ -263,6 +455,69 @@ export const ENDPOINTS = {
   createToken: { method: "POST", path: "/tokens", req: CreateTokenRequest, res: CreateTokenResponse },
   listTokens: { method: "GET", path: "/tokens", res: z.object({ items: z.array(TokenInfo) }) },
   revokeToken: { method: "DELETE", path: "/tokens/{tokenId}" },
+  // M2.5 — workspaces & core
+  listWorkspaces: { method: "GET", path: "/workspaces", res: page(Workspace) },
+  createWorkspace: { method: "POST", path: "/workspaces", req: CreateWorkspaceRequest, res: Workspace },
+  getWorkspace: { method: "GET", path: "/workspaces/{workspaceId}", res: Workspace },
+  updateWorkspace: { method: "PATCH", path: "/workspaces/{workspaceId}", req: UpdateWorkspaceRequest, res: Workspace },
+  archiveWorkspace: { method: "POST", path: "/workspaces/{workspaceId}/archive", res: Workspace },
+  reopenWorkspace: { method: "POST", path: "/workspaces/{workspaceId}/reopen", res: Workspace },
+  addMember: { method: "POST", path: "/workspaces/{workspaceId}/members", req: AddMemberRequest, res: Workspace },
+  updateMember: { method: "PATCH", path: "/workspaces/{workspaceId}/members/{userId}", req: UpdateMemberRequest, res: Workspace },
+  removeMember: { method: "DELETE", path: "/workspaces/{workspaceId}/members/{userId}", res: Workspace },
+  getCore: { method: "GET", path: "/workspaces/{workspaceId}/core", res: CoreView },
+  putCore: { method: "PUT", path: "/workspaces/{workspaceId}/core", req: PutCoreRequest, res: CoreView },
+  getContext: { method: "GET", path: "/workspaces/{workspaceId}/context", res: WorkspaceContext },
+  listLlmEndpoints: { method: "GET", path: "/workspaces/{workspaceId}/llm-endpoints", res: page(LlmEndpoint) },
+  createLlmEndpoint: { method: "POST", path: "/workspaces/{workspaceId}/llm-endpoints", req: CreateLlmEndpointRequest, res: LlmEndpoint },
+  getLlmEndpoint: { method: "GET", path: "/llm-endpoints/{endpointId}", res: LlmEndpoint },
+  updateLlmEndpoint: { method: "PATCH", path: "/llm-endpoints/{endpointId}", req: UpdateLlmEndpointRequest, res: LlmEndpoint },
+  deleteLlmEndpoint: { method: "DELETE", path: "/llm-endpoints/{endpointId}" },
+  checkLlmEndpoint: { method: "POST", path: "/llm-endpoints/{endpointId}/check", res: LlmCheckResponse },
+  // M2.5 — workers & dispatches
+  listWorkers: { method: "GET", path: "/workspaces/{workspaceId}/workers", res: page(Worker) },
+  createWorker: { method: "POST", path: "/workspaces/{workspaceId}/workers", req: CreateWorkerRequest, res: Worker },
+  getWorker: { method: "GET", path: "/workers/{workerId}", res: Worker },
+  updateWorker: { method: "PATCH", path: "/workers/{workerId}", req: UpdateWorkerRequest, res: Worker },
+  rebindWorker: { method: "POST", path: "/workers/{workerId}/rebind", req: WorkerBinding, res: Worker },
+  pauseWorker: { method: "POST", path: "/workers/{workerId}/pause", res: Worker },
+  resumeWorker: { method: "POST", path: "/workers/{workerId}/resume", res: Worker },
+  retireWorker: { method: "POST", path: "/workers/{workerId}/retire", res: Worker },
+  workerQueue: { method: "GET", path: "/workers/{workerId}/queue", res: page(Dispatch) },
+  listDispatches: { method: "GET", path: "/workspaces/{workspaceId}/dispatches", res: page(Dispatch) },
+  createDispatch: { method: "POST", path: "/workspaces/{workspaceId}/dispatches", req: CreateDispatchRequest, res: Dispatch },
+  listProjectDispatches: { method: "GET", path: "/projects/{projectId}/dispatches", res: page(Dispatch) },
+  getDispatch: { method: "GET", path: "/dispatches/{dispatchId}", res: Dispatch },
+  updateDispatch: { method: "PATCH", path: "/dispatches/{dispatchId}", req: UpdateDispatchRequest, res: Dispatch },
+  cancelDispatch: { method: "POST", path: "/dispatches/{dispatchId}/cancel", res: Dispatch },
+  // M2.5 — modules, rail, collections, actions
+  listModules: { method: "GET", path: "/modules", res: page(Module) },
+  getModuleVersion: { method: "GET", path: "/modules/{moduleId}/versions/{version}", res: Module },
+  publishModule: { method: "POST", path: "/modules", res: Module },
+  listInstallations: { method: "GET", path: "/workspaces/{workspaceId}/modules", res: page(ModuleInstallation) },
+  installModule: { method: "POST", path: "/workspaces/{workspaceId}/modules", req: InstallModuleRequest, res: ModuleInstallation },
+  updateInstallation: { method: "PATCH", path: "/workspaces/{workspaceId}/modules/{moduleId}", req: UpdateInstallationRequest, res: ModuleInstallation },
+  uninstallModule: { method: "DELETE", path: "/workspaces/{workspaceId}/modules/{moduleId}" },
+  moduleData: { method: "GET", path: "/workspaces/{workspaceId}/modules/{moduleId}/data/{source}" },
+  listAttachments: { method: "GET", path: "/projects/{projectId}/modules", res: page(ModuleAttachment) },
+  attachModule: { method: "POST", path: "/projects/{projectId}/modules", req: AttachModuleRequest, res: ModuleAttachment },
+  updateAttachment: { method: "PATCH", path: "/projects/{projectId}/modules/{moduleId}", res: ModuleAttachment },
+  detachModule: { method: "DELETE", path: "/projects/{projectId}/modules/{moduleId}" },
+  listInterfaces: { method: "GET", path: "/workspaces/{workspaceId}/interfaces", res: page(WorkspaceInterface) },
+  addInterface: { method: "POST", path: "/workspaces/{workspaceId}/interfaces", req: AddInterfaceRequest, res: WorkspaceInterface },
+  updateInterface: { method: "PATCH", path: "/workspace-interfaces/{interfaceItemId}", req: UpdateInterfaceRequest, res: WorkspaceInterface },
+  removeInterface: { method: "DELETE", path: "/workspace-interfaces/{interfaceItemId}" },
+  listWorkspaceCollections: { method: "GET", path: "/workspaces/{workspaceId}/collections", res: page(Collection) },
+  listProjectCollections: { method: "GET", path: "/projects/{projectId}/collections", res: page(Collection) },
+  listRecords: { method: "GET", path: "/collections/{collectionId}/records", res: page(PactRecord) },
+  invokeAction: { method: "POST", path: "/actions/{actionId}/invoke", req: InvokeActionRequest, res: InvokeActionResponse },
+  exportWorkspace: { method: "POST", path: "/workspaces/{workspaceId}/export" },
+  importWorkspace: { method: "POST", path: "/workspaces/import" },
+  listWorkspaceProjects: { method: "GET", path: "/workspaces/{workspaceId}/projects", res: page(Project) },
+  createWorkspaceProject: { method: "POST", path: "/workspaces/{workspaceId}/projects", req: CreateProjectRequest, res: Project },
+  bindWorkdir: { method: "PUT", path: "/projects/{projectId}/workdir", req: Workdir, res: Project },
+
+  // pre-M2.5 aliases (one version)
   listTeams: { method: "GET", path: "/teams", res: page(Team) },
   createTeam: { method: "POST", path: "/teams", req: CreateTeamRequest, res: Team },
   getTeam: { method: "GET", path: "/teams/{teamId}", res: Team },
@@ -307,6 +562,6 @@ export const ENDPOINTS = {
   listEnvironments: { method: "GET", path: "/teams/{teamId}/environments", res: z.object({ items: z.array(ExecutionEnvironment) }) },
   getEnvironment: { method: "GET", path: "/environments/{environmentId}", res: ExecutionEnvironment },
   checkEnvironment: { method: "POST", path: "/environments/{environmentId}/check", res: ExecutionEnvironment },
-  bindWorkspace: { method: "PUT", path: "/projects/{projectId}/workspace", req: Workspace, res: Project },
+  bindWorkspace: { method: "PUT", path: "/projects/{projectId}/workspace", req: Workdir, res: Project },
   listHarnesses: { method: "GET", path: "/teams/{teamId}/harnesses" },
 } as const;

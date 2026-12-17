@@ -2,8 +2,13 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   API_VERSION,
-  AddTeamMemberRequest,
+  AddMemberRequest,
   AssignTaskRequest,
+  CreateWorkspaceRequest,
+  UpdateWorkspaceRequest,
+  WorkspaceRole,
+  teamView,
+  type Workspace,
   CreateTokenRequest,
   CreateProjectRequest,
   CreateTaskRequest,
@@ -13,7 +18,6 @@ import {
   Scope,
   SetupRequest,
   TaskStatus,
-  TeamRole,
   TransitionTaskRequest,
   UpdateProjectRequest,
   UpdateTaskRequest,
@@ -23,7 +27,7 @@ import {
 } from "@pactui/protocol";
 import { issuePersonalToken, issueSessionToken, verifyPassword } from "../auth/auth.js";
 import type { AccessTokenRecord } from "../storage/types.js";
-import { requireProject, requireScopeRead, requireTeam } from "../core/access.js";
+import { requireProject, requireScopeRead, requireWorkspace } from "../core/access.js";
 import type { Services } from "../core/services.js";
 import type { ServerConfig } from "../config.js";
 import { AppError, notFound } from "../errors.js";
@@ -43,11 +47,9 @@ const EventsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(200),
 });
 
-const MemberRoleRequest = z.object({ role: TeamRole });
-const AddMemberRequest = z.union([
-  AddTeamMemberRequest,
-  z.object({ email: z.email(), role: TeamRole }),
-]);
+const MemberRoleRequest = z.object({ role: WorkspaceRole });
+const AddMemberBody = z.union([AddMemberRequest, z.object({ email: z.email(), role: WorkspaceRole })]);
+const WorkspaceListQuery = z.object({ status: z.string().optional() });
 
 function parseScope(raw: string) {
   const i = raw.indexOf(":");
@@ -56,7 +58,7 @@ function parseScope(raw: string) {
   return r.data;
 }
 
-/** REST routes under /api/v1, mirroring ENDPOINTS in @pactui/protocol (plus team members, spec/03 §2.2). */
+/** REST routes under /api/v1, mirroring ENDPOINTS in @pactui/protocol (plus workspace members, spec/03 §2.2). */
 export function registerRoutes(app: FastifyInstance, svc: Services, config: ServerConfig) {
   const store = svc.core.storage.projections;
 
@@ -96,14 +98,14 @@ export function registerRoutes(app: FastifyInstance, svc: Services, config: Serv
     const user = requireUser(req);
     const org = await store.getOrg(user.orgId);
     if (!org) throw notFound("org");
-    const teams = [];
+    const workspaces: Workspace[] = [];
     let cursor: string | undefined;
     do {
-      const page = await store.listTeamsForUser(user.id, { limit: 200, cursor });
-      teams.push(...page.items);
+      const page = await store.listWorkspacesForUser(user.id, { limit: 200, cursor });
+      workspaces.push(...page.items);
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
-    return { user, org, teams };
+    return { user, org, workspaces, teams: workspaces.filter((w) => w.status === "active").map(teamView) };
   });
 
   /* ---------- personal access tokens (spec/03 §2.1, F-03 AC-6) ---------- */
@@ -141,61 +143,103 @@ export function registerRoutes(app: FastifyInstance, svc: Services, config: Serv
     return reply.code(204).send();
   });
 
-  /* ---------- teams ---------- */
+  /* ---------- workspaces (spec/09 §8.1, W1-A) ---------- */
+
+  const listMine = async (userId: string, statuses: string[] | null) => {
+    const out: Workspace[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await store.listWorkspacesForUser(userId, { limit: 200, cursor });
+      out.push(...page.items.filter((w) => !statuses || statuses.includes(w.status)));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return out;
+  };
+
+  app.get("/workspaces", async (req) => {
+    const user = requireUser(req);
+    const q = parseInput(WorkspaceListQuery, req.query);
+    const statuses = q.status ? q.status.split(",").map((s) => s.trim()) : ["active"];
+    return { items: await listMine(user.id, statuses), nextCursor: null };
+  });
+
+  app.post("/workspaces", async (req, reply) => {
+    const user = requireUser(req);
+    return reply.code(201).send(await svc.createWorkspace(user, parseInput(CreateWorkspaceRequest, req.body)));
+  });
+
+  app.get<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId", async (req) => {
+    const user = requireUser(req);
+    return (await requireWorkspace(store, user, req.params.workspaceId, "read")).workspace;
+  });
+
+  app.patch<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId", async (req) => {
+    const user = requireUser(req);
+    return svc.updateWorkspace(user, req.params.workspaceId, parseInput(UpdateWorkspaceRequest, req.body), writeOpts(req));
+  });
+
+  app.post<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId/archive", async (req) =>
+    svc.setWorkspaceArchived(requireUser(req), req.params.workspaceId, true, writeOpts(req)),
+  );
+  app.post<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId/reopen", async (req) =>
+    svc.setWorkspaceArchived(requireUser(req), req.params.workspaceId, false, writeOpts(req)),
+  );
+
+  /* Members, projects: one handler for /workspaces/{W}/… and the pre-M2.5 /teams/{T}/… alias. */
+  for (const base of ["workspaces", "teams"] as const) {
+    const legacy = base === "teams";
+    const view = (w: Workspace) => (legacy ? teamView(w) : w);
+    type P = { Params: { id: string } };
+    type PM = { Params: { id: string; userId: string } };
+
+    app.post<P>(`/${base}/:id/members`, async (req, reply) => {
+      const user = requireUser(req);
+      const body = parseInput(AddMemberBody, req.body);
+      return reply.code(201).send(view(await svc.addMember(user, req.params.id, body)));
+    });
+    app.patch<PM>(`/${base}/:id/members/:userId`, async (req) => {
+      const user = requireUser(req);
+      const { role } = parseInput(MemberRoleRequest, req.body);
+      return view(await svc.changeMemberRole(user, req.params.id, req.params.userId, role));
+    });
+    app.delete<PM>(`/${base}/:id/members/:userId`, async (req) => view(await svc.removeMember(requireUser(req), req.params.id, req.params.userId)));
+
+    app.get<P>(`/${base}/:id/projects`, async (req) => {
+      const user = requireUser(req);
+      await requireWorkspace(store, user, req.params.id, "read");
+      return store.listProjects(req.params.id, parseInput(PageQuery, req.query));
+    });
+    app.post<P>(`/${base}/:id/projects`, async (req, reply) => {
+      const user = requireUser(req);
+      return reply.code(201).send(await svc.createProject(user, req.params.id, parseInput(CreateProjectRequest, req.body)));
+    });
+  }
+
+  /* ---------- teams (pre-M2.5 alias, one version; same data, old shape) ---------- */
 
   app.get("/teams", async (req) => {
     const user = requireUser(req);
     const q = parseInput(PageQuery, req.query);
-    return store.listTeamsForUser(user.id, q);
+    const page = await store.listWorkspacesForUser(user.id, q);
+    return { items: page.items.filter((w) => w.status === "active").map(teamView), nextCursor: page.nextCursor };
   });
 
   app.post("/teams", async (req, reply) => {
     const user = requireUser(req);
-    const team = await svc.createTeam(user, parseInput(CreateTeamRequest, req.body));
-    return reply.code(201).send(team);
+    return reply.code(201).send(teamView(await svc.createTeam(user, parseInput(CreateTeamRequest, req.body))));
   });
 
   app.get<{ Params: { teamId: string } }>("/teams/:teamId", async (req) => {
     const user = requireUser(req);
-    return (await requireTeam(store, user, req.params.teamId, "read")).team;
+    return teamView((await requireWorkspace(store, user, req.params.teamId, "read")).workspace);
   });
 
   app.patch<{ Params: { teamId: string } }>("/teams/:teamId", async (req) => {
     const user = requireUser(req);
-    return svc.updateTeam(user, req.params.teamId, parseInput(UpdateTeamRequest, req.body), writeOpts(req));
-  });
-
-  app.post<{ Params: { teamId: string } }>("/teams/:teamId/members", async (req, reply) => {
-    const user = requireUser(req);
-    const body = parseInput(AddMemberRequest, req.body);
-    const team = await svc.addMember(user, req.params.teamId, body);
-    return reply.code(201).send(team);
-  });
-
-  app.patch<{ Params: { teamId: string; userId: string } }>("/teams/:teamId/members/:userId", async (req) => {
-    const user = requireUser(req);
-    const { role } = parseInput(MemberRoleRequest, req.body);
-    return svc.changeMemberRole(user, req.params.teamId, req.params.userId, role);
-  });
-
-  app.delete<{ Params: { teamId: string; userId: string } }>("/teams/:teamId/members/:userId", async (req) => {
-    const user = requireUser(req);
-    return svc.removeMember(user, req.params.teamId, req.params.userId);
+    return teamView(await svc.updateTeam(user, req.params.teamId, parseInput(UpdateTeamRequest, req.body), writeOpts(req)));
   });
 
   /* ---------- projects ---------- */
-
-  app.get<{ Params: { teamId: string } }>("/teams/:teamId/projects", async (req) => {
-    const user = requireUser(req);
-    await requireTeam(store, user, req.params.teamId, "read");
-    return store.listProjects(req.params.teamId, parseInput(PageQuery, req.query));
-  });
-
-  app.post<{ Params: { teamId: string } }>("/teams/:teamId/projects", async (req, reply) => {
-    const user = requireUser(req);
-    const project = await svc.createProject(user, req.params.teamId, parseInput(CreateProjectRequest, req.body));
-    return reply.code(201).send(project);
-  });
 
   app.get<{ Params: { projectId: string } }>("/projects/:projectId", async (req) => {
     const user = requireUser(req);

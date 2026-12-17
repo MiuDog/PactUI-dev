@@ -1,7 +1,7 @@
 /**
  * Development seed: performs first-launch setup with the dev owner from seed/dev.json (or the
  * PACTUI_DEV_* env overrides), adds a viewer, creates one project with tasks in every column, and
- * registers the built-in agent source templates (Claude Agent, Codex CLI, mock agent) for the team.
+ * registers the built-in agent source templates (Claude Agent, Codex CLI, mock agent) for the workspace.
  * Idempotent: re-running reuses the existing org / users / project.
  *
  * Usage: pnpm --filter @pactui/server seed:dev   (honours PACTUI_DATA_DIR)
@@ -71,9 +71,9 @@ try {
   }
   if (!owner) throw new Error(`server is already set up and ${seed.owner.email} does not exist; use a fresh PACTUI_DATA_DIR`);
 
-  const teams = await storage.projections.listTeamsForUser(owner.id, { limit: 50 });
-  const team = teams.items[0];
-  if (!team) throw new Error("owner has no team");
+  const workspaces = await storage.projections.listWorkspacesForUser(owner.id, { limit: 50 });
+  const team = workspaces.items[0];
+  if (!team) throw new Error("owner has no workspace");
 
   let viewer = await storage.projections.getUserByEmail(seed.viewer.email);
   if (!viewer) {
@@ -109,7 +109,7 @@ try {
     await agents.createAgentSource(owner, team.id, { kind: "acp", name: t.name, config: { ...t.config, args: [...t.config.args], registryId: t.registryId } });
     console.log(`agent source: ${t.name} (${t.config.command})`);
   }
-  console.log(`team ${team.id}; credentials: apps/server/seed/dev.json (dataDir ${config.dataDir})`);
+  console.log(`workspace ${team.id}; credentials: apps/server/seed/dev.json (dataDir ${config.dataDir})`);
 } finally {
   await storage.close();
 }

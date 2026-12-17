@@ -85,6 +85,15 @@ export const RunnerRequestSchemas = {
   "terminal.wait": z.object({ terminalId: z.string() }),
   "terminal.kill": z.object({ terminalId: z.string() }),
   "terminal.release": z.object({ terminalId: z.string() }),
+  /** Prepare a project's working directory (W4-A; formerly `workspace.prepare`, still accepted by runners for one version). */
+  "workdir.prepare": z.object({
+    envKey: z.string(),
+    rootPath: z.string(),
+    mode: z.enum(["directory", "worktree"]),
+    branch: z.string().optional(),
+    runId: z.string().optional(),
+  }),
+  /** @deprecated pre-M2.5 name of `workdir.prepare`. */
   "workspace.prepare": z.object({
     envKey: z.string(),
     rootPath: z.string(),
@@ -116,6 +125,7 @@ export interface RunnerResultData {
   "terminal.wait": { exitCode: number | null; signal: string | null };
   "terminal.kill": Record<string, never>;
   "terminal.release": Record<string, never>;
+  "workdir.prepare": { path: string };
   "workspace.prepare": { path: string };
   "env.check": {
     status: "available" | "unavailable";

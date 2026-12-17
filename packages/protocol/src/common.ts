@@ -3,16 +3,24 @@ import { idSchema } from "./ids.js";
 
 export const IsoDateTime = z.iso.datetime();
 
-/** Event scope. Spec/02 §1 names Team and Project; Org-level events (users, org settings) use kind "org". */
-export const ScopeKind = z.enum(["org", "team", "project"]);
+/**
+ * Event scope (spec/09 §5): org, workspace, project. Before M2.5 the middle level was "team";
+ * a scope written as `{kind: "team"}` is read as `{kind: "workspace"}` (spec/09 §9.1).
+ */
+export const ScopeKind = z.enum(["org", "workspace", "project"]);
 export type ScopeKind = z.infer<typeof ScopeKind>;
 
-export const Scope = z.discriminatedUnion("kind", [
+const ScopeUnion = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("org"), id: idSchema("org") }),
-  z.object({ kind: z.literal("team"), id: idSchema("team") }),
+  z.object({ kind: z.literal("workspace"), id: idSchema("workspace") }),
   z.object({ kind: z.literal("project"), id: idSchema("project") }),
 ]);
-export type Scope = z.infer<typeof Scope>;
+export type Scope = z.infer<typeof ScopeUnion>;
+
+export const Scope = z.preprocess(
+  (v) => (v && typeof v === "object" && (v as { kind?: unknown }).kind === "team" ? { ...(v as object), kind: "workspace" } : v),
+  ScopeUnion,
+) as unknown as typeof ScopeUnion;
 
 export const ActorKind = z.enum(["user", "worker", "harness", "agent", "external_session", "system"]);
 export type ActorKind = z.infer<typeof ActorKind>;
@@ -27,10 +35,14 @@ export const Actor = z
 export type Actor = z.infer<typeof Actor>;
 
 export const OrgRole = z.enum(["owner", "admin", "auditor", "member"]);
-export const TeamRole = z.enum(["owner", "maintainer", "member", "viewer"]);
+export const WorkspaceRole = z.enum(["owner", "maintainer", "member", "viewer"]);
+/** @deprecated Teams became workspaces in M2.5 (W1-A). */
+export const TeamRole = WorkspaceRole;
 export const ProjectRole = z.enum(["lead", "contributor", "viewer"]);
 export type OrgRole = z.infer<typeof OrgRole>;
-export type TeamRole = z.infer<typeof TeamRole>;
+export type WorkspaceRole = z.infer<typeof WorkspaceRole>;
+/** @deprecated */
+export type TeamRole = WorkspaceRole;
 export type ProjectRole = z.infer<typeof ProjectRole>;
 
 export const Edition = z.enum(["personal", "team"]);

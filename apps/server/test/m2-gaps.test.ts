@@ -109,7 +109,7 @@ describe("project workspace on create (F-05 AC-1)", () => {
       workspace: { environmentId: envId, rootPath: path.join(root, "repo"), mode: "directory" },
     });
     expect(inside.status, JSON.stringify(inside.body)).toBe(201);
-    expect(inside.body.workspace.rootPath).toBe(path.join(root, "repo"));
+    expect(inside.body.workdir.rootPath).toBe(path.join(root, "repo"));
     // The failed attempts wrote nothing (the transaction rolled back).
     const names = (await owner().get(`/teams/${fx.team.id}/projects`)).body.items.map((p: { name: string }) => p.name);
     expect(names).toEqual(expect.arrayContaining(["Alpha", "Delta"]));

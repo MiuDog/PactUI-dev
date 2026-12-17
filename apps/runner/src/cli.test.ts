@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -40,6 +40,24 @@ describe("pactui CLI", () => {
     await cli().parseAsync(["node", "pactui", "runner", "roots", "add", dir]);
     await cli().parseAsync(["node", "pactui", "runner", "roots", "remove", os.homedir()]);
     expect(JSON.parse(readFileSync(file, "utf8")).environments.local.allowedRoots).toEqual([path.resolve(dir)]);
+  });
+
+  it("module init, check and pack (spec/09 §6.3)", async () => {
+    const lines: string[] = [];
+    const cli = () => buildCli((l) => lines.push(l)).exitOverride();
+    const mdir = path.join(dir, "example.notes");
+    await cli().parseAsync(["node", "pactui", "module", "init", "example.notes", "--name", "筆記", "--dir", mdir]);
+    await cli().parseAsync(["node", "pactui", "module", "check", mdir]);
+    expect(lines).toContain("ok  example.notes v1");
+    await cli().parseAsync(["node", "pactui", "module", "pack", mdir]);
+    expect(lines.some((l) => l.endsWith("example.notes-1.zip"))).toBe(true);
+    expect(existsSync(path.join(mdir, "example.notes-1.zip"))).toBe(true);
+
+    const manifest = JSON.parse(readFileSync(path.join(mdir, "pactui.module.json"), "utf8"));
+    manifest.reads = [{ source: "core", scope: "workspace", fields: ["llm.keyRef"] }];
+    writeFileSync(path.join(mdir, "pactui.module.json"), JSON.stringify(manifest));
+    await expect(cli().parseAsync(["node", "pactui", "module", "check", mdir])).rejects.toThrow(/module check failed/);
+    expect(lines.some((l) => l.startsWith("field_not_readable"))).toBe(true);
   });
 
   it("keeps acp as a stub", async () => {

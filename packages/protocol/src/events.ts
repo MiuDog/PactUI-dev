@@ -1,8 +1,19 @@
 import { z } from "zod";
 import { idSchema } from "./ids.js";
-import { Actor, Edition, IsoDateTime, OrgRole, Scope, TeamRole } from "./common.js";
-import { AcceptanceCriterion, Assignee, BlockerRef, Workspace } from "./entities.js";
+import { Actor, Edition, IsoDateTime, OrgRole, Scope, WorkspaceRole } from "./common.js";
+import { AcceptanceCriterion, Assignee, BlockerRef, CoreCapabilities, Workdir } from "./entities.js";
+import {
+  Capability,
+  DispatchOrigin,
+  FieldRead,
+  LlmProvider,
+  KeyRef,
+  ModuleManifest,
+  WorkerBinding,
+  WorkerStatus,
+} from "./workspace.js";
 import { TaskStatus } from "./task-transitions.js";
+import { upcastEvent } from "./upcast.js";
 import {
   AcpSourceConfig,
   ContentBlock,
@@ -26,7 +37,7 @@ const Location = z.object({ path: z.string(), line: z.number().int().optional() 
 
 /**
  * Event payload schemas, keyed by event type (spec/02 §5).
- * M0/M1 covers org, user, team, project, task. Later milestones add their types here;
+ * * Org, workspace, project and their entities. Later milestones add their types here;
  * the server rejects any type not listed.
  */
 export const EventSchemas = {
@@ -41,24 +52,174 @@ export const EventSchemas = {
   }),
   "user.theme_changed": z.object({ userId: idSchema("user"), themeId: z.string().nullable() }),
 
-  // Team scope
-  "team.created": z.object({ orgId: idSchema("org"), name: z.string() }),
-  "team.renamed": z.object({ name: z.string() }),
-  "team.member_added": z.object({ userId: idSchema("user"), role: TeamRole }),
-  "team.member_role_changed": z.object({ userId: idSchema("user"), from: TeamRole, to: TeamRole }),
-  "team.member_removed": z.object({ userId: idSchema("user") }),
-  "team.settings_changed": z.object({ settings: z.record(z.string(), z.unknown()) }),
-  /** Projects are created in the team scope's catalogue and in their own scope; this is the team-side pointer. */
-  "team.project_listed": z.object({ projectId: idSchema("project"), name: z.string() }),
+  // Workspace scope (spec/09 §7.13; pre-M2.5 `team.*` events are upcast, see upcastEvent)
+  "workspace.created": z.object({
+    orgId: idSchema("org"),
+    name: z.string(),
+    description: z.string().default(""),
+    icon: z.string().nullable().default(null),
+    templateRef: z.object({ templateId: z.string(), version: z.number().int() }).nullable().default(null),
+  }),
+  "workspace.updated": z.object({ name: z.string().optional(), description: z.string().optional(), icon: z.string().nullable().optional() }),
+  "workspace.archived": z.object({}),
+  "workspace.reopened": z.object({}),
+  "workspace.member_added": z.object({ userId: idSchema("user"), role: WorkspaceRole }),
+  "workspace.member_role_changed": z.object({ userId: idSchema("user"), from: WorkspaceRole, to: WorkspaceRole }),
+  "workspace.member_removed": z.object({ userId: idSchema("user") }),
+  "workspace.settings_changed": z.object({ settings: z.record(z.string(), z.unknown()) }),
+  /** Projects are created in the workspace scope's catalogue and in their own scope; this is the workspace-side pointer. */
+  "workspace.project_listed": z.object({ projectId: idSchema("project"), name: z.string() }),
+  /** References only (no key values). */
+  "workspace.core_changed": z.object({ from: CoreCapabilities, to: CoreCapabilities }),
+  "workspace.exported": z.object({ lastSeq: z.number().int().nonnegative(), sha256: z.string() }),
+  "workspace.imported": z.object({
+    sourceServer: z.string().nullable(),
+    lastSeq: z.number().int().nonnegative(),
+    /** Org of the importing server; the workspace moves into it. */
+    orgId: idSchema("org").optional(),
+  }),
+
+  "llm_endpoint.created": z.object({
+    endpointId: idSchema("llmEndpoint"),
+    name: z.string(),
+    provider: LlmProvider,
+    model: z.string(),
+    baseUrl: z.string().nullable(),
+    keyRef: KeyRef.nullable(),
+    options: z.object({ temperature: z.number().optional(), maxTokens: z.number().int().optional() }).default({}),
+    environmentId: idSchema("environment").nullable(),
+  }),
+  "llm_endpoint.updated": z.object({
+    endpointId: idSchema("llmEndpoint"),
+    name: z.string().optional(),
+    model: z.string().optional(),
+    baseUrl: z.string().nullable().optional(),
+    keyRef: KeyRef.nullable().optional(),
+    options: z.object({ temperature: z.number().optional(), maxTokens: z.number().int().optional() }).optional(),
+    environmentId: idSchema("environment").nullable().optional(),
+  }),
+  "llm_endpoint.removed": z.object({ endpointId: idSchema("llmEndpoint") }),
+  "llm_endpoint.checked": z.object({
+    endpointId: idSchema("llmEndpoint"),
+    status: z.enum(["ok", "error"]),
+    error: z.string().nullable(),
+    keyPresent: z.boolean(),
+  }),
+
+  // Modules (org scope: catalogue; workspace scope: installation; project scope: attachment)
+  "module.published": z.object({
+    moduleId: z.string(),
+    version: z.number().int().positive(),
+    origin: z.enum(["builtin", "uploaded"]),
+    manifest: ModuleManifest,
+    sha256: z.string().nullable(),
+    packageRef: z.string().nullable(),
+  }),
+  "module.installed": z.object({
+    installationId: idSchema("moduleInstallation"),
+    moduleId: z.string(),
+    version: z.number().int().positive(),
+    grantedCapabilities: z.array(Capability),
+    grantedReads: z.array(FieldRead),
+    config: z.record(z.string(), z.unknown()).default({}),
+  }),
+  "module.upgraded": z.object({
+    moduleId: z.string(),
+    from: z.number().int(),
+    to: z.number().int(),
+    grantedCapabilities: z.array(Capability),
+    grantedReads: z.array(FieldRead),
+  }),
+  "module.enabled": z.object({ moduleId: z.string() }),
+  "module.disabled": z.object({ moduleId: z.string() }),
+  "module.config_changed": z.object({ moduleId: z.string(), config: z.record(z.string(), z.unknown()) }),
+  "module.uninstalled": z.object({ moduleId: z.string() }),
+  "module.attached": z.object({
+    moduleId: z.string(),
+    version: z.number().int(),
+    attachmentId: idSchema("moduleAttachment").nullable().default(null),
+    installationId: idSchema("moduleInstallation").nullable().default(null),
+    config: z.record(z.string(), z.unknown()).default({}),
+  }),
+  "module.detached": z.object({ moduleId: z.string() }),
+  "module.attachment_config_changed": z.object({ moduleId: z.string(), config: z.record(z.string(), z.unknown()) }),
+
+  // rail
+  "interface.added": z.object({
+    interfaceItemId: idSchema("workspaceInterface"),
+    moduleId: z.string(),
+    interfaceId: z.string(),
+    rank: z.string(),
+    label: z.string().nullable().default(null),
+  }),
+  "interface.moved": z.object({ interfaceItemId: idSchema("workspaceInterface"), rank: z.string() }),
+  "interface.renamed": z.object({ interfaceItemId: idSchema("workspaceInterface"), label: z.string().nullable() }),
+  "interface.removed": z.object({ interfaceItemId: idSchema("workspaceInterface") }),
+
+  // Workers (core capability, D-0026)
+  "worker.created": z.object({
+    workerId: idSchema("worker"),
+    projectId: idSchema("project").nullable(),
+    name: z.string(),
+    responsibility: z.string().default(""),
+    binding: WorkerBinding,
+    isDefault: z.boolean(),
+  }),
+  "worker.updated": z.object({ workerId: idSchema("worker"), name: z.string().optional(), responsibility: z.string().optional() }),
+  "worker.rebound": z.object({ workerId: idSchema("worker"), binding: WorkerBinding }),
+  "worker.status_changed": z.object({ workerId: idSchema("worker"), from: WorkerStatus, to: WorkerStatus }),
+  "worker.retired": z.object({ workerId: idSchema("worker") }),
+
+  // Dispatches (workspace scope: one queue per worker)
+  "dispatch.queued": z.object({
+    dispatchId: idSchema("dispatch"),
+    projectId: idSchema("project"),
+    workerId: idSchema("worker"),
+    taskId: idSchema("task").nullable(),
+    input: z.array(ContentBlock),
+    notBefore: IsoDateTime.nullable(),
+    origin: DispatchOrigin,
+  }),
+  "dispatch.updated": z.object({
+    dispatchId: idSchema("dispatch"),
+    workerId: idSchema("worker").optional(),
+    input: z.array(ContentBlock).optional(),
+    notBefore: IsoDateTime.nullable().optional(),
+  }),
+  "dispatch.started": z.object({ dispatchId: idSchema("dispatch"), runId: RunId }),
+  "dispatch.finished": z.object({ dispatchId: idSchema("dispatch") }),
+  "dispatch.failed": z.object({ dispatchId: idSchema("dispatch"), error: z.object({ code: z.string(), message: z.string() }) }),
+  "dispatch.cancelled": z.object({ dispatchId: idSchema("dispatch"), reason: z.string().optional() }),
+
+  // Shared collections (spec/02 §4.11b, minimal)
+  "collection.registered": z.object({
+    collectionId: z.string(),
+    moduleId: z.string(),
+    name: z.string(),
+    scope: z.enum(["workspace", "project"]),
+    contract: z.string().nullable(),
+    schema: z.record(z.string(), z.unknown()),
+    states: z.array(z.string()).nullable(),
+    uniqueBy: z.string().nullable().default(null),
+  }),
+  "record.created": z.object({
+    recordId: idSchema("record"),
+    collectionId: z.string(),
+    state: z.string().nullable(),
+    data: z.record(z.string(), z.unknown()),
+  }),
+  "record.updated": z.object({ recordId: idSchema("record"), collectionId: z.string(), data: z.record(z.string(), z.unknown()) }),
+  "record.state_changed": z.object({ recordId: idSchema("record"), collectionId: z.string(), from: z.string().nullable(), to: z.string() }),
+  "record.archived": z.object({ recordId: idSchema("record"), collectionId: z.string() }),
+  "action.invoked": z.object({ actionId: z.string(), input: z.unknown(), result: z.unknown().optional() }),
+  "action.failed": z.object({ actionId: z.string(), error: z.object({ code: z.string(), message: z.string() }) }),
 
   // Project scope
-  "project.created": z.object({ teamId: idSchema("team"), name: z.string(), goal: z.string() }),
+  "project.created": z.object({ workspaceId: idSchema("workspace"), name: z.string(), goal: z.string() }),
   "project.updated": z.object({ name: z.string().optional(), goal: z.string().optional() }),
   "project.archived": z.object({}),
   "project.reopened": z.object({}),
-  "project.workspace_bound": z.object({ workspace: Workspace }),
-  "project.module_installed": z.object({ moduleId: z.string(), version: z.number().int() }),
-  "project.module_removed": z.object({ moduleId: z.string() }),
+  "project.workdir_bound": z.object({ workdir: Workdir }),
 
   "task.created": z.object({
     taskId: idSchema("task"),
@@ -175,7 +336,7 @@ export const EventSchemas = {
   /** "Always allow" chosen on a permission decision (F-09 AC-4). workerId null = whole project. */
   "project.tool_allowed": z.object({ toolKey: z.string(), workerId: z.string().nullable() }),
 
-  // Team scope — runners, environments, agent sources (F-18, F-22)
+  // Workspace scope — runners, environments, agent sources (F-18, F-22)
   "runner.paired": z.object({ runnerId: idSchema("runner"), kind: z.enum(["host", "remote"]), name: z.string(), ephemeral: z.boolean() }),
   "runner.connected": z.object({ runnerId: idSchema("runner"), version: z.string(), os: z.string(), arch: z.string() }),
   "runner.disconnected": z.object({ runnerId: idSchema("runner"), reason: z.string() }),
@@ -232,7 +393,8 @@ export type PactEvent<T extends EventType = EventType> = {
 
 /** Validate an envelope and its payload against the registered schema. */
 export function parseEvent(input: unknown): PactEvent {
-  const env = EventEnvelopeBase.parse(input);
+  const raw = input as Parameters<typeof upcastEvent>[0];
+  const env = EventEnvelopeBase.parse(raw && typeof raw === "object" && raw.scope ? upcastEvent(raw) : input);
   const schema = (EventSchemas as Record<string, z.ZodType>)[env.type];
   if (!schema) throw new Error(`unknown event type: ${env.type}`);
   return { ...env, payload: schema.parse(env.payload) } as PactEvent;
@@ -241,5 +403,11 @@ export function parseEvent(input: unknown): PactEvent {
 /** Match an event type against a subscription filter such as "task.*". */
 export function matchesType(type: string, patterns: readonly string[] | undefined): boolean {
   if (!patterns || patterns.length === 0) return true;
-  return patterns.some((p) => (p.endsWith(".*") ? type.startsWith(p.slice(0, -1)) : p === type));
+  return patterns.map(currentTypeName).some((p) => (p.endsWith(".*") ? type.startsWith(p.slice(0, -1)) : p === type));
+}
+
+/** A filter written with a pre-M2.5 name (`team.*`, `team.renamed`) means today's `workspace.*` types. */
+export function currentTypeName(p: string): string {
+  if (p === "team.renamed") return "workspace.updated";
+  return p.startsWith("team.") ? `workspace.${p.slice(5)}` : p;
 }

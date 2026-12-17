@@ -122,7 +122,7 @@ describe("WebSocket /ws (F-02)", () => {
     const c = await Client.open(fx.owner.token);
     c.send({ op: "subscribe", id: "f", scope: { kind: "team", id: fx.team.id }, afterSeq: 0, types: ["team.project_listed"] });
     await c.next("subscribed");
-    expect(c.events("f").map(typeOf)).toEqual(["team.project_listed"]);
+    expect(c.events("f").map(typeOf)).toEqual(["workspace.project_listed"]);
     c.close();
   });
 

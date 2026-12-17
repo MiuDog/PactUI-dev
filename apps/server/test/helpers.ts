@@ -13,7 +13,7 @@ export interface TestServer extends PactServer {
 
 export async function startTestServer(): Promise<TestServer> {
   const dataDir = mkdtempSync(path.join(os.tmpdir(), "pactui-test-"));
-  const config = { ...loadConfig({ NODE_ENV: "test", PACTUI_DATA_DIR: dataDir }), logLevel: "silent" };
+  const config = { ...loadConfig({ NODE_ENV: "test", PACTUI_DATA_DIR: dataDir }), logLevel: process.env.PACTUI_TEST_LOG ?? "silent" };
   const server = await buildServer(config);
   return {
     ...server,
