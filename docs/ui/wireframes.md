@@ -1,11 +1,9 @@
-# UI 草圖（低保真）
-
-> 狀態：草稿 v0.5 · 最後更新：2026-12-07
+# 介面草圖說明（低保真）
 
 `wireframes.html` 是可直接用瀏覽器開啟的低保真草圖（單一檔案、無外部依賴）。上方工具列可切換畫面、裝置寬度（桌面／筆電／平板／手機）、theme，並可打開「區域標示」與設計註解。資料皆為示意。
 
 - 套件設計規範：[design-guidelines.md](design-guidelines.md)
-- 功能與驗收條件以 [spec/06 F-23](../spec/06-features.md#f-23-pm-web-uip0) 為準，名詞以 [02](../02-concepts.md) 為準。
+- 功能與驗收條件以 [spec/06 F-23](../spec/06-features.md#f-23-pm-web-uip0) 為準，名詞以 [02](../concept/02-concepts.md) 為準。
 
 ## 殼層：四區版型
 
@@ -73,7 +71,7 @@ Theme 是一種介面外掛：一份 manifest ＋ 一包**語意 token**。元�
 
 - 分三層：**基礎 token**（調色盤）→ **語意 token**（上表）→ **元件 token**（如 `kanban.column.bg`，可選）。theme 作者通常只需要寫語意層。
 - 載入時驗證：缺必填 token 或對比不足（文字對底色未達 WCAG AA 4.5:1）時提示，不強制拒絕。
-- Theme 只改外觀，不能帶程式碼；需要改版面的擴充屬於「介面外掛」，走 [08 能力邊界](../08-capabilities-api.md) 的擴充點。
+- Theme 只改外觀，不能帶程式碼；需要改版面的擴充屬於「介面外掛」，走 [08 能力邊界](../concept/08-capabilities-api.md) 的擴充點。
 - 不論前端框架為何，token 都以同一份 JSON 為來源，再產生 CSS 變數（網頁）或 ThemeData（原生／Flutter）。
 
 正式內建 theme 為簡潔淺色（預設）、簡潔深色、高對比；草圖中的「草圖」theme 只用於低保真審閱。正式 theme manifest 另含 `version`（整數）、`specVersion`、`fonts`、`advancedCss`，見 [sdk/ui.md §2.1](../sdk/ui.md#21-theme-套件)。完整 token 清單見 [design-guidelines.md §4](design-guidelines.md#4-theme-與-token)。

@@ -2,7 +2,7 @@
 
 > **2026-12-07 已全部套用**：chiayu 選擇「全部照建議套用」。V1–V9 正式編號為 Q21–Q29，決策紀錄見 D-0016 至 D-0024；B、C 節已改進文件。本清單保留作為紀錄。
 >
-> 來源：[validation/09-recommendations.md](../validation/09-recommendations.md)。以下項目**尚未套用**到構想文件與規劃書。請 chiayu 逐項標記「採納／修改／不採納」，確認後再依 [維護規則](../README.md#維護規則) 修訂文件。
+> 來源：[validation/09-recommendations.md](../validation/09-recommendations.md)。以下項目**尚未套用**到構想文件與規劃書。請 chiayu 逐項標記「採納／修改／不採納」，確認後再依 [維護流程](../AGENTS.md#維護流程) 修訂文件。
 > 「維護者意見」是構想文件維護者的看法，只供參考。
 
 ## A. 新待決問題（確認後正式編號為 Q21–Q29）

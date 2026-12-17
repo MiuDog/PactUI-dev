@@ -30,7 +30,7 @@
 
 ### 2.1 Theme 套件
 
-Theme 只改外觀，不能帶程式碼。格式沿用 [docs/ui/README.md 的 theme manifest](../ui/README.md#theme-擴充建議)，加上發布所需欄位：
+Theme 只改外觀，不能帶程式碼。格式沿用 [docs/ui/README.md 的 theme manifest](../ui/wireframes.md#theme-擴充建議)，加上發布所需欄位：
 
 ```ts
 interface ThemeManifest {

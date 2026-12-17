@@ -20,7 +20,7 @@
 ## 影響
 
 - [spec/06 F-23、F-27](../spec/06-features.md)、[sdk/ui](../sdk/ui.md)。
-- Flutter 的比較保留在 [待決問題的已決定區](../open-questions.md#已決定)。
+- Flutter 的比較保留在 [待決問題的已決定區](open-questions.md#已決定)。
 
 ## 後續方向
 

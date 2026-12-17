@@ -1,6 +1,6 @@
 # D-0010 PactUI 要能連接 SSH 遠端與各種可用運算資源
 
-- 狀態：已採用（需求）；實作切法見 [Q18](../open-questions.md#q18)
+- 狀態：已採用（需求）；實作切法見 [Q18](open-questions.md#q18)
 - 日期：2026-12-07
 - 提出：chiayu
 
@@ -28,5 +28,5 @@ PactUI 要能透過本服務連接 SSH 等遠端，或以各種方式接上可�
 
 ## 影響
 
-- 構想：[02 名詞](../02-concepts.md)、[06 架構](../06-architecture.md)、[08 能力邊界](../08-capabilities-api.md)。
+- 構想：[02 名詞](../concept/02-concepts.md)、[06 架構](../concept/06-architecture.md)、[08 能力邊界](../concept/08-capabilities-api.md)。
 - 規劃書：[spec/01](../spec/01-system-overview.md)、[spec/02](../spec/02-data-model.md)、[spec/04](../spec/04-protocols.md)、[spec/06 F-26](../spec/06-features.md#f-26-執行環境ssh遠端與可用資源)。

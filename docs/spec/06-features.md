@@ -344,7 +344,7 @@
 - **AC-4** Theme 缺少的 token 回退到內建預設值，不會造成畫面缺色。
 - **AC-5** 上傳時檢查文字與背景 token 的對比度；未達 WCAG AA 時顯示警告並列出不合格的組合（owner 可強制上傳）。
 - **AC-6** Theme 套件只能包含 tokens、字型與圖片；`advancedCss` 只有在 Org 設定允許時才生效，且限制在 `@layer pactui-theme` 內。
-- **AC-7** 內建至少三個 theme：簡潔淺色（預設）、簡潔深色、高對比；並跟隨系統偏好自動切換（可關閉）。Theme manifest 格式見 [docs/ui/README.md](../ui/README.md#theme-擴充建議) 與 [sdk/ui §2](../sdk/ui.md#2-theme)。
+- **AC-7** 內建至少三個 theme：簡潔淺色（預設）、簡潔深色、高對比；並跟隨系統偏好自動切換（可關閉）。Theme manifest 格式見 [docs/ui/README.md](../ui/wireframes.md#theme-擴充建議) 與 [sdk/ui §2](../sdk/ui.md#2-theme)。
 
 ## F-28 UI 外掛（P1／P2）
 

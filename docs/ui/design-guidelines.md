@@ -1,11 +1,10 @@
 # 介面套件設計規範（草稿）
 
-> 狀態：草稿 v0.1（建議） · 最後更新：2026-12-07
 > 對象：撰寫 PactUI 介面套件與 theme 的開發者（含第一方）
 
 PactUI 桌面端是一個固定的四區殼層：**rail、左 sidebar、stage、inspector**。殼層由 PactUI 擁有；套件決定左 sidebar、stage 與 inspector 的內容。所有視覺都來自 theme 的語意 token，套件不寫死顏色。草圖見 [wireframes.html](wireframes.html)（打開「區域標示」可看到每一區由誰提供）。
 
-本文件只規範**介面層**（版面、元件、token、互動）。套件可以呼叫哪些能力、權限怎麼宣告，以 [08 能力邊界與 API](../08-capabilities-api.md) 為準；manifest 與 theme 的最終格式見 [sdk/ui.md](../sdk/ui.md)。
+本文件只規範**介面層**（版面、元件、token、互動）。套件可以呼叫哪些能力、權限怎麼宣告，以 [08 能力邊界與 API](../concept/08-capabilities-api.md) 為準；manifest 與 theme 的最終格式見 [sdk/ui.md](../sdk/ui.md)。
 
 ## 1. 四區殼層
 
@@ -103,7 +102,7 @@ PactUI 桌面端是一個固定的四區殼層：**rail、左 sidebar、stage、
 
 內建 theme 為簡潔淺色、簡潔深色、高對比三個。草圖中的「草圖」theme 只用於低保真審閱，不列為正式內建，可作為第三方 theme 範例。
 
-預設 theme「簡潔淺色」：白色 stage、淺灰暖中性 rail 與 sidebar、近黑主要按鈕、紫色只用在任務與執行中徽章、黃色 @提及底色。Theme 的 manifest 格式與驗證規則見 [README.md](README.md#theme-擴充建議)。
+預設 theme「簡潔淺色」：白色 stage、淺灰暖中性 rail 與 sidebar、近黑主要按鈕、紫色只用在任務與執行中徽章、黃色 @提及底色。Theme 的 manifest 格式與驗證規則見 [README.md](wireframes.md#theme-擴充建議)。
 
 狀態顏色的語意是固定的，套件不可挪用（例如不可把 `danger` 當品牌色）。
 

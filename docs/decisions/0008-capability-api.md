@@ -10,6 +10,6 @@
 
 ## 影響
 
-- 新增一份「能力邊界與 API」文件，列出 PactUI 對外暴露的每一種能力、由誰呼叫、經哪個接口：[08-capabilities-api.md](../08-capabilities-api.md)。
+- 新增一份「能力邊界與 API」文件，列出 PactUI 對外暴露的每一種能力、由誰呼叫、經哪個接口：[08-capabilities-api.md](../concept/08-capabilities-api.md)。
 - 第一方介面、內建 harness 也應該只透過這套 API 運作，以確保邊界是真的。
-- [05 範圍](../05-product-scope.md) 的 MVP 加入「能力邊界與 API 規格」。
+- [05 範圍](../concept/05-product-scope.md) 的 MVP 加入「能力邊界與 API 規格」。

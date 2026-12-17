@@ -1,0 +1,40 @@
+# 文件狀態
+
+給維護者看的進度表。讀者入口在 [README.md](README.md)；撰寫與維護規則在 [AGENTS.md](AGENTS.md)。狀態、版本、日期只記在本檔，不寫進讀者文件；有變就更新本檔，並在 [CHANGELOG.md](CHANGELOG.md) 記一筆。
+
+最後更新：2026-12-17
+
+## 整體
+
+- 階段：規劃書與 SDK reference 撰寫中；舊版資產的遷移要等構想定稿後才進行。
+- 決策：已決定 24 項（D-0001 至 D-0024），見 [決策紀錄](README.md#決策紀錄)。最近一批：白板與懸賞屬於 harness（D-0014）、harness 分層組合（D-0015）、需求模擬建議全部採納（D-0016 至 D-0024：M7.5 自動化基礎、資料集、vibe coder 首要驗證、對外動作必經人等）。
+- 待決：7 題（Q4、Q5、Q6、Q7、Q9、Q12、Q18），見 [待決問題](decisions/open-questions.md)。
+- 需求模擬的建議已全部套用，[待審清單](review/validation-review.md) 保留作紀錄。
+
+## 各文件
+
+| 文件 | 狀態 | 最後更新 | 備註 |
+|------|------|----------|------|
+| [01 問題陳述與核心理念](concept/01-vision.md) | 草稿 | 2026-12-07 | |
+| [02 核心概念與名詞](concept/02-concepts.md) | 草稿 | 2026-12-07 | Worker 已決定，其餘名稱暫定 |
+| [03 Team 與 Project 兩層 Scope](concept/03-scope-model.md) | 草稿 | 2026-12-07 | 隔離與沉澱機制為建議 |
+| [04 使用者情境](concept/04-personas.md) | 草稿 | 2026-12-07 | |
+| [05 產品範圍](concept/05-product-scope.md) | 草稿 | 2026-12-07 | MVP 使用者、部署、Worker、本地模型、API 邊界已決定，其餘切法為建議 |
+| [06 技術邊界與架構分層](concept/06-architecture.md) | 草稿 | 2026-12-07 | |
+| [07 可行性評估](concept/07-feasibility.md) | 草稿 | 2026-12-07 | 協定與競品資訊需定期複查 |
+| [08 能力邊界與 API](concept/08-capabilities-api.md) | 骨架 | | 待細化 |
+| [參考來源](concept/references.md) | 持續更新 | 2026-12-07 | |
+| [規劃書](spec/00-overview.md) | v0.1 草案 | 2026-12-07 | F-01 至 F-46、E2E 驗收、里程碑 M0–M8 含 M7.5 |
+| [SDK reference](sdk/00-overview.md) | v0.1 草案，實作前的契約來源 | 2026-12-07 | 對應規劃書 v0.1；6 種暴露邊界、10 組系統 API（第 10 組預留）、設計規範 |
+| [介面草圖說明](ui/wireframes.md) | 草稿 v0.5 | 2026-12-07 | |
+| [介面設計規範](ui/design-guidelines.md) | 草稿 v0.1（建議） | 2026-12-07 | |
+| [待決問題](decisions/open-questions.md) | 持續更新 | 2026-12-07 | |
+| [決策紀錄](README.md#決策紀錄) | 持續更新 | | |
+| [分析](README.md#分析) | 持續更新 | 2026-12-17 | 產品報告 36 份（含 hermes-agent、prototyper），2026-12-17 查證；對照表在 [02](02-product-overlap-analysis.md) |
+| [前作](README.md#前作) | 持續更新 | | |
+| [待審清單](review/validation-review.md) | 已套用 | 2026-12-07 | 保留作紀錄 |
+
+## 已知問題
+
+- [README.md](README.md) 的「文件架構」表連到 `01-problem-and-solution.md`、`03-cost-benefit-and-feasibility.md`，這兩份還不存在；`02-product-overlap-analysis.md` 已由原 analysis/02、03 合併而成。
+- `validation/` 目錄不在本 repo，但 concept/04、concept/07、decisions/0016 至 0024、review/validation-review.md 都連到它，連結目前是斷的。

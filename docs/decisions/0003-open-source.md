@@ -10,7 +10,7 @@ PactUI 預計先以開源方式開發與釋出。商業模式暫不規劃。
 
 ## 尚未決定
 
-- 授權條款，見 [Q12](../open-questions.md#q12)。授權會影響能否引用參考專案的程式碼：例如 AcpAgentClient 為 GPL-3.0，AionUi 與 open-tag 為 Apache-2.0，見 [參考專案](../prior-art/README.md)。
+- 授權條款，見 [Q12](open-questions.md#q12)。授權會影響能否引用參考專案的程式碼：例如 AcpAgentClient 為 GPL-3.0，AionUi 與 open-tag 為 Apache-2.0，見 [參考專案](../README.md#前作)。
 
 ## 影響
 

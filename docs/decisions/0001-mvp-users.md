@@ -20,4 +20,4 @@ MVP 同時服務開發者與 PM；研究者（SDK）放後續版本。
 
 - MVP 必須同時包含 PM 看板＋聊天網頁介面，以及 ACP agent 端（開發者經編輯器接入）。
 - 研究者 SDK 移到後續版本。
-- 見 [04 使用者情境](../04-personas.md)、[05 產品範圍](../05-product-scope.md)。
+- 見 [04 使用者情境](../concept/04-personas.md)、[05 產品範圍](../concept/05-product-scope.md)。

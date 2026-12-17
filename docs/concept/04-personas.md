@@ -1,8 +1,6 @@
 # 04 使用者情境
 
-> 狀態：草稿 · 最後更新：2026-12-07
-
-使用者共用同一份工作狀態與記憶，差別只在選用的介面、harness 與接入方式。MVP 先服務**開發者＋PM**（已決定，見 [D-0001](decisions/0001-mvp-users.md)）。**第一個驗證情境是 vibe coder**（[D-0018](decisions/0018-vibe-coder-first.md)）。AI 研究者、自動化使用者與領域研究者放後續版本。
+使用者共用同一份工作狀態與記憶，差別只在選用的介面、harness 與接入方式。MVP 先服務**開發者＋PM**（已決定，見 [D-0001](../decisions/0001-mvp-users.md)）。**第一個驗證情境是 vibe coder**（[D-0018](../decisions/0018-vibe-coder-first.md)）。AI 研究者、自動化使用者與領域研究者放後續版本。
 
 ## 使用者
 
@@ -10,10 +8,10 @@
 |--------|------|---------|----------|-----------|-----|
 | Project manager | 便於管理的介面：看板、時間軸、目標樹、聊天 | 多 agent 角色協作：PM agent 拆解目標，開發與審查 agent 依角色執行並彼此溝通 | PactUI 第一方網頁介面 | 只需設定目標與驗收條件，就能看到進度、阻塞與需要人決定的事 | ✓ |
 | 開發者 | 高度集中的互動介面：IDE、終端機、單一對話 | 單 agent 高專注模式，或自己的 harness | 經 ACP 從 Zed、JetBrains、Neovim 等接入；或 CLI | 用自己慣用的編輯器與 agent 工作，同時讀寫專案共享記憶，PM 端即時看到狀態 | ✓ |
-| vibe coder | 多 session 網格或單一 session；inspector 顯示白板 | 白板（上下文層）＋懸賞（指揮流程層），由使用者自行安裝 | 傳統 CLI session（外部 session token）或經 PactUI 啟動 | 約 12 個 session 彼此知道對方在做什麼，工作不重複、不衝突；只處理真正需要人的事（[validation/04](validation/04-persona-vibe-coder.md)） | 第一個驗證情境 |
+| vibe coder | 多 session 網格或單一 session；inspector 顯示白板 | 白板（上下文層）＋懸賞（指揮流程層），由使用者自行安裝 | 傳統 CLI session（外部 session token）或經 PactUI 啟動 | 約 12 個 session 彼此知道對方在做什麼，工作不重複、不衝突；只處理真正需要人的事（[validation/04](../validation/04-persona-vibe-coder.md)） | 第一個驗證情境 |
 | AI 研究者 | 不限，常為 notebook 或腳本 | 自行撰寫的實驗 harness | SDK：以程式建立 project、替換 harness、重播任務、收集指標 | 能在同一組任務上比較多個 harness 策略，結果可重現 | 後續 |
-| 自動化使用者 | 手機通知、早安摘要、決定佇列 | 長期 Worker 加觸發器 | 觸發器、連接器 | 不再花時間「看有沒有新東西」，只處理需要自己決定的事（[validation/01](validation/01-persona-automation.md)） | 後續（M7.5） |
-| 領域研究者 | 儀表板、報告 | 資料採集與分析 SOP | 觸發器、資料集、連接器 | 採集不中斷、公式改了能重算歷史資料、報告可追溯來源（[validation/03](validation/03-persona-market-research.md)） | 後續 |
+| 自動化使用者 | 手機通知、早安摘要、決定佇列 | 長期 Worker 加觸發器 | 觸發器、連接器 | 不再花時間「看有沒有新東西」，只處理需要自己決定的事（[validation/01](../validation/01-persona-automation.md)） | 後續（M7.5） |
+| 領域研究者 | 儀表板、報告 | 資料採集與分析 SOP | 觸發器、資料集、連接器 | 採集不中斷、公式改了能重算歷史資料、報告可追溯來源（[validation/03](../validation/03-persona-market-research.md)） | 後續 |
 
 ## 情境示例
 

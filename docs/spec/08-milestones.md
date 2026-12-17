@@ -30,7 +30,7 @@ MVP 完成的定義：E2E-1 至 E2E-6 與 E2E-8 全部通過。每個情境使�
 
 **通過條件**：Run 完成；測試通過；Task 轉 `in_review` 或 `done`；transcript 含檔案 diff；全程 ≤ 15 分鐘（人工計時）。
 
-### E2E-2 PM 與開發者共用同一張卡（MVP 核心情境，對應構想 [04 情境 1、2](../04-personas.md)）
+### E2E-2 PM 與開發者共用同一張卡（MVP 核心情境，對應構想 [04 情境 1、2](../concept/04-personas.md)）
 
 1. PM 在看板建立 Task，以 `builtin.trio` 執行（pm＝Claude、dev＝Claude、reviewer＝Codex）。
 2. pm 角色拆出子任務；dev 遇到需要執行 `npm install` 的權限請求 → PM 在待決面板允許。

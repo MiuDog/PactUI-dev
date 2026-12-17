@@ -30,8 +30,8 @@
 | Orkist 概念 | PactUI 對應 | 說明 |
 |-------------|-------------|------|
 | 工作流（節點圖） | 一種**介面**＋一種 **harness** | 編輯與檢視是介面；執行時的流程控制是 harness |
-| 評估節點 | Harness 的「評估點」 | [02 名詞](../../02-concepts.md) 已把評估點列為 harness 的一部分 |
-| 督察 agent 調整 SOP | 沉澱流程的自動提案者 | 對應 [03 沉澱機制](../../03-scope-model.md) 第 1 步「由 harness 提議」，以及後續版本的「自動沉澱提案」 |
+| 評估節點 | Harness 的「評估點」 | [02 名詞](../../concept/02-concepts.md) 已把評估點列為 harness 的一部分 |
+| 督察 agent 調整 SOP | 沉澱流程的自動提案者 | 對應 [03 沉澱機制](../../concept/03-scope-model.md) 第 1 步「由 harness 提議」，以及後續版本的「自動沉澱提案」 |
 | 標準化 SOP | Team 資產（harness 範本的一種） | 與方向 2 一致 |
 | 視覺化分析 | 研究者／PM 的分析介面 | 事件溯源（Q7）提供可分析的歷史 |
 | n8n 整合節點 | 不重做，接外部 | 符合「不包攬其他服務後台」 |
@@ -52,6 +52,6 @@
 
 ## 原本對應的待決問題
 
-- [Q13](../../open-questions.md#已決定)：工作流（Orkist／n8n）如何進入 PactUI
-- [Q14](../../open-questions.md#已決定)：長期演化的工作流和 Project 生命週期如何對應
-- [Q6](../../open-questions.md#q6)：督察 agent 的 SOP 調整是否一律人工審核
+- [Q13](../../decisions/open-questions.md#已決定)：工作流（Orkist／n8n）如何進入 PactUI
+- [Q14](../../decisions/open-questions.md#已決定)：長期演化的工作流和 Project 生命週期如何對應
+- [Q6](../../decisions/open-questions.md#q6)：督察 agent 的 SOP 調整是否一律人工審核

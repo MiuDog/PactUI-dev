@@ -18,4 +18,4 @@ PactUI 不規定工作流的形態，也不為工作流新增第三種 scope。
 
 - Harness 規格需要宣告自己作用在哪個層級（Worker、Project、Team），以及需要讀寫哪些 scope 的權限。
 - Project 隔離仍然成立：harness 在 Project 內執行時只能讀寫該 Project 與所屬 Team 的共享層；寫回 Team 一律走沉澱流程。
-- 見 [03 Scope](../03-scope-model.md#harness-與-scope)。
+- 見 [03 Scope](../concept/03-scope-model.md#harness-與-scope)。

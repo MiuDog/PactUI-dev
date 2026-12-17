@@ -1,6 +1,6 @@
 # 08 能力邊界與 API
 
-> 狀態：骨架（依 [D-0008](decisions/0008-capability-api.md) 建立）；每個邊界的確切簽章見 [SDK reference](sdk/README.md) · 最後更新：2026-12-07
+> 狀態：骨架（依 [D-0008](../decisions/0008-capability-api.md) 建立）；每個邊界的確切簽章見 [SDK reference](../sdk/00-overview.md) · 最後更新：2026-12-07
 
 PactUI 的擴充性來自明確的能力邊界：每一種能力都只能透過公開 API 取得，第一方介面與內建 harness 也不例外。本文件列出所有暴露的能力，之後逐項細化成 API 規格。
 
@@ -13,8 +13,8 @@ PactUI 的擴充性來自明確的能力邊界：每一種能力都只能透過�
 | Agent 來源 | 外部 agent、本地模型 | ACP client、自建迴圈的模型接口 | D-0007 |
 | Worker 範本 | Team 管理者 | Team 資產 API | D-0006 |
 | 執行環境 | 第一方（local、ssh、runner）、外掛 | Runner Protocol | D-0009、D-0010 |
-| Theme | 第一方、社群 | Theme 套件（語意 token）；格式見 [docs/ui/README.md](ui/README.md#theme-擴充建議)、[sdk/ui §2](sdk/ui.md#2-theme) | D-0012 |
-| 介面套件 | 第一方、社群 | 套件 manifest＋Host Bridge；`kind=ui` 佔一個 rail 項目並提供左 sidebar、stage、inspector，`kind=panel` 只加 inspector 分頁；格式見 [sdk/ui §3](sdk/ui.md#3-介面套件ui-外掛)，設計規範見 [docs/ui/design-guidelines.md](ui/design-guidelines.md) | D-0008、D-0012 |
+| Theme | 第一方、社群 | Theme 套件（語意 token）；格式見 [docs/ui/README.md](../ui/wireframes.md#theme-擴充建議)、[sdk/ui §2](../sdk/ui.md#2-theme) | D-0012 |
+| 介面套件 | 第一方、社群 | 套件 manifest＋Host Bridge；`kind=ui` 佔一個 rail 項目並提供左 sidebar、stage、inspector，`kind=panel` 只加 inspector 分頁；格式見 [sdk/ui §3](../sdk/ui.md#3-介面套件ui-外掛)，設計規範見 [docs/ui/design-guidelines.md](../ui/design-guidelines.md) | D-0008、D-0012 |
 | 驗證提供者 | 第一方（本機、OIDC、LDAP） | Auth Provider 介面 | D-0011 |
 | 儲存後端 | 第一方（SQLite、PostgreSQL、volume、S3） | Storage 介面 | D-0011 |
 | Harness 模組 | 第一方、第三方 | 模組 manifest（`layer`、`provides`、`requires`、`interfaces`、`actions`） | D-0014、D-0015 |
@@ -51,4 +51,4 @@ PactUI 的擴充性來自明確的能力邊界：每一種能力都只能透過�
 
 - 每項能力的權限模型（哪些呼叫者在哪個 scope 可以做什麼）。
 - API 形式（REST／WebSocket／gRPC）與版本策略。
-- Harness 規格：自建迴圈與 ACP proxy 兩種形式共用哪些接口（[Q4](open-questions.md#q4)）。
+- Harness 規格：自建迴圈與 ACP proxy 兩種形式共用哪些接口（[Q4](../decisions/open-questions.md#q4)）。

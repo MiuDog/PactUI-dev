@@ -20,5 +20,5 @@
 
 ## 影響
 
-- [02 核心概念](../02-concepts.md) 新增 Worker，組合單位改寫。
+- [02 核心概念](../concept/02-concepts.md) 新增 Worker，組合單位改寫。
 - D-0005 的工作流形態以 Worker 為單位描述。

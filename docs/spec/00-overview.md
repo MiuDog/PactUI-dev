@@ -1,23 +1,10 @@
-# PactUI 規劃書（MVP）
+# 00 規劃書總覽（MVP）
 
-> 版本：v0.1（草案） · 日期：2026-12-07 · 依據：[構想文件](../README.md) 與決策 D-0001 至 D-0013
+> 依據：[構想文件](../README.md#構想) 與決策 D-0001 至 D-0013
 
 本規劃書把構想文件轉成可實作、可驗收的規格：涵蓋 MVP 的所有功能、對外契約（API、協定、資料模型、harness 規格），以及每項功能的驗收條件。構想文件回答「為什麼、做什麼」，本規劃書回答「做成什麼樣子、怎麼算完成」。
 
-## 文件結構
-
-| # | 文件 | 內容 |
-|---|------|------|
-| 01 | [系統總覽與部署](01-system-overview.md) | 元件、部署拓撲、執行流程 |
-| 02 | [資料模型與事件](02-data-model.md) | 實體、欄位、事件型別、投影、ID 與版本規則 |
-| 03 | [PactUI API](03-api.md) | REST 資源、WebSocket 訂閱、錯誤、驗證、版本 |
-| 04 | [協定契約](04-protocols.md) | ACP agent 端、ACP client 端、MCP server、Host Runner 協定 |
-| 05 | [Harness 規格](05-harness-spec.md) | Manifest、生命週期、Hook、兩種形式、Ollama 迴圈、內建 harness |
-| 06 | [功能規格與驗收條件](06-features.md) | 全部 MVP 功能（F-xx），每項附驗收條件 |
-| 07 | [非功能需求、安全與權限](07-nfr-security.md) | 效能、可靠性、權限矩陣、憑證、稽核 |
-| 08 | [里程碑與端到端驗收](08-milestones.md) | 里程碑切分、E2E 驗收情境、測試策略 |
-
-開發者向的 API 與 SDK 完整參考見 [sdk/](../sdk/README.md)；本規劃書定義「做什麼、怎麼驗收」，SDK reference 定義「每個邊界的確切簽章與實作要點」。
+開發者向的 API 與 SDK 完整參考見 [SDK reference](../sdk/00-overview.md)；本規劃書定義「做什麼、怎麼驗收」，SDK reference 定義「每個邊界的確切簽章與實作要點」。
 
 ## 假設
 

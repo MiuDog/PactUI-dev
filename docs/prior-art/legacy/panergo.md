@@ -4,7 +4,7 @@
 
 ## 它是什麼
 
-PactUI 的前身。靈感來自 [open-tag](../references/open-tag.md) 與 Obsidian。
+PactUI 的前身。靈感來自 [open-tag](../../analysis/open-tag.md) 與 Obsidian。
 
 ## 核心構想
 
@@ -24,12 +24,12 @@ PactUI 的前身。靈感來自 [open-tag](../references/open-tag.md) 與 Obsidi
 
 ## 對構想的影響
 
-- 「agent 具長期責任」若成立，需要在 [02 核心概念](../../02-concepts.md) 新增一個概念，例如「Agent 成員（Agent Member）」：有身分、職責範圍、個人記憶與歷史，綁在 Team 或 Project 下；底層用哪個 agent 來源與 harness 則可以換。這樣既保留「agent 來源可替換」，又讓責任與記憶屬於成員而不是某個 chat。
-- 擴充套件若是核心，[05 範圍](../../05-product-scope.md) 的 MVP 至少要先定好擴充點與外掛 API 的邊界，即使 MVP 不開放社群市集。
+- 「agent 具長期責任」若成立，需要在 [02 核心概念](../../concept/02-concepts.md) 新增一個概念，例如「Agent 成員（Agent Member）」：有身分、職責範圍、個人記憶與歷史，綁在 Team 或 Project 下；底層用哪個 agent 來源與 harness 則可以換。這樣既保留「agent 來源可替換」，又讓責任與記憶屬於成員而不是某個 chat。
+- 擴充套件若是核心，[05 範圍](../../concept/05-product-scope.md) 的 MVP 至少要先定好擴充點與外掛 API 的邊界，即使 MVP 不開放社群市集。
 
 ## 要帶走的
 
-- 「共享 context」與「agent 長期責任」兩個差異化主張，應寫進 [01 理念](../../01-vision.md)。
+- 「共享 context」與「agent 長期責任」兩個差異化主張，應寫進 [01 理念](../../concept/01-vision.md)。
 - Obsidian 式的「小核心＋外掛」產品哲學。
 
 ## 決定（2026-12-07）
@@ -39,5 +39,5 @@ PactUI 的前身。靈感來自 [open-tag](../references/open-tag.md) 與 Obsidi
 
 ## 原本對應的待決問題
 
-- [Q15](../../open-questions.md#已決定)：agent 是長期成員還是依 harness 臨時啟動
-- [Q17](../../open-questions.md#已決定)：擴充套件生態在 MVP 的定位
+- [Q15](../../decisions/open-questions.md#已決定)：agent 是長期成員還是依 harness 臨時啟動
+- [Q17](../../decisions/open-questions.md#已決定)：擴充套件生態在 MVP 的定位

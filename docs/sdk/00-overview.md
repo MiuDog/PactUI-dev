@@ -1,10 +1,8 @@
-# PactUI SDK Reference
-
-> 版本：v0.1（對應規劃書 v0.1） · 日期：2026-12-07 · 狀態：草案，實作前的契約來源
+# SDK reference 總覽
 
 本 reference 依**系統**劃分，列出 PactUI 對外暴露的每一個邊界：誰呼叫、經什麼傳輸、確切簽章、產生哪些事件、會回哪些錯誤，以及伺服器端的**實作要點**。目標是一份文件就能看清楚所有暴露邊界，並能直接拿來實作與寫測試。
 
-- 「做什麼、怎麼驗收」看 [規劃書](../spec/README.md)。
+- 「做什麼、怎麼驗收」看 [規劃書](../spec/00-overview.md)。
 - 「確切長什麼樣、怎麼實作」看本 reference。
 - 兩者衝突時以本 reference 為準，並回頭修正規劃書。
 
@@ -47,7 +45,7 @@ flowchart TB
 | ③ | MCP Server | 外部 agent、Ollama 迴圈、外部 session | MCP Streamable HTTP | Run token、外部 session token | —（標準 MCP） | [mcp.md](mcp.md) |
 | ④ | Harness API | Harness 程式 | 程序內（沙盒） | 由 manifest 權限決定 | `@pactui/harness` | [harness.md](harness.md) |
 | ⑤ | Runner Protocol | Host Runner、遠端 Runner、環境外掛 | WSS（JSON 訊息） | Runner token | `@pactui/runner` | [runner.md](runner.md) |
-| ⑥ | UI Extension API | Theme、介面套件 | 靜態資源＋iframe postMessage | Org 核准 | `@pactui/ui` | [ui.md](ui.md)、[docs/ui/](../ui/README.md) |
+| ⑥ | UI Extension API | Theme、介面套件 | 靜態資源＋iframe postMessage | Org 核准 | `@pactui/ui` | [ui.md](ui.md)、[docs/ui/](../ui/wireframes.md) |
 | — | Server SPI | 伺服器擴充（驗證、儲存） | 程序內介面 | — | `@pactui/server-spi` | [server-spi.md](server-spi.md) |
 
 ### PactUI API 依系統劃分

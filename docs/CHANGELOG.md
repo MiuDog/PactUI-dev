@@ -1,9 +1,45 @@
 # 變更紀錄
 
+## 2026-12-17（整合 analysis/01–03、新增 Prototyper 報告）
+
+- analysis/02、03 合併成根目錄的 [02 現成產品重疊性分析](02-product-overlap-analysis.md)（README「文件架構」表規劃的 02）：兩份的現有產品整理併成第二節，03 的出入整理併入 2.8；方向一、二、三分在第三至五節。03 原本的 Q1、Q2 改稱問題一、問題二，U1–U6 改稱 V1–V6，避免和 02 的編號撞名；P、Q、T 編號不變。
+- analysis/01 併入 [D-0015](decisions/0015-harness-modules-and-contracts.md)：問題、觀察、考慮過的選項放進「背景」，分層組合、契約綁定、核心原語、跨介面一致放進新的「設計細節」。
+- 刪除 analysis/01、02、03；產品報告、README.md、AGENTS.md、STATUS.md 的連結與「對應」說明改到新位置。下方舊紀錄裡指向這三份的連結保留原樣作為紀錄。
+- 新增 [analysis/prototyper.md](analysis/prototyper.md)：Protochase 的 Prototyper（prototyper.co），和 MiuDog/prototyper 同名但不同產品；chiayu 確認對應的階段是 T7（prototyper 當旗艦模組），README「分析」新增「設計與原型」分類。
+
+## 2026-12-17（讀者入口集中）
+
+- 子目錄不再放 README.md，[README.md](README.md) 是唯一的讀者入口，各子目錄的文件清單寫在它的對應章節（構想、規劃書、SDK reference、介面、決策紀錄、分析、前作、審查紀錄）。上半部的專案簡介與文件架構是 chiayu 寫的，保留原文。
+- 子目錄 README 的其他內容改放：spec/README → [spec/00-overview.md](spec/00-overview.md)（假設、用語、協定版本）；sdk/README → [sdk/00-overview.md](sdk/00-overview.md)；ui/README → [ui/wireframes.md](ui/wireframes.md)；prior-art/README 的綜合觀察 → [prior-art/summary.md](prior-art/summary.md)。
+- decisions/、analysis/、prior-art/ 的 README 刪除：索引併入 README.md，決策範本、產品報告格式與寫法規則、前作範本移到 [AGENTS.md](AGENTS.md) 的「各子目錄的格式」。
+- 取消上一筆的 guide/ 與 concept/README。全目錄連結改到新位置。
+
+## 2026-12-17（逐產品調研報告）
+
+- [analysis/](README.md#分析) 改成「一個產品一份報告」：照 [hermes-agent.md](analysis/hermes-agent.md) 的格式（只列事實、邊界、使用成本與來源，最後一欄留給 chiayu 評估），新增 34 份產品報告，涵蓋 02、03 與 07 提到的產品：Agor、Vibe Kanban、Cline、Claude Squad、Emdash、AionUi、open-tag、Zed、AcpAgentClient、Memorix、Mem0、Basic Memory、claude-mem、Letta、Mastra、Claude Code、Codex、Cursor、Agent Skills、goose、Continue、Kiro、OpenSpec、CodeRabbit Verify、Momentic、n8n、Make、Dify、Open WebUI、OwnPilot、Gobii、MCP Apps、A2UI、AG-UI。
+- [analysis/README](README.md#分析) 改寫：兩種文件的分工、產品報告索引（依類別）、提到但沒單獨寫報告的名稱、產品報告格式。
+- [02](analysis/02-capability-layer-boundaries.md)、[03](analysis/03-module-platform-boundaries.md) 第 4 版：產品名稱連到報告；各新增一節列出報告查到、和原文寫法不同的事實（例如 Memorix 已有編排與鎖、Claude Code 外掛已有 `dependencies`、Cursor 改名 Grok Build、Continue 已停止、Letta 共享記憶區塊標為 legacy），原文保留。
+- prior-art/references/ 的 AionUi、open-tag、AcpAgentClient 三份報告併入 analysis/ 後刪除；[prior-art/README](README.md#前作) 與 [panergo](prior-art/legacy/panergo.md) 的連結改到 analysis/。
+- [concept/07](concept/07-feasibility.md)：產品比較表連到 analysis/ 的報告；ACP 風險補上 AcpAgentClient 因實作碎片化封存的事實；待補驗證加一項跨 agent 的 ACP 實測（建議）。
+- [concept/references](concept/references.md)：n8n 授權連結失效，改連 repo 內 LICENSE.md；加上指向 analysis/ 產品報告來源的說明。
+
+## 2026-12-17（目錄整理）
+
+- 給讀者看的頂層文件搬進子目錄：01 至 08 與參考來源移到 [concept/](README.md#構想)（新增該目錄的 README），待決問題移到 [decisions/open-questions.md](decisions/open-questions.md)。讀者入口 README 移到 [guide/](README.md)，repo 根目錄 README 的連結同步更新。docs/ 根目錄只留 AGENTS、CLAUDE、STATUS、CHANGELOG。
+- 讀者文件開頭的狀態、版本、最後更新日期移到 [STATUS.md](STATUS.md)（concept 01 至 07、參考來源、待決問題、spec、sdk、ui 的 README 與設計規範）。
+- [AGENTS.md](AGENTS.md) 的文件分工改寫成目錄分工；STATUS.md 新增「已知問題」。
+- 全目錄的相對連結已改到新路徑；analysis/ 與 prior-art/ 待另一個工作串收工後再改。
+
+## 2026-12-17（README 讀者導向）
+
+- [README](README.md) 改為只給讀者的導覽：依閱讀目的排的入口、分組的文件地圖、閱讀標記；移除「目前狀態」、狀態欄與維護規則。
+- 新增 [STATUS.md](STATUS.md)：原「目前狀態」與各文件狀態移到這裡，給維護者看。
+- 新增 [AGENTS.md](AGENTS.md)（與指向它的 `CLAUDE.md`）：撰寫習慣、文件分工與維護流程；原 README 的維護規則移到這裡。
+
 ## 2026-12-16
 
 - 新增 [analysis/02](analysis/02-capability-layer-boundaries.md)、[analysis/03](analysis/03-module-platform-boundaries.md)：原在 MiuDog/prototyper 的 PactUI 轉向評估與平台驗證，照 chiayu 指示移入，並改寫成能力邊界分析（只列現有產品的功能與邊界，不下判定、不給建議）。
-- [analysis/README](analysis/README.md) 加上兩份文件。
+- [analysis/README](README.md#分析) 加上兩份文件。
 
 ## 2026-12-07（十二）
 
@@ -97,7 +133,7 @@ chiayu 決定待審清單「全部照建議套用」，V7 的信譽延到 MVP �
 ## 2026-12-07（四）
 
 - 新增 D-0004 到 D-0008（Q13–Q17）：編排策略屬於 harness、harness 涵蓋兩層 scope、Worker、MVP 支援 Ollama、能力邊界與 API。
-- 新增 [08 能力邊界與 API](08-capabilities-api.md) 骨架。
+- 新增 [08 能力邊界與 API](concept/08-capabilities-api.md) 骨架。
 - 02 新增 Worker 概念與相關名詞；03 新增「Harness 與 scope」；05 MVP 加入 API 規格、Worker、Ollama 與兩種 harness 形式；06 架構加入 Worker 與本地模型邊界；01 前作主張改為已整合。
 - Q4 更新建議（兩種 harness 形式都進 MVP）；Q12 補充 n8n 授權注意事項。
 

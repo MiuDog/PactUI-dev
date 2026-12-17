@@ -1,6 +1,6 @@
 # PactUI：給開發 agent 的規則
 
-規格在 `docs/`（唯一正式版本，程式不得與之矛盾；要改規格先問 chiayu）。
+規格在 `docs/`（唯一正式版本，程式不得與之矛盾；要改規格先問 chiayu）。撰寫或修改 `docs/` 時依 `docs/AGENTS.md`。
 
 ## 結構
 

@@ -14,7 +14,7 @@ PactUI 以 Docker 在使用者自己的機器上自架，不做雲端託管服�
 
 ## 理由
 
-- 工作狀態與記憶留在使用者手上，符合 [01 核心主張](../01-vision.md)。
+- 工作狀態與記憶留在使用者手上，符合 [01 核心主張](../concept/01-vision.md)。
 - Docker 讓 PM 網頁介面、核心與儲存可以一次啟動，也方便日後搬到自己的伺服器。
 
 ## 影響
@@ -22,4 +22,4 @@ PactUI 以 Docker 在使用者自己的機器上自架，不做雲端託管服�
 - MVP 包含一個在容器內常駐的 PactUI 服務（核心＋協定閘道＋PM 網頁介面）。
 - ACP 目前以 stdio 為主，編輯器無法直接以 stdio 連進容器，需要一個主機端的轉接程式，已決定為 Host Runner（[D-0009](0009-host-runner.md)）。
 - 外部 agent CLI 與專案程式碼通常在主機上，agent 在主機上執行（[D-0009](0009-host-runner.md)）。
-- 見 [06 架構](../06-architecture.md#部署形態)。
+- 見 [06 架構](../concept/06-architecture.md#部署形態)。

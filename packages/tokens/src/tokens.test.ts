@@ -148,7 +148,7 @@ describe("validateTheme", () => {
     expect(v.warnings.some((w) => w.code === "missing_recommended" && w.path === "tokens.color.accent")).toBe(true);
   });
 
-  it("the docs/ui/README.md example theme validates", () => {
+  it("the docs/ui/wireframes.md example theme validates", () => {
     const forest = {
       id: "forest",
       name: "森林",

@@ -19,7 +19,7 @@ export interface TokenDef {
    * derived: optional; when absent it is computed from core tokens (see resolve.ts).
    */
   tier: "core" | "derived";
-  /** Theme authors should write these (docs/ui/README.md); missing ones produce a warning. */
+  /** Theme authors should write these (docs/ui/wireframes.md); missing ones produce a warning. */
   recommended?: boolean;
   /** zh-Hant description (shown in the catalog and in catalog.json). */
   description: string;

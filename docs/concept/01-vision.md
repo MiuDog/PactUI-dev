@@ -1,7 +1,5 @@
 # 01 問題陳述與核心理念
 
-> 狀態：草稿 · 最後更新：2026-12-07
-
 ## 核心主張
 
 工作狀態與記憶屬於使用者，而不屬於任何一個介面或 agent 服務。
@@ -25,11 +23,11 @@
 
 ## 從前作延續的主張
 
-以下來自前身 [Panergo](prior-art/legacy/panergo.md)：
+以下來自前身 [Panergo](../prior-art/legacy/panergo.md)：
 
 - **共享 context，而不是塞滿上下文**：主流服務注重單一對話的上下文，PactUI 注重人與多個 agent 共享同一份 context。這與理念 1 一致。
-- **長期責任由 Worker 承擔**，不是可定期更迭的 chat；Worker 底下的 agent 來源與 harness 仍可替換（[D-0006](decisions/0006-worker.md)）。
-- **小核心＋擴充**：現階段的重點是定義好所有暴露能力的邊界並設計 API（[D-0008](decisions/0008-capability-api.md)）。
+- **長期責任由 Worker 承擔**，不是可定期更迭的 chat；Worker 底下的 agent 來源與 harness 仍可替換（[D-0006](../decisions/0006-worker.md)）。
+- **小核心＋擴充**：現階段的重點是定義好所有暴露能力的邊界並設計 API（[D-0008](../decisions/0008-capability-api.md)）。
 
 ## 相關文件
 
