@@ -1208,4 +1208,106 @@
       scroll-behavior: auto;
     }
   }
+
+  /* Unified SOP prototype (features/sop) */
+  .web-sop-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--pactui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .web-sop-step {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--pactui-space-1) var(--pactui-space-2);
+    width: 100%;
+    padding: var(--pactui-space-2) var(--pactui-space-3);
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-md);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    font: inherit;
+    font-size: var(--pactui-text-sm);
+    text-align: start;
+    cursor: pointer;
+    transition: border-color var(--pactui-motion-fast);
+  }
+
+  .web-sop-step:hover {
+    border-color: var(--pactui-color-line);
+  }
+
+  .web-sop-step:focus-visible {
+    border-color: var(--pactui-color-focus);
+    outline: none;
+  }
+
+  .web-sop-step[aria-current="step"] {
+    border-color: var(--pactui-color-accent);
+    background: var(--pactui-color-surface2);
+  }
+
+  .web-sop-step > .pui-badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .web-sop-step__n {
+    color: var(--pactui-color-ink2);
+    font-family: var(--pactui-font-mono);
+    font-size: var(--pactui-text-xs);
+  }
+
+  .web-sop-step__name {
+    font-weight: 600;
+  }
+
+  .web-sop-substeps,
+  .web-sop-legend {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pactui-space-3);
+    margin: 0 0 var(--pactui-space-4);
+    padding: 0;
+    list-style: none;
+  }
+
+  .web-sop-legend {
+    gap: var(--pactui-space-2);
+    margin: 0;
+  }
+
+  .web-sop-legend > li,
+  .web-sop-mark {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pactui-space-2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .web-sop-types {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--pactui-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .web-sop-types .pui-card {
+    height: 100%;
+    cursor: pointer;
+  }
+
+  .web-sop-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--pactui-space-2);
+  }
 }

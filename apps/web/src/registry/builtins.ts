@@ -1,5 +1,5 @@
 /* First-party packages, registered through the same contribution shape third-party packages use. */
-import { Bot, Brain, Home, Inbox, LayoutGrid, MessageSquare, Play, Settings } from "lucide-react";
+import { Bot, Brain, Home, Inbox, LayoutGrid, ListChecks, MessageSquare, Play, Settings } from "lucide-react";
 import { lazy } from "react";
 import { makePlaceholder } from "../features/placeholder/PlaceholderPage";
 import { getBuiltin, registerBuiltin } from "./registry";
@@ -10,6 +10,7 @@ const BoardPage = lazy(() => import("../features/board/BoardPage").then((m) => (
 const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const RunsPage = lazy(() => import("../features/runs/RunsPage").then((m) => ({ default: m.RunsPage })));
 const DecisionsPage = lazy(() => import("../features/decisions/DecisionsPage").then((m) => ({ default: m.DecisionsPage })));
+const SopPage = lazy(() => import("../features/sop/SopPage").then((m) => ({ default: m.SopPage })));
 
 let done = false;
 
@@ -27,6 +28,19 @@ export function registerBuiltins() {
       mobile: { priority: "high" },
     },
     OverviewPage,
+  );
+
+  // Prototype of the unified SOP (docs/sop/), demo data only.
+  registerBuiltin(
+    {
+      id: "pactui.sop",
+      kind: "ui",
+      name: "nav.sop",
+      path: "/sop",
+      contributes: { rail: { icon: ListChecks, label: "nav.sop", badge: "none", order: 15 } },
+      mobile: { priority: "low" },
+    },
+    SopPage,
   );
 
   registerBuiltin(

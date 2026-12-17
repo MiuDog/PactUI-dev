@@ -10,6 +10,7 @@ describe("builtin registry", () => {
   it("registers the first-party packages", () => {
     expect(all.map((b) => b.contribution.id)).toEqual([
       "pactui.overview",
+      "pactui.sop",
       "pactui.board",
       "pactui.chat",
       "pactui.runs",

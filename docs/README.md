@@ -48,6 +48,7 @@
 | **02** | [現成產品重疊性分析](02-product-overlap-analysis.md) | `02-product-overlap-analysis.md` |
 | **03** | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | `concept/cost-benefit-and-feasibility.md` |
 | **04** | [使用情境應用範例](#應用範例) | `examples/00-overview.md` 與 `examples/01` 至 `examples/46` |
+| **05** | [統一使用 SOP](#使用-sop) | `sop/00-overview.md` 至 `sop/02-unified-sop.md` |
 
 ## 延伸實作規格
 
@@ -60,6 +61,7 @@
 | PactUI 是什麼、為什麼要做 | [構想](#構想) 01、02、04 |
 | 範圍與技術邊界 | [構想](#構想) 03、05、06、07、08 |
 | 實際用起來是什麼樣子 | [應用範例](#應用範例)，先讀 [總覽](examples/00-overview.md) |
+| 照什麼步驟用 | [使用 SOP](#使用-sop)，先讀 [總覽](sop/00-overview.md) |
 | 怎麼實作 | [規劃書](#規劃書) → [SDK reference](#sdk-reference) → [介面](#介面) |
 | 為什麼這樣決定 | [決策紀錄](#決策紀錄) → [分析](#分析) → [前作](#前作) |
 | 還有哪些事沒定 | [待決問題](decisions/open-questions.md) |
@@ -149,6 +151,16 @@ PactUI 為什麼要做、做什麼、範圍與技術邊界在哪裡。建議照�
 | 44 | [情報收集與議題探討（筆記庫工作流）](examples/44-research-notes-workflow.md) |
 | 45 | [學習新領域（例如資訊背景學行銷）](examples/45-learning-new-domain.md) |
 | 46 | [用手機處理決定佇列](examples/46-mobile-decision-queue.md) |
+
+## 使用 SOP
+
+從 46 份應用範例整理出七種任務類型，再定一套使用方式：八個主要步驟對所有任務通用，子步驟依任務類型拆開，每個子步驟標出目前程式做得到，還是排在哪個里程碑。介面原型在 `apps/web` 的「流程」頁。
+
+| # | 文件 | 內容 |
+|---|------|------|
+| 00 | [總覽](sop/00-overview.md) | SOP 一覽、介面原型的畫面對應 |
+| 01 | [任務類型分類](sop/01-task-types.md) | 分類規則、七種任務類型、46 份範例對照 |
+| 02 | [統一使用 SOP](sop/02-unified-sop.md) | 八個主要步驟的通用子步驟、各類型子步驟與現況 |
 
 ## 規劃書
 
