@@ -1,6 +1,6 @@
 # 模組 UI 層：stage、primary sidebar 與置中 modal
 
-本文件是模組介面層的設計提案。chiayu 在 2026-12-18 要求模組 API「設計 stage／primary sidebar 的 UI 層（或有更推薦作法）」；同一天另一項工作把原本右側的 inspector 改成置中 modal，本提案一併納入。待決事項在第五節，拍板後再寫成決策紀錄。
+本文件是模組介面層的設計。U1 至 U5 已決定，見 [D-0031](../decisions/0031-module-ui-layer.md)；以下保留提案時的比較。chiayu 在 2026-12-18 要求模組 API「設計 stage／primary sidebar 的 UI 層（或有更推薦作法）」；同一天另一項工作把原本右側的 inspector 改成置中 modal，本提案一併納入。
 
 同一天 chiayu 對模組定位的補充（另寫成決策紀錄），本提案以它為前提：
 
@@ -75,12 +75,12 @@ iframe 無回應 5 秒顯示錯誤卡；app 檔案隨套件上傳，大小計入
 1. 宣告式視圖：`list`、`board`、`form`、`detail`，加上 modal；sidebar 一律宣告式。現有「依狀態畫看板」改成 `board` 視圖的預設。
 2. iframe app 與 Host Bridge，先只開放 stage 與 modal。
 
-## 五、待決事項
+## 五、決定（D-0031）
 
-| # | 問題 | 選項 | 建議 |
+| # | 問題 | 選項 | 決定 |
 |---|------|------|------|
-| U1 | 整體做法 | A、B、C（第三節） | C |
-| U2 | primary sidebar 能不能用 iframe | 只能宣告式／也可以 iframe | 只能宣告式：sidebar 要在窄螢幕當抽屜，一致性比自由度重要 |
-| U3 | 內建模組要不要改用同一套宣告 | 改／維持網頁程式內註冊 | 維持；只要求內建模組的 manifest 寫實際的 interfaces，文件與實作一致 |
-| U4 | 第一階段的宣告式元件 | list、board、form、detail／再加 table、chart、markdown | 先四種，其他看模組實際需要 |
-| U5 | modal 是否也接受別的模組開啟（例如看板點卡片開另一個模組的詳情） | 只能開自己的／可開宣告了契約的 | 只能開自己的；跨模組之後用 `requires.contracts` 再談 |
+| U1 | 整體做法 | A、B、C（第三節） | C（chiayu 選定） |
+| U2 | primary sidebar 能不能用 iframe | 只能宣告式／也可以 iframe | 只能宣告式（照建議）：sidebar 要在窄螢幕當抽屜，一致性比自由度重要 |
+| U3 | 內建模組要不要改用同一套宣告 | 改／維持網頁程式內註冊 | 維持（照建議）；只要求內建模組的 manifest 寫實際的 interfaces，文件與實作一致 |
+| U4 | 第一階段的宣告式元件 | list、board、form、detail／再加 table、chart、markdown | 先四種（照建議），其他看模組實際需要 |
+| U5 | modal 是否也接受別的模組開啟（例如看板點卡片開另一個模組的詳情） | 只能開自己的／可開宣告了契約的 | 只能開自己的（照建議）；跨模組之後用 `requires.contracts` 再談 |
