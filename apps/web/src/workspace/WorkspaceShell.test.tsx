@@ -46,7 +46,7 @@ describe("workspace as the top-level scope (server-backed)", () => {
     await user.click(await screen.findByRole("menuitem", { name: "例行營運" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: /目前的工作空間：例行營運/ })).toBeInTheDocument());
-    await waitFor(() => expect(router.state.location.pathname).toBe("/sop"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await waitFor(() => expect(screen.queryAllByRole("link", { name: "看板" })).toHaveLength(0));
     expect(localStorage.getItem("pactui.workspace.current")).toBe(opsId);
   });
@@ -61,9 +61,11 @@ describe("workspace as the top-level scope (server-backed)", () => {
     expect((await client.interfaces.list(opsId)).items.map((i) => i.moduleId)).toContain("pactui.chat");
   });
 
-  it("sends home to the first interface when the workspace has no overview", async () => {
+  it("opens home on the agent conversation in a workspace with nothing in it", async () => {
     setCurrentWorkspaceId(opsId);
     const router = renderApp("/");
-    await waitFor(() => expect(router.state.location.pathname).toBe("/sop"));
+    expect(await screen.findByText("「例行營運」準備好了")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
+    expect(screen.getByRole("button", { name: /找一個模組來用/ })).toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useParams } from "react-router";
 import { AppFrame } from "../app/AppFrame";
 import { getLastProjectId } from "../app/links";
-import { getBuiltins, hrefFor, isSystem, railFor, type BuiltinContribution } from "../registry/registry";
+import { getBuiltins, hrefFor, isShell, isSystem, railFor, type BuiltinContribution } from "../registry/registry";
 import { useWorkspace } from "./workspaceStore";
 
 /**
@@ -15,14 +15,14 @@ import { useWorkspace } from "./workspaceStore";
 export function InterfaceGate({ contribution, children }: { contribution: BuiltinContribution; children: ReactNode }) {
   const { t } = useTranslation();
   const { workspace, addInterface } = useWorkspace();
-  if (isSystem(contribution) || workspace.interfaces.includes(contribution.id)) return <>{children}</>;
+  if (isSystem(contribution) || isShell(contribution) || workspace.interfaces.includes(contribution.id)) return <>{children}</>;
   if (!workspace.loaded) return null;
 
   // Home ("/") of a workspace without the overview: go to its first interface that has a page of its own.
   if (contribution.path === "/") {
     const ctx = { lastProjectId: getLastProjectId() };
     const target = railFor(getBuiltins(), workspace.interfaces)
-      .filter((b) => !isSystem(b.contribution))
+      .filter((b) => !isSystem(b.contribution) && !isShell(b.contribution))
       .map((b) => hrefFor(b.contribution, ctx))
       .find((h) => h !== "/");
     return <Navigate to={target ?? "/settings/interfaces"} replace />;

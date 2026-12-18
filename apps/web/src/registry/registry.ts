@@ -29,8 +29,9 @@ export interface BuiltinContribution {
   /**
    * workspace (default): a work interface the user adds to a workspace's rail.
    * system: always present, outside any workspace (settings).
+   * shell: always present at the top of every workspace's rail (home); not a module the user adds.
    */
-  scope?: "workspace" | "system";
+  scope?: "workspace" | "system" | "shell";
   /** Where the rail item points; may depend on context (the board needs a project). */
   href?: (ctx: { lastProjectId: string | null }) => string;
   /** Paths (prefix match) for which this package is the active rail item. */
@@ -84,14 +85,20 @@ export function isSystem(c: BuiltinContribution): boolean {
   return c.scope === "system";
 }
 
-/** The rail of one workspace: its work interfaces in the workspace's order, then system entries. */
+export function isShell(c: BuiltinContribution): boolean {
+  return c.scope === "shell";
+}
+
+/** The rail of one workspace: shell entries (home), its work interfaces in the workspace's order, then system entries. */
 export function railFor(list: RegisteredBuiltin[], interfaces: string[]): RegisteredBuiltin[] {
   const byId = new Map(list.map((b) => [b.contribution.id, b]));
-  const picked = interfaces.map((id) => byId.get(id)).filter((b): b is RegisteredBuiltin => !!b && !!b.contribution.contributes.rail && !isSystem(b.contribution));
-  return [...picked, ...list.filter((b) => isSystem(b.contribution))];
+  const picked = interfaces
+    .map((id) => byId.get(id))
+    .filter((b): b is RegisteredBuiltin => !!b && !!b.contribution.contributes.rail && !isSystem(b.contribution) && !isShell(b.contribution));
+  return [...list.filter((b) => isShell(b.contribution)), ...picked, ...list.filter((b) => isSystem(b.contribution))];
 }
 
 /** Everything a workspace could add to its rail. */
 export function interfaceCatalog(list: RegisteredBuiltin[]): RegisteredBuiltin[] {
-  return list.filter((b) => b.contribution.contributes.rail && !isSystem(b.contribution));
+  return list.filter((b) => b.contribution.contributes.rail && !isSystem(b.contribution) && !isShell(b.contribution));
 }
