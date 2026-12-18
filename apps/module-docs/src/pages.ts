@@ -35,10 +35,9 @@ import {
   FIELD_DOCS,
   HARNESS_DOCS,
   MCP_DOCS,
-  MODULE_ENDPOINT_DOCS,
   READ_SOURCE_DOCS,
 } from "./content.js";
-import { MCP_ACTION_TOOLS_AT, SOURCES, capabilityChecks, mcpTools, sandboxLimits, serverRoutes, shape, usage, type Route } from "./extract.js";
+import { MCP_ACTION_TOOLS_AT, SOURCES, capabilityChecks, mcpTools, sandboxLimits, usage } from "./extract.js";
 import { boundary, code, constraints, esc, h2, h3, jsonSchema, md, note, p, pin, pins, table, tag, typeSummary, ul, type Page } from "./html.js";
 import { DocsError, loc, read, type Loc } from "./source.js";
 
@@ -97,73 +96,49 @@ const check = <T extends string>(what: string, values: readonly T[], docs: Recor
 
 /* ---------- pages ---------- */
 
-export function overview(): Page {
-  const lim = sandboxLimits();
+export function overview(stats: { routes: number; types: number; events: number }): Page {
   const caps = Capability.options;
   const checks = capabilityChecks(caps);
   const enforced = caps.filter((c) => checks.get(c)!.length > 0).length;
   const stat = (n: string | number, label: string, href: string) => `<a class="stat" href="${href}"><b>${esc(n)}</b><span>${esc(label)}</span></a>`;
   return {
     slug: "index",
-    title: "模組 API",
-    group: "總覽",
-    lead: "PactUI 的工作空間本身沒有功能，功能都來自模組。這個網站寫的是模組**現在**能做什麼、停在哪裡，內容直接從 main 的程式產生。",
+    title: "PactUI API",
+    group: "開始",
+    lead: "工作空間保存所有上下文，並提供 LLM、agent、執行環境與 Worker 這些核心能力；功能都來自模組。這個網站寫的是 API **現在**能做什麼、停在哪裡，內容直接從 main 的程式產生。",
     body: [
-      `<div class="stats">${stat(Object.keys(jsonSchema(ModuleManifest).properties as JS).length, "manifest 欄位", "manifest.html")}${stat(READ_SOURCES.length, "可讀資料來源", "reads.html")}${stat(
-        `${enforced}/${caps.length}`,
-        "權限有伺服器檢查",
-        "capabilities.html",
-      )}${stat(HARNESS_METHODS.length, "Harness API 方法", "server-code.html")}${stat(Object.keys(MCP_TOOLS).length, "MCP 工具", "mcp.html")}${stat(ErrorCode.options.length, "錯誤碼", "errors.html")}</div>`,
-      h2("what", "模組是什麼"),
-      p("模組是一個 zip 套件，根目錄放 `" + MANIFEST_FILE + "`。Manifest 宣告五件事，伺服器只照宣告的內容讓模組運作："),
+      `<div class="stats">${stat(stats.routes, "REST 端點", "api-workspaces.html")}${stat(stats.types, "型別（每個一頁）", "types.html")}${stat(stats.events, "事件類型", "realtime.html")}${stat(Object.keys(MCP_TOOLS).length, "MCP 工具", "mcp.html")}${stat(`${enforced}/${caps.length}`, "模組權限有伺服器檢查", "capabilities.html")}${stat(ErrorCode.options.length, "錯誤碼", "errors.html")}</div>`,
+      h2("who", "從哪裡開始"),
       table(
-        ["宣告", "意思", "參考"],
+        ["你要做的事", "先讀"],
         [
-          ["`interfaces`", "在工作空間 rail 上出現的工作介面", "[InterfaceContribution](manifest.html#interface)"],
-          ["`collections`", "模組自己的資料：記錄的 JSON Schema 與狀態", "[CollectionDecl](manifest.html#collection)"],
-          ["`actions`", "人、agent、API 改變資料的唯一方式", "[ActionDecl](manifest.html#action)"],
-          ["`reads`", "要讀工作空間的哪些欄位（逐一列出）", "[可讀欄位](reads.html)"],
-          ["`capabilities`", "要求的權限，安裝時由人核准", "[權限](capabilities.html)"],
+          ["寫一個外部 harness：讀工作空間的上下文、套自己的策略、用核心能力做事", "[給 harness 開發者](guide-harness.html) → [認證與通則](guide-auth.html) → [取得核心能力](guide-core.html)"],
+          ["讓 agent 透過 MCP 使用工作空間", "[Agent（MCP）](mcp.html)"],
+          ["寫一個模組：資料、動作、介面、伺服器程式", "[Manifest](manifest.html) → [伺服器程式與 Harness API](server-code.html) → [範例](example.html)"],
+          ["知道哪些還不能用", "[能力邊界](boundary.html)、[規劃中](planned.html)"],
         ].map((r) => r.map((c) => md(c))),
       ),
-      p("動作可以帶一段伺服器程式（`harness` 的 `command` 層），在沙盒裡執行，只能透過 Harness API 讀寫。"),
-      h2("lifecycle", "從寫好到能用"),
-      `<ol class="flow">
-        <li><b>打包</b><span><code>pactui module check</code>、<code>pack</code>，或 agent 用 <code>pactui_module_pack</code></span></li>
-        <li><b>發布</b><span>組織 owner／admin 上傳；agent 發布要先經人核准</span></li>
-        <li><b>安裝</b><span>工作空間管理者核准權限與讀取欄位</span></li>
-        <li><b>接上</b><span>接到工作空間內的專案，介面加到 rail</span></li>
-        <li><b>互動</b><span>介面、REST、MCP 都只能呼叫宣告的動作</span></li>
-      </ol>`,
-      p("每一步的 API 見 [REST API](rest.html)；接上與拔掉都不需要重新啟動伺服器、Runner 或重新整理頁面。"),
-      h2("surfaces", "四個介面"),
+      h2("map", "API 依功能"),
       table(
-        ["介面", "給誰", "入口"],
+        ["功能", "做什麼"],
         [
-          ["[Manifest](manifest.html)", "模組作者", `<code>${esc(MANIFEST_FILE)}</code>`],
-          ["[伺服器程式與 Harness API](server-code.html)", "模組作者", "<code>module.exports = { actions, on }</code>"],
-          ["[REST API](rest.html)", "介面、腳本、整合", `<code>${esc(API_BASE)}</code>`],
-          ["[MCP](mcp.html)", "Agent", `<code>${esc(MCP_PATH)}</code>，動作以 <code>&lt;模組 ID&gt;.&lt;動作&gt;</code> 出現`],
-        ].map((r) => r.map((c) => (c.startsWith("<") ? c : md(c)))),
-      ),
-      h2("limits", "數字上的邊界"),
-      table(
-        ["項目", "值", "出處"],
-        [
-          ["套件大小上限", `${(MAX_PACKAGE_BYTES / 1024 / 1024).toFixed(0)} MB`, pin(loc(KIT, "MAX_PACKAGE_BYTES ="))],
-          ["每次掛勾呼叫的期限", `${lim.hookTimeoutMs.value / 1000} 秒`, pin(lim.hookTimeoutMs.at)],
-          ["載入模組程式的期限", `${lim.loadTimeoutMs.value / 1000} 秒`, pin(lim.loadTimeoutMs.at)],
-          ["`records.list` 一次最多", `${lim.recordsListMax.value} 筆`, pin(lim.recordsListMax.at)],
-          ["Manifest 格式版本", "<code>2</code>", pin(loc(PROTO_WS, "specVersion: z.literal("))],
-        ].map(([a, b, c]) => [md(a!), b!, c!]),
+          ["[工作空間與成員](api-workspaces.html)", "最上層的範圍；成員與角色"],
+          ["[核心能力與 LLM](api-core.html)", "LLM 端點與呼叫、核心能力設定、上下文"],
+          ["[專案](api-projects.html)、[任務](api-tasks.html)", "目標、工作目錄、任務與驗收條件"],
+          ["[Run 與對話紀錄](api-runs.html)、[待決](api-decisions.html)", "agent 的執行、過程與要人回答的問題"],
+          ["[Worker 與派工](api-workers.html)", "把工作排給執行者"],
+          ["[事件](api-events.html)", "所有變化的紀錄，REST 讀、WebSocket 訂閱"],
+          ["[模組](api-modules.html)、[集合與動作](api-data.html)", "安裝、接上、模組資料與動作"],
+          ["[Agent 來源與執行環境](api-infra.html)、[匯出與匯入](api-transfer.html)", "基礎設施"],
+        ].map((r) => r.map((c) => md(c))),
       ),
       h2("truth", "這個網站怎麼維持是真的"),
       ul([
-        "欄位、型別、限制、權限、可讀欄位、錯誤碼、MCP 工具、路由，都在建置時從程式讀出來，不是手抄。",
+        "端點清單是伺服器實際註冊的路由；請求格式是處理程式實際用來解析的 schema；權限是處理程式（或它呼叫的服務方法）實際檢查的動作。",
+        "型別、欄位、限制、列舉值、事件 payload 從 `@pactui/protocol` 的 zod schema 讀出，伺服器用同一份 schema 驗證。",
         "每個事實旁邊的 `檔名:行` 指向產生這一頁的那個 commit。",
-        "程式多了一個欄位、權限或錯誤碼而文件沒寫說明，建置會失敗；文件寫了程式已經沒有的東西，也會失敗。",
-        "「讀取這個欄位的程式」與「伺服器檢查位置」是掃描程式得到的：掃不到就標「目前沒有程式讀取」或「只宣告」，代表格式接受但沒有行為。",
-        "路由清單比對 protocol 的 `ENDPOINTS` 與伺服器實際註冊的路由，不一致的列在 [能力邊界](boundary.html)。",
+        "程式多了端點、型別、欄位、列舉值或事件而文件沒寫說明，建置會失敗；文件寫了程式已經沒有的東西，也會失敗。",
+        "「規劃中」的每一項都有偵測條件：一旦出現在程式裡，建置會要求把它移到現況。",
       ]),
     ].join("\n"),
   };
@@ -176,7 +151,7 @@ export function manifestPage(): Page {
   return {
     slug: "manifest",
     title: "Manifest 參考",
-    group: "模組作者",
+    group: "模組開發",
     lead: `套件根目錄的 \`${MANIFEST_FILE}\`。下面的型別與限制來自 protocol 的 zod schema，上傳、\`module check\` 與 \`pactui_module_check\` 用的是同一份。`,
     body: [
       h2("manifest", "ModuleManifest"),
@@ -229,7 +204,7 @@ export function readsPage(): Page {
   return {
     slug: "reads",
     title: "可讀欄位",
-    group: "模組作者",
+    group: "模組開發",
     lead: "模組只能讀 manifest 的 `reads` 宣告、而且安裝時被核准的欄位。欄位要逐一列出，不能用萬用字元。",
     body: [
       h2("sources", "資料來源與欄位"),
@@ -268,7 +243,7 @@ export function capabilitiesPage(): Page {
   return {
     slug: "capabilities",
     title: "權限與實際檢查",
-    group: "模組作者",
+    group: "模組開發",
     lead: "模組在 `capabilities` 要求權限，安裝時由工作空間管理者核准。右欄是掃描伺服器程式得到的：哪些權限真的有程式在檢查。",
     body: [
       h2("list", "權限清單"),
@@ -309,7 +284,7 @@ export function serverCodePage(): Page {
   return {
     slug: "server-code",
     title: "伺服器程式與 Harness API",
-    group: "模組作者",
+    group: "模組開發",
     lead: "上傳模組可以帶一段伺服器程式，處理自己的動作與事件。程式跑在沙盒裡，唯一的出口是 `ctx` 上的 Harness API，每次呼叫都依安裝時的核准檢查。",
     body: [
       h2("shape", "程式的形狀"),
@@ -357,6 +332,7 @@ export function serverCodePage(): Page {
         [
           "用 Harness API 讀寫自己的集合，讀已核准的其他模組集合",
           "在動作裡建立、修改、取消自己建立的派工（要有對應權限）",
+          "在 `requiresCore` 含 `llm` 的動作裡呼叫 `ctx.llm.complete`（要核准 `llm:invoke`）",
           "`console.log` 不會報錯（輸出不會顯示）",
           "丟出 `{ code, message, details }` 錯誤：`code` 是 API 錯誤碼時原樣回給呼叫者",
         ],
@@ -364,7 +340,7 @@ export function serverCodePage(): Page {
           "沒有 `require`、`process`、計時器、檔案系統、網路",
           "不能用 `eval` 或 `new Function`（字串產生程式碼被關閉）",
           "不能寫別的模組的集合；看不到別人建立的派工",
-          `每次呼叫 ${lim.hookTimeoutMs.value / 1000} 秒期限，逾時會終止並重開這個模組的 worker`,
+          `每次呼叫 ${lim.hookTimeoutMs.value / 1000} 秒期限（LLM 動作 180 秒），逾時會終止並重開這個模組的 worker`,
           "前端：上傳模組不能帶自己的畫面程式",
         ],
       ),
@@ -374,68 +350,6 @@ export function serverCodePage(): Page {
       code(exShort + "\n…", "js"),
     ].join("\n"),
   };
-}
-
-function routeIndex(): { routes: Route[]; byShape: Map<string, Route> } {
-  const routes = serverRoutes();
-  return { routes, byShape: new Map(routes.map((r) => [shape(r.method, r.path), r])) };
-}
-
-export function restPage(): Page {
-  const { byShape } = routeIndex();
-  const keys = Object.keys(MODULE_ENDPOINT_DOCS);
-  const all = ENDPOINTS as Record<string, { method: string; path: string; req?: z.ZodType }>;
-  for (const k of keys) if (!all[k]) problems.push(`content.ts: MODULE_ENDPOINT_DOCS 的 ${k} 不在 ENDPOINTS`);
-  const groups = [...new Set(keys.map((k) => MODULE_ENDPOINT_DOCS[k]!.group))];
-  const body: string[] = [
-    p(`所有路徑都在 \`${API_BASE}\` 底下。認證用登入後的 session cookie，或 \`Authorization: Bearer <token>\`。錯誤回 \`{ error: { code, message, details } }\`，代碼見 [錯誤碼](errors.html)。`),
-  ];
-  for (const g of groups) {
-    body.push(h2(`g-${groups.indexOf(g)}`, g));
-    body.push(
-      table(
-        ["方法與路徑", "說明", "實作"],
-        keys
-          .filter((k) => MODULE_ENDPOINT_DOCS[k]!.group === g && all[k])
-          .map((k) => {
-            const e = all[k]!;
-            const r = byShape.get(shape(e.method, e.path));
-            return [
-              `<span class="m m-${e.method.toLowerCase()}">${e.method}</span> <code class="path">${esc(e.path)}</code>`,
-              md(MODULE_ENDPOINT_DOCS[k]!.text),
-              r ? pin(r.at) : tag("伺服器沒有這條路由", "warn"),
-            ];
-          }),
-        "rest",
-      ),
-    );
-  }
-  body.push(h2("bodies", "請求內容"));
-  const bodies: [string, z.ZodType][] = [
-    ["POST /workspaces/{workspaceId}/modules", InstallModuleRequest],
-    ["PATCH /workspaces/{workspaceId}/modules/{moduleId}", UpdateInstallationRequest],
-    ["POST /actions/{actionId}/invoke", InvokeActionRequest],
-    ["GET /collections/{collectionId}/records（query）", ListRecordsQuery],
-    ["GET /workspaces/{workspaceId}/modules/{moduleId}/data/{source}（query）", ModuleDataQuery],
-  ];
-  for (const [t, s] of bodies) body.push(h3(t), shapeTable(s));
-  body.push(`<p class="src">出處：${pin(loc(PROTO_API, "export const InstallModuleRequest"))} ${pin(loc(PROTO_API, "export const ENDPOINTS"))} ${pin(loc("apps/server/src/http/workspace-routes.ts", "export function registerWorkspaceRoutes"))}</p>`);
-  body.push(h2("invoke", "呼叫動作時的檢查順序"));
-  body.push(
-    `<ol class="steps">${[
-      "動作 ID 拆成模組 ID 與動作名稱，模組要已安裝、動作要存在",
-      "`exposeTo` 要包含這個呼叫管道（REST 也接受 `ui`）",
-      "模組已啟用；專案範圍時模組要接在這個專案",
-      "`roles` 限制；不是 `read` 的動作需要可寫入的角色",
-      "`requiresCore` 的核心能力都已設定",
-      "`input` 符合 `inputSchema`",
-      "執行：內建處理程式，或上傳模組的沙盒程式；成功後寫一筆 `action.invoked` 事件",
-    ]
-      .map((s) => `<li>${md(s)}</li>`)
-      .join("")}</ol>`,
-  );
-  body.push(`<p class="src">出處：${pin(loc(MODSVC, "async invoke(caller: Caller"))}</p>`);
-  return { slug: "rest", title: "REST API", group: "整合", lead: "介面、腳本與其他系統操作模組的 HTTP 端點。清單來自 protocol 的 `ENDPOINTS`，右欄是伺服器實際註冊這條路由的位置。", body: body.join("\n") };
 }
 
 export function mcpPage(): Page {
@@ -456,7 +370,7 @@ export function mcpPage(): Page {
   return {
     slug: "mcp",
     title: "Agent 介面（MCP）",
-    group: "整合",
+    group: "參考",
     lead: `Agent 透過 MCP（Streamable HTTP，\`${MCP_PATH}\`）使用 PactUI。模組的動作會變成 agent 的工具。`,
     body: [
       h2("actions", "模組動作變成工具"),
@@ -469,8 +383,11 @@ export function mcpPage(): Page {
       h2("tools", "內建工具"),
       table(["工具", "效果", "說明（中文／程式裡的英文說明）", "註冊位置"], rows, "mcp"),
       `<p class="src">清單：${pin(loc("packages/protocol/src/mcp.ts", "export const MCP_TOOLS"))}</p>`,
+      h2("auth", "連線"),
+      p("MCP 端點接受 run token（`pact_run_`，伺服器啟動 agent 時發）、外部 session token（`pact_x_`，見 [Run 與對話紀錄](api-runs.html)），或使用者 token。前兩種限定在一個專案。"),
       h2("publish", "Agent 發布模組"),
       p("Agent 可以自己寫模組：`pactui_module_scaffold` → 修改檔案 → `pactui_module_check` → `pactui_module_pack` → `pactui_module_publish`。發布會先開一個核准待決，人按核准後才寫進組織目錄；作者欄位會被改成這個 agent 與 run。安裝與接上仍由人做。"),
+      `<div class="planned"><div class="planned-head">規劃中（新定位）</div>${md("agent 不自行開發模組，改成搜尋並啟用模組，導入層級由人決定；上面這組模組工具會依此調整。見 [規劃中](planned.html)。")}</div>`,
       `<p class="src">出處：${pin(loc(MODSVC, "async requestAgentPublish("))} ${pin(loc(MODSVC, "private async publishApproved("))}</p>`,
     ].join("\n"),
   };
@@ -488,7 +405,7 @@ export function cliPage(): Page {
   return {
     slug: "cli",
     title: "開發工具（CLI）",
-    group: "模組作者",
+    group: "模組開發",
     lead: "`pactui` 主機程式（`apps/runner`）帶模組開發指令。檢查與打包和伺服器用同一套程式，本機通過就能上傳。",
     body: [
       h2("commands", "pactui module"),
@@ -523,7 +440,7 @@ export function errorsPage(): Page {
   return {
     slug: "errors",
     title: "錯誤碼",
-    group: "整合",
+    group: "參考",
     lead: "REST 回 `{ error: { code, message, details } }`；MCP 工具回 `code: message` 文字。模組程式丟出的錯誤若帶有下列代碼，會原樣轉給呼叫者。",
     body: [
       h2("codes", "代碼"),
@@ -594,12 +511,7 @@ export function examplePage(): Page {
   };
 }
 
-export function boundaryPage(): Page {
-  const { routes, byShape } = routeIndex();
-  const all = ENDPOINTS as Record<string, { method: string; path: string }>;
-  const declared = new Set(Object.values(all).map((e) => shape(e.method, e.path)));
-  const missing = Object.entries(all).filter(([, e]) => !byShape.has(shape(e.method, e.path)));
-  const undeclared = routes.filter((r) => !declared.has(shape(r.method, r.path)) && !r.path.startsWith("/teams"));
+export function boundaryPage(drift: { missing: [string, { method: string; path: string }][]; undeclared: { method: string; path: string; at: Loc }[]; total: number; served: number }): Page {
   const caps = Capability.options;
   const checks = capabilityChecks(caps);
   const declaredOnly = caps.filter((c) => checks.get(c)!.length === 0);
@@ -608,26 +520,43 @@ export function boundaryPage(): Page {
     .map(([k]) => k);
   return {
     slug: "boundary",
-    title: "能力邊界總表",
-    group: "總覽",
-    lead: "模組這一版做得到與做不到的事集中在這裡。下方三張表是建置時自動比對出來的：格式有、但程式還沒有行為的地方。",
+    title: "能力邊界",
+    group: "開始",
+    lead: "做得到與做不到的事集中在這裡。下方的表是建置時自動比對出來的：格式有、但程式還沒有行為的地方。",
     body: [
-      h2("summary", "做得到與做不到"),
+      h2("harness", "外部 harness"),
       boundary(
         [
-          "由開發者或 agent 打包，上傳到組織目錄（agent 要經人核准）",
+          "用個人 token 讀寫工作空間的任務、待決、Run、派工、模組資料",
+          "讀全部事件歷史，並用 WebSocket 從任一個 seq 接續",
+          "讀 agent 的完整過程（訊息、思考、工具呼叫、diff、計畫）",
+          "在伺服器上呼叫工作空間的 LLM，金鑰不出伺服器",
+          "派工給 Worker，或直接開 Run；用外部 session 把自己的 agent 接進專案",
+          "用 `Idempotency-Key`、`If-Match` 安全重試與避免覆蓋",
+        ],
+        [
+          "沒有記憶 API、檔案或 artifact API",
+          "LLM 不串流、沒有工具呼叫或圖片輸入",
+          "Run token 與外部 session token 不能用 REST，只能連 MCP",
+          "不能直接寫模組集合，只能呼叫模組宣告的動作",
+          "不能改事件；狀態只能經端點改",
+          "模組即 harness（格式、準則、合成）還在規劃（D-0032）",
+        ],
+      ),
+      h2("modules", "模組"),
+      boundary(
+        [
+          "由開發者打包，上傳到組織目錄（agent 發布要經人核准）",
           "熱插拔：安裝、接上、拔掉、停用都不需要重新啟動",
           "宣告集合與狀態，PactUI 自動畫成看板",
           "宣告動作，同時給介面、REST、MCP 使用",
-          "在沙盒裡跑伺服器程式，讀寫自己的集合、建立派工、回應專案事件",
+          "在沙盒裡跑伺服器程式：讀寫自己的集合、建立派工、回應專案事件、呼叫 LLM",
           "逐欄宣告要讀的工作空間資料",
-          "依賴其他模組或集合契約，安裝時檢查",
         ],
         [
-          "上傳模組不能帶自己的前端畫面",
+          "上傳模組不能帶自己的前端畫面（D-0031 規劃中）",
           "沙盒裡沒有網路、檔案、計時器、`require`，不能呼叫外部服務",
-          "伺服器程式沒有可以呼叫的 LLM 或 agent 方法；要 agent 做事只能建立派工",
-          "不能寫別的模組的集合，不能改任務、待決等核心資料（Harness API 沒有這些方法）",
+          "不能寫別的模組的集合，不能改任務、待決等核心資料",
           "不能讀敏感欄位，不能用萬用字元讀欄位",
           "事件掛勾失敗沒有回報",
           `大部分權限只是宣告（${declaredOnly.length}/${caps.length} 項沒有伺服器檢查）`,
@@ -636,16 +565,16 @@ export function boundaryPage(): Page {
       h2("caps", "只宣告、沒有檢查的權限"),
       declaredOnly.length ? `<p class="kw">${declaredOnly.map((c) => `<code>${esc(c)}</code>`).join(" ")}</p>` : p("沒有。"),
       p("詳見 [權限與實際檢查](capabilities.html)。"),
-      h2("fields", "格式接受、但沒有程式讀取的欄位"),
+      h2("fields", "格式接受、但沒有程式讀取的 manifest 欄位"),
       unusedFields.length ? `<p class="kw">${unusedFields.map((k) => `<code>${esc(k)}</code>`).join(" ")}</p>` : p("沒有。"),
-      p("寫了不會報錯，也不會有任何效果。詳見 [Manifest 參考](manifest.html)。"),
+      p("寫了不會報錯，也不會有任何效果。"),
       h2("routes", "契約與路由不一致"),
-      p(`protocol 的 \`ENDPOINTS\` 有 ${Object.keys(all).length} 條，伺服器註冊了 ${routes.length} 條（含 \`/teams\` 舊別名）。`),
-      missing.length
-        ? table(["ENDPOINTS 有、伺服器沒有", ""], missing.map(([k, e]) => [`<span class="m m-${e.method.toLowerCase()}">${e.method}</span> <code class="path">${esc(e.path)}</code>`, `<code>${esc(k)}</code>`]), "compact")
+      p(`protocol 的 \`ENDPOINTS\` 有 ${drift.total} 條，伺服器註冊了 ${drift.served} 條（含 \`/teams\` 舊別名）。這份文件以伺服器實際註冊的路由為準。`),
+      drift.missing.length
+        ? table(["ENDPOINTS 有、伺服器沒有", ""], drift.missing.map(([k, e]) => [`<span class="m m-${e.method.toLowerCase()}">${e.method}</span> <code class="path">${esc(e.path)}</code>`, `<code>${esc(k)}</code>`]), "compact")
         : p("ENDPOINTS 的每一條伺服器都有註冊。"),
-      undeclared.length
-        ? table(["伺服器有、ENDPOINTS 沒寫", "出處"], undeclared.map((r) => [`<span class="m m-${r.method.toLowerCase()}">${r.method}</span> <code class="path">${esc(r.path)}</code>`, pin(r.at)]), "compact")
+      drift.undeclared.length
+        ? table(["伺服器有、ENDPOINTS 沒寫（或只寫了舊路徑）", "出處"], drift.undeclared.map((r) => [`<span class="m m-${r.method.toLowerCase()}">${r.method}</span> <code class="path">${esc(r.path)}</code>`, pin(r.at)]), "compact")
         : p("伺服器的每一條路由 ENDPOINTS 都有寫。"),
     ].join("\n"),
   };
