@@ -13,11 +13,13 @@ import { AgentSourcesSection } from "./AgentSourcesSection";
 import { RunnersSection } from "./RunnersSection";
 import { CoreCapabilitiesSection } from "../../workspace/CoreCapabilitiesSection";
 import { InterfacesEditor } from "../../workspace/InterfacesEditor";
+import { ModulesSection } from "../../workspace/ModulesSection";
 import { useWorkspace } from "../../workspace/workspaceStore";
 
 const SECTIONS = [
   { id: "core", group: "workspace", icon: Cpu, key: "ws.core", ready: true },
   { id: "interfaces", group: "workspace", icon: LayoutPanelLeft, key: "ws.interfacesTitle", ready: true },
+  { id: "modules", group: "workspace", icon: Blocks, key: "mod.title", ready: true },
   { id: "appearance", group: "account", icon: Palette, key: "settings.appearance", ready: true },
   { id: "profile", group: "account", icon: User, key: "settings.profile", ready: false },
   { id: "notifications", group: "account", icon: Bell, key: "settings.notifications", ready: false },
@@ -142,6 +144,15 @@ export function SettingsPage() {
           <div className="web-reading web-reading--pad web-stack">
             <p className="web-p web-muted">{t("ws.interfacesLead", { name: workspace.name })}</p>
             <InterfacesEditor />
+          </div>
+        </div>
+      </>
+    ) : current.id === "modules" ? (
+      <>
+        <StageHeader breadcrumb={workspace.name} title={t("mod.title")} inspectorToggle={false} />
+        <div className="web-scroll">
+          <div className="web-reading web-reading--pad">
+            <ModulesSection />
           </div>
         </div>
       </>

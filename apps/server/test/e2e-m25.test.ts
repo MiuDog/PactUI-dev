@@ -3,7 +3,9 @@
  * MCP tools/list as modules are attached and detached (V-08, E2E-11 step 3 and 4), and agent
  * publishing behind an approval decision (V-11).
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { pack } from "@pactui/runner/module-kit";
 import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -176,4 +178,80 @@ describe("M2.5 end-to-end", () => {
     const upload = await owner().post("/modules", { packageBase64: Buffer.from("not a zip").toString("base64") });
     expect(upload.status).toBe(422);
   }, 30_000);
+  it("E2E-12 / V-14: an uploaded goal board queues cards for the default executor, reassigns to a worker without a new version, and keeps running after the worker module is removed", async () => {
+    const mockSource = await withRunner();
+    const dir = fileURLToPath(new URL("../seed/modules/goal-board/", import.meta.url));
+    const packed = pack({ "pactui.module.json": readFileSync(`${dir}pactui.module.json`, "utf8"), "server.js": readFileSync(`${dir}server.js`, "utf8") });
+    expect(packed.issues).toEqual([]);
+    expect((await owner().post("/modules", { packageBase64: packed.bytes!.toString("base64") })).status).toBe(201);
+    const manifest = packed.manifest!;
+    const inst = await owner().post(`/workspaces/${W()}/modules`, { moduleId: "example.goal-board", grantedCapabilities: manifest.capabilities, grantedReads: manifest.reads });
+    expect(inst.status, JSON.stringify(inst.body)).toBe(201);
+    expect((await owner().post(`/projects/${fx.project.id}/modules`, { moduleId: "example.goal-board" })).status).toBe(201);
+
+    const act = async (name: string, input: Record<string, unknown>) => {
+      const r = await owner().post(`/actions/example.goal-board.${name}/invoke`, { scope: { kind: "project", id: fx.project.id }, input });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.result as { id: string; state: string; data: Record<string, unknown> };
+    };
+    const cards = async () =>
+      (await owner().get(`/collections/${encodeURIComponent("example.goal-board:card")}/records?workspaceId=${W()}&scopeId=${fx.project.id}`)).body.items as {
+        id: string;
+        state: string;
+        data: Record<string, unknown>;
+      }[];
+
+    // 1–2: two cards in 計劃, dragged to 代辦 with no assignee → the default executor runs them in order.
+    const c1 = await act("create_card", { title: "第一張", prompt: "做第一件事" });
+    const c2 = await act("create_card", { title: "第二張", prompt: "做第二件事" });
+    expect(c1.state).toBe("計劃");
+    await act("move", { recordId: c1.id, to: "代辦" });
+    await act("move", { recordId: c2.id, to: "代辦" });
+    const done = await waitFor(async () => {
+      const all = await cards();
+      return all.filter((c) => c.state === "完成").length === 2 ? all : null;
+    }, "two cards done", 40_000);
+    const ws = (await owner().get(`/workspaces/${W()}`)).body as Workspace;
+    const d1 = (await owner().get(`/dispatches/${done.find((c) => c.id === c1.id)!.data.dispatchId}`)).body as Dispatch;
+    const d2 = (await owner().get(`/dispatches/${done.find((c) => c.id === c2.id)!.data.dispatchId}`)).body as Dispatch;
+    expect([d1.workerId, d2.workerId]).toEqual([ws.core.defaultWorkerId, ws.core.defaultWorkerId]);
+    expect(d1.runId).toMatch(/^run_/);
+    expect(d1.origin).toMatchObject({ kind: "module", moduleId: "example.goal-board", recordId: c1.id });
+    expect(Date.parse(d1.endedAt!)).toBeLessThanOrEqual(Date.parse(d2.startedAt!));
+
+    // 3: the worker module; a worker 「測試」 bound to another source; the third card goes to it.
+    // pactui.workers is a built-in, installed everywhere; "接上" puts it on the rail.
+    const rail = await owner().post(`/workspaces/${W()}/interfaces`, { moduleId: "pactui.workers", interfaceId: "main" });
+    expect(rail.status, JSON.stringify(rail.body)).toBe(201);
+    const other = await owner().post(`/workspaces/${W()}/agent-sources`, {
+      kind: "acp",
+      name: "mock 2",
+      config: { command: "pactui-mock-agent", args: [], env: { PACTUI_MOCK_SCRIPT_JSON: JSON.stringify({ steps: [{ type: "message", text: "好" }] }) } },
+    });
+    expect(other.body.id).not.toBe(mockSource);
+    const tester = await owner().post(`/workspaces/${W()}/workers`, { name: "測試", binding: { agentSourceId: other.body.id } });
+    expect(tester.status, JSON.stringify(tester.body)).toBe(201);
+    const c3 = await act("create_card", { title: "第三張", prompt: "給測試" });
+    await act("assign", { recordId: c3.id, workerId: tester.body.id });
+    await act("move", { recordId: c3.id, to: "代辦" });
+    const c3card = (await cards()).find((c) => c.id === c3.id)!;
+    const d3 = (await owner().get(`/dispatches/${c3card.data.dispatchId}`)).body as Dispatch;
+    expect(d3.workerId).toBe(tester.body.id);
+    const mods = (await owner().get(`/workspaces/${W()}/modules`)).body.items as { moduleId: string; moduleVersion: number }[];
+    expect(mods.find((m) => m.moduleId === "example.goal-board")!.moduleVersion).toBe(1);
+
+    // 4: remove the worker module; the worker stays and the dispatch still finishes.
+    expect((await owner().delete(`/workspace-interfaces/${rail.body.id}`)).status).toBe(204);
+    expect((await owner().get(`/workers/${tester.body.id}`)).body.name).toBe("測試");
+    await waitFor(async () => (await cards()).find((c) => c.id === c3.id)?.state === "完成", "third card done", 40_000);
+    const run3 = (await owner().get(`/runs/${(await owner().get(`/dispatches/${d3.id}`)).body.runId}`)).body;
+    expect(run3.workerId).toBe(tester.body.id);
+
+    // Dragging a queued card back to 計劃 cancels its dispatch.
+    const c4 = await act("create_card", { title: "第四張", prompt: "晚點再做", notBefore: new Date(Date.now() + 60_000).toISOString() });
+    await act("move", { recordId: c4.id, to: "代辦" });
+    const queued = (await cards()).find((c) => c.id === c4.id)!.data.dispatchId as string;
+    await act("move", { recordId: c4.id, to: "計劃" });
+    expect((await owner().get(`/dispatches/${queued}`)).body.status).toBe("cancelled");
+  }, 120_000);
 });

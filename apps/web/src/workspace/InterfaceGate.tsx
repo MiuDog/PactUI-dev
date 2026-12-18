@@ -2,7 +2,7 @@ import { Button, EmptyState, StageHeader } from "@pactui/ui";
 import { Blocks } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate } from "react-router";
+import { Navigate, useParams } from "react-router";
 import { AppFrame } from "../app/AppFrame";
 import { getLastProjectId } from "../app/links";
 import { getBuiltins, hrefFor, isSystem, railFor, type BuiltinContribution } from "../registry/registry";
@@ -41,6 +41,33 @@ export function InterfaceGate({ contribution, children }: { contribution: Builti
               title={t("ws.notAdded", { name, workspace: workspace.name })}
               description={t("ws.notAddedBody")}
               action={<Button onClick={() => addInterface(contribution.id)}>{t("ws.addNamed", { name })}</Button>}
+            />
+          </div>
+        </>
+      }
+    />
+  );
+}
+
+/** An uploaded module's interface opens only while it is on this workspace's rail. */
+export function ModuleGate({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const { moduleId = "" } = useParams();
+  const { workspace, addInterface } = useWorkspace();
+  if (workspace.interfaces.includes(moduleId)) return <>{children}</>;
+  if (!workspace.loaded) return null;
+  return (
+    <AppFrame
+      defaultInspectorOpen={false}
+      stage={
+        <>
+          <StageHeader breadcrumb={workspace.name} title={moduleId} inspectorToggle={false} />
+          <div className="web-scroll web-center">
+            <EmptyState
+              icon={<Blocks />}
+              title={t("ws.notAdded", { name: moduleId, workspace: workspace.name })}
+              description={t("ws.notAddedBody")}
+              action={<Button onClick={() => addInterface(moduleId)}>{t("ws.addNamed", { name: moduleId })}</Button>}
             />
           </div>
         </>

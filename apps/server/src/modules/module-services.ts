@@ -41,8 +41,12 @@ import { buildCoreView } from "../core/core-services.js";
 import type { CommandContext, Core } from "../core/core.js";
 import { registerCollections } from "../core/provision.js";
 import { validateJson } from "./jsonschema.js";
-import { readPackage, sha256 } from "@pactui/runner/module-kit";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { readPackage, serverEntry, sha256, unzip } from "@pactui/runner/module-kit";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import type { DispatchServices } from "../core/dispatch-services.js";
+import { harnessApi, type HarnessScope } from "./harness-api.js";
+import { ModuleSandbox, SandboxError } from "./sandbox.js";
+import { ErrorCode } from "@pactui/protocol";
 import path from "node:path";
 
 /** Server-side handler of a module action (built-in modules only in this version, §7.8). */
@@ -151,6 +155,12 @@ export class ModuleServices {
   /** Called after attach/detach so MCP sessions of that project can send `tools/list_changed`. */
   onToolsChanged: (projectId: string) => void = () => {};
   private unlisten: (() => void) | null = null;
+  /** Set by the app once the dispatch service exists (module code may queue dispatches). */
+  dispatches: DispatchServices | null = null;
+  /** Packages by sha256, so in-memory servers (tests) can run uploaded code too. */
+  private packages = new Map<string, Buffer>();
+  readonly sandbox = new ModuleSandbox((id, v) => this.loadCode(id, v));
+  private hookChain: Promise<void> = Promise.resolve();
 
   constructor(
     readonly core: Core,
@@ -161,20 +171,83 @@ export class ModuleServices {
     // An agent's publish waits for a human to approve its decision (§6.3).
     this.unlisten = core.bus.subscribeAll((e) => {
       if (e.type === "decision.resolved") void this.publishApproved(e.payload.decisionId);
+      // Uploaded modules react to events through their `on` hooks (spec/05 §3), one at a time.
+      if (e.actor.kind !== "harness") this.hookChain = this.hookChain.then(() => this.deliver(e)).catch(() => {});
     });
   }
 
   close() {
     this.unlisten?.();
+    this.sandbox.close();
+  }
+
+  /** Package bytes of an uploaded module (export, sandbox). */
+  packageBytes(sha: string): Buffer | null {
+    const mem = this.packages.get(sha);
+    if (mem) return mem;
+    if (!this.packageDir) return null;
+    const file = path.join(this.packageDir, `${sha}.zip`);
+    return existsSync(file) ? readFileSync(file) : null;
+  }
+
+  /** Keeps package bytes (publish, workspace import). */
+  storePackage(bytes: Buffer): string | null {
+    return this.savePackage(bytes, sha256(bytes));
+  }
+
+  private async loadCode(moduleId: string, version: number): Promise<{ code: string; filename: string } | null> {
+    const mod = await this.store.getModule(moduleId, version);
+    if (!mod || mod.origin !== "uploaded" || !mod.sha256) return null;
+    const entry = serverEntry(mod.manifest);
+    const bytes = entry ? this.packageBytes(mod.sha256) : null;
+    if (!entry || !bytes) return null;
+    const file = unzip(bytes).get(entry);
+    return file ? { code: file.toString("utf8"), filename: `${moduleId}@${version}/${entry}` } : null;
+  }
+
+  /** Runs `on[event.type]` of every uploaded module attached to the event's project that subscribes. */
+  private async deliver(e: PactEvent) {
+    let projectId: string | null = e.scope.kind === "project" ? e.scope.id : null;
+    if (!projectId && e.type.startsWith("dispatch.")) {
+      const d = await this.store.getDispatch((e.payload as { dispatchId: string }).dispatchId);
+      projectId = d?.projectId ?? null;
+    }
+    if (!projectId) return;
+    const project = await this.store.getProject(projectId);
+    if (!project) return;
+    for (const a of await this.store.listAttachments(projectId)) {
+      if (a.status !== "attached") continue;
+      const inst = await this.store.getInstallation(project.workspaceId, a.moduleId);
+      if (!inst || inst.status !== "enabled" || !inst.grantedCapabilities.includes("subscribe:project")) continue;
+      const mod = await this.store.getModule(a.moduleId, inst.moduleVersion);
+      if (!mod || mod.origin !== "uploaded" || !serverEntry(mod.manifest)) continue;
+      try {
+        const hooks = await this.sandbox.describe(a.moduleId, inst.moduleVersion);
+        if (!hooks?.on.includes(e.type)) continue;
+        let kick = false;
+        await this.core.execute({ kind: "harness", id: a.moduleId }, async (ctx) => {
+          const workspace = (await ctx.tx.projections.getWorkspace(project.workspaceId))!;
+          const fresh = (await ctx.tx.projections.getProject(project.id))!;
+          const scope: HarnessScope = { ctx, workspace, project: fresh, installation: inst, caller: null, dispatches: this.dispatches, emit: (s, t, p) => ctx.emit(s, t, p, { causationId: e.id }) };
+          await this.sandbox.event(a.moduleId, inst.moduleVersion, e.type, { id: e.id, type: e.type, payload: e.payload, scope: e.scope }, hookInfo(workspace, fresh), harnessApi(scope));
+          kick = !!scope.touchedDispatch;
+        });
+        if (kick) void this.dispatches?.kick();
+      } catch {
+        // A failing hook does not affect the event that triggered it.
+      }
+    }
   }
 
   /* ----- publishing (§6.3, WP8) ----- */
 
   private savePackage(bytes: Buffer, sha: string): string | null {
+    this.packages.set(sha, bytes);
     if (!this.packageDir) return null;
     mkdirSync(this.packageDir, { recursive: true });
     const file = path.join(this.packageDir, `${sha}.zip`);
     if (!existsSync(file)) writeFileSync(file, bytes);
+    this.packages.delete(sha);
     return `modules/${sha}.zip`;
   }
 
@@ -559,6 +632,7 @@ export class ModuleServices {
     const moduleId = actionId.slice(0, dot);
     const name = actionId.slice(dot + 1);
     const events: string[] = [];
+    let kick = false;
     const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
       const store = ctx.tx.projections;
       let workspace: Workspace;
@@ -595,9 +669,34 @@ export class ModuleServices {
       }
       const issues = validateJson(action.inputSchema, input);
       if (issues.length) throw new AppError("validation_failed", "input does not match the action's inputSchema", { issues });
-      const handler = BUILTIN_HANDLERS[`${moduleId}.${name}`];
-      if (!handler) throw new AppError("validation_failed", "this action has no server handler in this version", { reason: "no_handler", actionId });
       const scope: Scope = project ? { kind: "project", id: project.id } : { kind: "workspace", id: workspace.id };
+      const handler = BUILTIN_HANDLERS[`${moduleId}.${name}`];
+      if (!handler && mod.origin === "uploaded" && serverEntry(mod.manifest)) {
+        const hs: HarnessScope = {
+          ctx,
+          workspace,
+          project,
+          installation: inst,
+          caller,
+          dispatches: this.dispatches,
+          emit: async (s, type, payload, opts) => {
+            const e = await ctx.emit(s, type, payload, opts);
+            events.push(e.id);
+            return e;
+          },
+        };
+        let res: unknown;
+        try {
+          res = await this.sandbox.action(moduleId, inst.moduleVersion, name, input, { ...hookInfo(workspace, project), caller: actorOf(caller) }, harnessApi(hs));
+        } catch (err) {
+          throw moduleError(err, actionId);
+        }
+        kick = !!hs.touchedDispatch;
+        const ev = await ctx.emit(scope, "action.invoked", { actionId, input, result: res ?? null });
+        events.push(ev.id);
+        return res ?? null;
+      }
+      if (!handler) throw new AppError("validation_failed", "this action has no server handler in this version", { reason: "no_handler", actionId });
       const h: ActionContext = {
         ctx,
         workspace,
@@ -620,6 +719,7 @@ export class ModuleServices {
       events.push(ev.id);
       return res;
     });
+    if (kick) void this.dispatches?.kick();
     return { result, events };
   }
 
@@ -688,6 +788,26 @@ export class ModuleServices {
       }
     }
   }
+}
+
+/** What module code knows about where it runs. */
+function hookInfo(workspace: Workspace, project: Project | null) {
+  return { workspaceId: workspace.id, projectId: project?.id ?? null, defaultWorkerId: workspace.core.defaultWorkerId ?? null };
+}
+
+/** Errors from module code keep their API code when it is one; anything else is the module failing. */
+function moduleError(err: unknown, actionId: string): AppError {
+  if (err instanceof AppError) return err;
+  const e = err as { code?: string; message?: string; details?: unknown };
+  if (err instanceof SandboxError && err.code === "no_handler") {
+    return new AppError("validation_failed", "this action has no server handler", { reason: "no_handler", actionId });
+  }
+  if (e?.code === "no_handler") return new AppError("validation_failed", "the module does not handle this action", { reason: "no_handler", actionId });
+  if (e?.code && ErrorCode.safeParse(e.code).success && e.code !== "internal") {
+    return new AppError(e.code as ErrorCode, e.message ?? "module action failed", { actionId, ...(e.details && typeof e.details === "object" ? (e.details as Record<string, unknown>) : {}) });
+  }
+  const reason = err instanceof SandboxError ? err.code : "hook_failed";
+  return new AppError("internal", `module action failed: ${e?.message ?? String(err)}`, { reason, actionId });
 }
 
 async function collect<T>(ids: string[], fn: (id: string) => Promise<PageResult<T>>): Promise<T[]> {

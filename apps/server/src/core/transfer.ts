@@ -22,8 +22,17 @@ export interface ExportResult {
   bytes: Buffer;
 }
 
+/** Where uploaded module packages are kept (ModuleServices). */
+export interface PackageStore {
+  packageBytes(sha: string): Buffer | null;
+  storePackage(bytes: Buffer): string | null;
+}
+
 export class WorkspaceTransfer {
-  constructor(readonly core: Core) {}
+  constructor(
+    readonly core: Core,
+    readonly packages: PackageStore | null = null,
+  ) {}
 
   private get store() {
     return this.core.storage.projections;
@@ -60,10 +69,17 @@ export class WorkspaceTransfer {
       blobCount: 0,
       sha256: sha256(eventsBytes),
     };
+    // Uploaded modules travel with their packages, so their server code runs on the other side too.
+    const packages: Record<string, Buffer> = {};
+    for (const m of modules) {
+      const b = m.sha256 ? this.packages?.packageBytes(m.sha256) : null;
+      if (b) packages[`packages/${m.sha256}.zip`] = b;
+    }
     const bytes = zip({
       "manifest.json": JSON.stringify(manifest, null, 2),
       "events.jsonl": eventsBytes,
       "modules.json": JSON.stringify(modules, null, 2),
+      ...packages,
     });
     await this.core.execute(actorOf(user), (ctx) =>
       ctx.emit({ kind: "workspace", id: workspace.id }, "workspace.exported", { lastSeq: manifest.lastSeq, sha256: manifest.sha256 }),
@@ -103,6 +119,10 @@ export class WorkspaceTransfer {
       if ((await this.core.storage.events.headSeq(p)) > 0) throw new AppError("conflict", "a project in the export already exists here", { projectId: p });
     }
     const modules = JSON.parse(files.get("modules.json")?.toString("utf8") ?? "[]") as Module[];
+    for (const m of modules) {
+      const b = m.sha256 ? files.get(`packages/${m.sha256}.zip`) : undefined;
+      if (b && sha256(b) === m.sha256) this.packages?.storePackage(b);
+    }
     await this.core.importEvents(
       events,
       async (ctx) => {

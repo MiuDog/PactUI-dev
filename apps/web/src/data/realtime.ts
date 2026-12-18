@@ -107,7 +107,7 @@ export function useConnectivity(): Connectivity {
 
 /* ---------- M2: runs, transcripts, decisions, runners, environments, agent sources ---------- */
 
-const PROJECT_BACKGROUND_TYPES = ["run.*", "session.*", "decision.*", "project.*"];
+const PROJECT_BACKGROUND_TYPES = ["run.*", "session.*", "decision.*", "project.*", "record.*"];
 const TRANSCRIPT_TYPES = ["message.*", "tool_call.*", "plan.*"];
 const TEAM_TYPES = ["runner.*", "environment.*", "agent_source.*", "interface.*", "workspace.*", "llm_endpoint.*", "module.*", "worker.*", "dispatch.*"];
 
@@ -133,6 +133,11 @@ export function applyAgentEvent(qc: QueryClient, e: PactEvent): void {
       // A finished run may have moved its task (e.g. to in_review) while the board was not watching.
       const run = qc.getQueryData<Run[]>(ak.runs(projectId))?.find((r) => r.id === e.payload.runId);
       if (run?.taskId) void qc.invalidateQueries({ queryKey: qk.tasks(projectId) });
+    }
+    if (e.type.startsWith("record.")) {
+      // Module records (流程 states, uploaded modules' collections).
+      void qc.invalidateQueries({ queryKey: ["records", projectId] });
+      void qc.invalidateQueries({ queryKey: ["sop", projectId] });
     }
     if (e.type === "project.workdir_bound") {
       const workdir = e.payload.workdir;

@@ -1,0 +1,95 @@
+{
+  "specVersion": 2,
+  "id": "example.goal-board",
+  "version": 1,
+  "name": "目標看板",
+  "description": "用看板規劃要送出的 prompt：拖到「代辦」就排進執行者的佇列，執行時自動移到「進行」，結束移到「完成」。",
+  "author": { "kind": "user", "name": "chiayu" },
+  "requiresCore": ["agents", "workers"],
+  "reads": [
+    { "source": "task", "scope": "project", "fields": ["id", "title", "status", "assignee"] },
+    { "source": "worker", "scope": "workspace", "fields": ["id", "name", "status", "isDefault"] },
+    { "source": "dispatch", "scope": "project", "fields": ["id", "workerId", "status", "runId", "error.message"] },
+    { "source": "core", "scope": "workspace", "fields": ["agents[].name", "agents[].availability", "missing"] }
+  ],
+  "capabilities": ["task:write", "action:invoke", "dispatch:create", "dispatch:cancel", "subscribe:project"],
+  "interfaces": [
+    {
+      "id": "main",
+      "label": "目標看板",
+      "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><rect x=\"3\" y=\"4\" width=\"5\" height=\"16\" rx=\"1\"/><rect x=\"10\" y=\"4\" width=\"5\" height=\"10\" rx=\"1\"/><rect x=\"17\" y=\"4\" width=\"4\" height=\"6\" rx=\"1\"/></svg>",
+      "stage": { "view": "board" },
+      "needsProject": true,
+      "badge": "count"
+    }
+  ],
+  "collections": [
+    {
+      "name": "card",
+      "scope": "project",
+      "contract": "goal-board.card@1",
+      "states": ["計劃", "代辦", "進行", "完成"],
+      "schema": {
+        "type": "object",
+        "required": ["title", "prompt"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 120 },
+          "prompt": { "type": "string", "maxLength": 20000 },
+          "taskId": { "type": ["string", "null"], "pattern": "^tsk_" },
+          "workerId": { "type": ["string", "null"], "pattern": "^wkr_" },
+          "notBefore": { "type": ["string", "null"], "format": "date-time" },
+          "dispatchId": { "type": ["string", "null"], "pattern": "^dsp_" },
+          "runId": { "type": ["string", "null"] },
+          "error": { "type": ["string", "null"] },
+          "rank": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "create_card",
+      "description": "在「計劃」欄建立卡片。",
+      "exposeTo": ["ui", "agent", "api"],
+      "effect": "write_internal",
+      "inputSchema": {
+        "type": "object",
+        "required": ["title", "prompt"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "prompt": { "type": "string", "minLength": 1, "maxLength": 20000 },
+          "workerId": { "type": ["string", "null"] },
+          "notBefore": { "type": ["string", "null"] }
+        }
+      }
+    },
+    {
+      "name": "move",
+      "description": "移動卡片。拖到「代辦」會建立派工，拖回「計劃」會取消尚未開始的派工。",
+      "exposeTo": ["ui", "agent", "api"],
+      "effect": "write_internal",
+      "inputSchema": {
+        "type": "object",
+        "required": ["recordId", "to"],
+        "properties": {
+          "recordId": { "type": "string" },
+          "to": { "enum": ["計劃", "代辦", "進行", "完成"] },
+          "before": { "type": ["string", "null"] },
+          "after": { "type": ["string", "null"] }
+        }
+      }
+    },
+    {
+      "name": "assign",
+      "description": "改派卡片的執行者；空值表示用預設執行者。",
+      "exposeTo": ["ui", "agent", "api"],
+      "effect": "write_internal",
+      "inputSchema": {
+        "type": "object",
+        "required": ["recordId"],
+        "properties": { "recordId": { "type": "string" }, "workerId": { "type": ["string", "null"] } }
+      }
+    }
+  ],
+  "harness": [{ "layer": "command", "entry": "server.js" }]
+}

@@ -96,6 +96,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
   if (provisioned) app.log.info({ workspaces: provisioned }, "workspaces provisioned");
   await engine.init();
   const dispatches = new DispatchServices(core, engine, app.log);
+  modules.dispatches = dispatches;
   await dispatches.init();
 
   app.decorateRequest("principal", null);
@@ -196,7 +197,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
 
       registerRoutes(api, services, config);
       registerAgentRoutes(api, agents, engine);
-      registerWorkspaceRoutes(api, coreServices, modules, dispatches, new WorkspaceTransfer(core));
+      registerWorkspaceRoutes(api, coreServices, modules, dispatches, new WorkspaceTransfer(core, modules));
     },
     { prefix: API_BASE },
   );

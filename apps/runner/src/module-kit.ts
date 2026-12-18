@@ -146,14 +146,25 @@ export function pack(files: Record<string, string>): PackResult {
   } catch (err) {
     return { manifest: null, issues: [{ code: "validation_failed", path: MANIFEST_FILE, message: (err as Error).message }], filename: null, sha256: null, size: 0, bytes: null };
   }
-  const { manifest, issues } = checkManifest(json);
+  const { manifest, issues: base } = checkManifest(json);
+  const issues = manifest ? [...base, ...entryIssues(manifest, (name) => files[name] !== undefined)] : base;
   if (!manifest || issues.length) return { manifest, issues, filename: null, sha256: null, size: 0, bytes: null };
   const bytes = zip(files);
   return { manifest, issues, filename: `${manifest.id}-${manifest.version}.zip`, sha256: sha256(bytes), size: bytes.length, bytes };
 }
 
+/** The server code of a module: its `command` harness entry (spec/05 §2), run in the server's sandbox. */
+export const serverEntry = (m: ModuleManifest): string | null => m.harness?.find((h) => h.layer === "command")?.entry ?? null;
+
+/** Every harness entry must be a file in the package. */
+function entryIssues(m: ModuleManifest, has: (name: string) => boolean): ManifestIssue[] {
+  return (m.harness ?? [])
+    .filter((h) => !has(h.entry))
+    .map((h) => ({ code: "validation_failed" as const, path: "harness", message: `entry file ${h.entry} is not in the package` }));
+}
+
 /** Reads and checks the manifest of an uploaded package. */
-export function readPackage(bytes: Buffer): { manifest: ModuleManifest | null; issues: ManifestIssue[] } {
+export function readPackage(bytes: Buffer): { manifest: ModuleManifest | null; issues: ManifestIssue[]; files?: Map<string, Buffer> } {
   if (bytes.length > MAX_PACKAGE_BYTES) return { manifest: null, issues: [{ code: "validation_failed", path: "", message: "package is too large" }] };
   let files: Map<string, Buffer>;
   try {
@@ -164,7 +175,9 @@ export function readPackage(bytes: Buffer): { manifest: ModuleManifest | null; i
   const raw = files.get(MANIFEST_FILE);
   if (!raw) return { manifest: null, issues: [{ code: "validation_failed", path: MANIFEST_FILE, message: "missing" }] };
   try {
-    return checkManifest(JSON.parse(raw.toString("utf8")));
+    const r = checkManifest(JSON.parse(raw.toString("utf8")));
+    if (r.manifest) r.issues.push(...entryIssues(r.manifest, (name) => files.has(name)));
+    return { ...r, files };
   } catch (err) {
     return { manifest: null, issues: [{ code: "validation_failed", path: MANIFEST_FILE, message: (err as Error).message }] };
   }

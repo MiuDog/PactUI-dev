@@ -180,9 +180,16 @@ export class DispatchServices {
   /* ================= dispatches ================= */
 
   async createDispatch(caller: Caller, workspaceId: string, input: z.input<typeof CreateDispatchRequest>, origin?: Partial<DispatchOrigin>): Promise<Dispatch> {
+    const { result: dispatchId } = await this.core.execute(actorOf(caller), (ctx) => this.queueIn(ctx, caller, workspaceId, input, origin));
+    this.kick();
+    return this.withPosition((await this.store.getDispatch(dispatchId))!);
+  }
+
+  /** Queues a dispatch inside an open command (also used by module code, §6.8). Call `kick()` after commit. */
+  async queueIn(ctx: CommandContext, caller: Caller, workspaceId: string, input: z.input<typeof CreateDispatchRequest>, origin?: Partial<DispatchOrigin>): Promise<Dispatch["id"]> {
     const req = CreateDispatchRequest.parse(input);
     const dispatchId = newId("dispatch");
-    await this.core.execute(actorOf(caller), async (ctx) => {
+    {
       const store = ctx.tx.projections;
       const { project } = await requireProjectFor(store, caller, req.projectId, "write_task");
       if (project.workspaceId !== workspaceId) throw notFound("project");
@@ -205,9 +212,8 @@ export class DispatchServices {
         notBefore: req.notBefore ?? null,
         origin: o,
       });
-    });
-    this.kick();
-    return this.withPosition((await this.store.getDispatch(dispatchId))!);
+    }
+    return dispatchId;
   }
 
   private async usableWorker(store: ProjectionStore, workerId: string, project: Project): Promise<Worker> {
@@ -257,8 +263,14 @@ export class DispatchServices {
   }
 
   async updateDispatch(caller: Caller, dispatchId: string, input: z.input<typeof UpdateDispatchRequest>): Promise<Dispatch> {
+    await this.core.execute(actorOf(caller), (ctx) => this.updateIn(ctx, caller, dispatchId, input));
+    this.kick();
+    return this.withPosition((await this.store.getDispatch(dispatchId))!);
+  }
+
+  async updateIn(ctx: CommandContext, caller: Caller, dispatchId: string, input: z.input<typeof UpdateDispatchRequest>): Promise<void> {
     const req = UpdateDispatchRequest.parse(input);
-    await this.core.execute(actorOf(caller), async (ctx) => {
+    {
       const store = ctx.tx.projections;
       const d = await this.readable(caller, await store.getDispatch(dispatchId));
       const { project } = await requireProjectFor(store, caller, d.projectId, "write_task");
@@ -273,21 +285,23 @@ export class DispatchServices {
       if (req.notBefore !== undefined) changes.notBefore = req.notBefore;
       if (Object.keys(changes).length === 0) return;
       await ctx.emit({ kind: "workspace", id: d.workspaceId }, "dispatch.updated", { dispatchId: d.id, ...changes });
-    });
-    this.kick();
-    return this.withPosition((await this.store.getDispatch(dispatchId))!);
+    }
   }
 
   async cancelDispatch(caller: Caller, dispatchId: string): Promise<Dispatch> {
-    await this.core.execute(actorOf(caller), async (ctx) => {
+    await this.core.execute(actorOf(caller), (ctx) => this.cancelIn(ctx, caller, dispatchId));
+    return this.withPosition((await this.store.getDispatch(dispatchId))!);
+  }
+
+  async cancelIn(ctx: CommandContext, caller: Caller, dispatchId: string): Promise<void> {
+    {
       const store = ctx.tx.projections;
       const d = await this.readable(caller, await store.getDispatch(dispatchId));
       await requireProjectFor(store, caller, d.projectId, "write_task");
       if (d.status === "running") throw new AppError("dispatch_started", "the dispatch has started; cancel its run first", { runId: d.runId });
       if (d.status !== "queued") throw conflict(`dispatch is already ${d.status}`, { status: d.status });
       await ctx.emit({ kind: "workspace", id: d.workspaceId }, "dispatch.cancelled", { dispatchId: d.id });
-    });
-    return this.withPosition((await this.store.getDispatch(dispatchId))!);
+    }
   }
 
   private async withPosition(d: Dispatch): Promise<Dispatch> {

@@ -4,7 +4,9 @@
  * change made in another browser shows up without a reload (V-05).
  */
 import type {
+  Capability,
   CoreView,
+  FieldRead,
   CreateLlmEndpointRequest,
   CreateWorkspaceRequest,
   LlmEndpoint,
@@ -23,6 +25,8 @@ export const wk = {
   llm: (w: string) => ["ws", "llm", w] as const,
   modules: (w: string) => ["ws", "modules", w] as const,
   sop: (projectId: string) => ["sop", projectId] as const,
+  records: (projectId: string, collectionId: string) => ["records", projectId, collectionId] as const,
+  workers: (workspaceId: string) => ["ws", "workers", workspaceId] as const,
 };
 
 export function useInterfaces(workspaceId: string | undefined) {
@@ -148,12 +152,52 @@ export function useInvokeAction(projectId: string | undefined) {
       client.actions.invoke(req.actionId, { scope: { kind: "project", id: projectId! }, input: req.input }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: wk.sop(projectId ?? "-") });
+      void qc.invalidateQueries({ queryKey: ["records", projectId] });
       void qc.invalidateQueries({ queryKey: ["tasks", projectId] });
     },
   });
 }
 
 export type { ModuleInstallation, Workspace };
+
+/** Records of one collection in a project (generic module views). */
+export function useRecords(workspaceId: string | undefined, collectionId: string | undefined, projectId: string | undefined) {
+  return useQuery({
+    queryKey: wk.records(projectId ?? "-", collectionId ?? "-"),
+    queryFn: async () => (await client.records.list(collectionId!, { workspaceId: workspaceId!, scopeId: projectId!, limit: 500 })).items,
+    enabled: !!workspaceId && !!collectionId && !!projectId,
+  });
+}
+
+export function useWorkers(workspaceId: string | undefined) {
+  return useQuery({
+    queryKey: wk.workers(workspaceId ?? "-"),
+    queryFn: async () => (await client.workers.list(workspaceId!)).items,
+    enabled: !!workspaceId,
+  });
+}
+
+/** Module management (settings → 模組): upload, install with grants, enable/disable, uninstall. */
+export function useModuleAdmin(workspaceId: string | undefined) {
+  const qc = useQueryClient();
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["modules", "catalogue"] });
+    void qc.invalidateQueries({ queryKey: wk.modules(workspaceId ?? "-") });
+    void qc.invalidateQueries({ queryKey: wk.interfaces(workspaceId ?? "-") });
+  };
+  const publish = useMutation({ mutationFn: (packageBase64: string) => client.modules.publish(packageBase64), onSettled: refresh });
+  const install = useMutation({
+    mutationFn: (m: { moduleId: string; version: number; capabilities: Capability[]; reads: FieldRead[] }) =>
+      client.modules.install(workspaceId!, { moduleId: m.moduleId, version: m.version, grantedCapabilities: m.capabilities, grantedReads: m.reads }),
+    onSettled: refresh,
+  });
+  const setStatus = useMutation({
+    mutationFn: (m: { moduleId: string; status: "enabled" | "disabled" }) => client.modules.updateInstallation(workspaceId!, m.moduleId, { status: m.status }),
+    onSettled: refresh,
+  });
+  const uninstall = useMutation({ mutationFn: (moduleId: string) => client.modules.uninstall(workspaceId!, moduleId), onSettled: refresh });
+  return { publish, install, setStatus, uninstall };
+}
 
 /** Org module catalogue (manifests: names, interfaces, reads) for the "add interface" list. */
 export function useModuleCatalogue() {
