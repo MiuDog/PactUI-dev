@@ -1,10 +1,12 @@
 /**
  * Core capabilities of a workspace (spec/09 §6.5, §7.3, §7.4, §8.3): the core view, LLM endpoints
- * with their connection check (W5-A: check only), and the assembled context.
+ * with their connection check, the server-side completion call (W5-B: keys never leave the
+ * server), and the assembled context.
  */
 import {
   CreateLlmEndpointRequest,
   EMPTY_CORE,
+  LlmCompleteRequest,
   UpdateLlmEndpointRequest,
   newId,
   type AgentSource,
@@ -12,6 +14,7 @@ import {
   type CoreKind,
   type CoreView,
   type LlmCheckResponse,
+  type LlmCompleteResponse,
   type LlmEndpoint,
   type PutCoreRequest,
   type User,
@@ -81,6 +84,89 @@ export async function probeLlm(e: LlmEndpoint, timeoutMs = 5000): Promise<LlmChe
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Upper bound of one completion call (W5-B). */
+export const LLM_TIMEOUT_MS = 60_000;
+
+const llmFail = (reason: string, message: string, extra: Record<string, unknown> = {}) => new AppError("llm_failed", message, { reason, ...extra });
+
+/**
+ * One non-streaming completion against an endpoint (W5-B). Anthropic Messages, OpenAI-style chat
+ * completions (openai, openai_compatible) and Ollama /api/chat. The key is read from the server
+ * env and never returned; provider error bodies are not passed through.
+ */
+export async function completeLlm(e: LlmEndpoint, input: z.input<typeof LlmCompleteRequest>, timeoutMs = LLM_TIMEOUT_MS): Promise<LlmCompleteResponse> {
+  const req = LlmCompleteRequest.parse(input);
+  const key = secretValue(e.keyRef);
+  if ((e.provider === "anthropic" || e.provider === "openai") && !key) throw llmFail("key_missing", `the key ${e.keyRef ?? "(none)"} is not set on the server`);
+  const base = (e.baseUrl ?? DEFAULT_BASE[e.provider])?.replace(/\/+$/, "");
+  if (!base) throw llmFail("base_url_missing", "the endpoint has no base URL");
+  const maxTokens = req.maxTokens ?? e.options.maxTokens ?? 1024;
+  const temperature = req.temperature ?? e.options.temperature;
+  const started = Date.now();
+  const post = async (url: string, headers: Record<string, string>, body: unknown): Promise<Record<string, unknown>> => {
+    let res: Response;
+    try {
+      res = await fetch(url, { method: "POST", signal: AbortSignal.timeout(timeoutMs), headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    } catch (err) {
+      const name = (err as Error).name;
+      throw llmFail(name === "TimeoutError" || name === "AbortError" ? "timeout" : "unreachable", `the LLM endpoint did not answer (${name})`);
+    }
+    if (!res.ok) throw llmFail(`http_${res.status}`, `the LLM endpoint answered HTTP ${res.status}`, { status: res.status });
+    try {
+      return (await res.json()) as Record<string, unknown>;
+    } catch {
+      throw llmFail("bad_response", "the LLM endpoint did not return JSON");
+    }
+  };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
+  let text: string;
+  let stopReason: string | null;
+  let usage: LlmCompleteResponse["usage"];
+  if (e.provider === "anthropic") {
+    const body = await post(
+      `${base}/v1/messages`,
+      { "x-api-key": key!, "anthropic-version": "2023-06-01" },
+      { model: e.model, max_tokens: maxTokens, ...(req.system ? { system: req.system } : {}), ...(temperature !== undefined ? { temperature } : {}), messages: req.messages },
+    );
+    const content = Array.isArray(body.content) ? (body.content as { type?: string; text?: string }[]) : [];
+    text = content.filter((c) => c.type === "text" && typeof c.text === "string").map((c) => c.text).join("");
+    stopReason = typeof body.stop_reason === "string" ? body.stop_reason : null;
+    const u = (body.usage ?? {}) as Record<string, unknown>;
+    usage = { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) };
+  } else if (e.provider === "ollama") {
+    const messages = [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages];
+    const body = await post(`${base}/api/chat`, {}, { model: e.model, messages, stream: false, options: { num_predict: maxTokens, ...(temperature !== undefined ? { temperature } : {}) } });
+    const msg = (body.message ?? {}) as { content?: unknown };
+    text = typeof msg.content === "string" ? msg.content : "";
+    stopReason = typeof body.done_reason === "string" ? body.done_reason : null;
+    usage = { inputTokens: num(body.prompt_eval_count), outputTokens: num(body.eval_count) };
+  } else {
+    const messages = [...(req.system ? [{ role: "system", content: req.system }] : []), ...req.messages];
+    const body = await post(`${base}/chat/completions`, key ? { authorization: `Bearer ${key}` } : {}, {
+      model: e.model,
+      messages,
+      max_tokens: maxTokens,
+      ...(temperature !== undefined ? { temperature } : {}),
+    });
+    const choice = (Array.isArray(body.choices) ? body.choices[0] : undefined) as { message?: { content?: unknown }; finish_reason?: unknown } | undefined;
+    text = typeof choice?.message?.content === "string" ? choice.message.content : "";
+    stopReason = typeof choice?.finish_reason === "string" ? choice.finish_reason : null;
+    const u = (body.usage ?? {}) as Record<string, unknown>;
+    usage = { inputTokens: num(u.prompt_tokens), outputTokens: num(u.completion_tokens) };
+  }
+  return { text, stopReason, usage, endpointId: e.id, provider: e.provider, model: e.model, latencyMs: Date.now() - started };
+}
+
+/** The workspace's core LLM endpoint, or 422 core_missing. */
+export async function coreLlmEndpoint(store: ProjectionStore, workspaceId: string): Promise<LlmEndpoint> {
+  const ws = await store.getWorkspace(workspaceId);
+  if (!ws) throw notFound("workspace");
+  const id = ws.core?.llmEndpointId ?? null;
+  const e = id ? await store.getLlmEndpoint(id) : null;
+  if (!e) throw new AppError("core_missing", "the workspace has no LLM endpoint set", { missing: ["llm"] });
+  return e;
 }
 
 /** Builds the core view (§8.3): references resolved, no key values, `missing` filled. */
@@ -200,7 +286,7 @@ export class CoreServices {
     return (await this.store.listLlmEndpoints(workspaceId)).map(withKeyPresent);
   }
 
-  private async requireEndpoint(user: User, endpointId: string, action: "read" | "manage_workspace") {
+  private async requireEndpoint(user: User, endpointId: string, action: "read" | "write_task" | "manage_workspace") {
     const e = await this.store.getLlmEndpoint(endpointId);
     if (!e) throw notFound("llm endpoint");
     try {
@@ -264,6 +350,18 @@ export class CoreServices {
       });
     });
     return r;
+  }
+
+  /** POST /llm-endpoints/{id}/complete: members who can write in the endpoint's workspace. */
+  async completeWithEndpoint(user: User, endpointId: string, req: z.input<typeof LlmCompleteRequest>): Promise<LlmCompleteResponse> {
+    const e = await this.requireEndpoint(user, endpointId, "write_task");
+    return completeLlm(e, req);
+  }
+
+  /** POST /workspaces/{W}/llm/complete: the workspace's core LLM. */
+  async completeWithCore(user: User, workspaceId: string, req: z.input<typeof LlmCompleteRequest>): Promise<LlmCompleteResponse> {
+    await requireWorkspace(this.store, user, workspaceId, "write_task");
+    return completeLlm(await coreLlmEndpoint(this.store, workspaceId), req);
   }
 
   /* ---------------- context (§8.1, same shape as MCP pactui_get_context) ---------------- */

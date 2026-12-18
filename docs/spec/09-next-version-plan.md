@@ -61,7 +61,7 @@ chiayu 對這一版的要求：「規劃好模組要如何導入到工作空間�
 | W2 | 「工作空間具有資料來源」（D-0025）的資料來源指什麼？ | **A. 一個新實體「資料來源」**：工作空間登記多個資料來源（PactUI 自己的工作狀態、git repo 或資料夾、外部連接器、HTTP API），模組宣告要讀哪幾種；使用者在工作空間設定接上。<br>**B. 只指 PactUI 自己的工作狀態**：任務、待決、記憶等就是唯一的資料來源，外部資料等 M7.5 的連接器。<br>**C. 每個模組自己帶資料來源設定**：不放在工作空間層 | 都不是，改為：每個工作空間只有一個資料來源，就是它所有資料與上下文的真相來源（已決定，[D-0028](../decisions/0028-workspace-source-of-truth.md)）。chiayu：「包含所有資料、上下文的真相來源」。做法見第 7.5 節 | 已依決定改寫第 6.2、6.5、7.5、8.1 節；原本 A 的 DataSource 實體與模組的 `dataSources` 宣告已刪除 |
 | W3 | 「在任何專案熱插拔」和「工作空間是最上層」怎麼對齊？ | **A. 兩段式**：模組先安裝到工作空間（一次性的信任與權限確認、工作空間層設定），再接到工作空間內任一專案（熱插拔，不再問權限）。工作介面放在工作空間的 rail，顯示目前專案的資料。<br>**B. 只到工作空間層**：安裝即對工作空間所有專案生效，沒有專案層的接上與拔掉。<br>**C. 只到專案層**：每個專案各自安裝，權限每次都問；工作空間層只放 rail | A（已決定，D-0029） | B：刪掉第七節的 ModuleAttachment 與對應端點；C：權限確認改到專案層，rail 的工作介面在沒接上的專案顯示「沒有接上」 |
 | W4 | Project 現有的 `workspace` 欄位（執行目錄）改叫什麼？ | **A. `workdir`（工作目錄）**；**B. `checkout`**；**C. 保留舊名**，新概念改叫別的名字（例如 space） | A（已決定，[D-0029](../decisions/0029-m2-5-design-choices.md)），[D-0021](../decisions/0021-workspace-isolation.md) 的「工作區隔離」對應改稱「工作目錄隔離」。chiayu 問「project 內還有工作空間？」：沒有，這個欄位只是 Run 的執行目錄，改名後「工作空間」只指最上層 | 第七節 Project 欄位、第八節 `PUT /projects/{P}/workdir`、Runner 協定的 `workspace.prepare` 名稱 |
-| W5 | 這一版的 LLM 核心能力做到哪裡？ | **A. 只存設定與連線檢查**：工作介面讀得到「用哪個模型」與檢查結果，實際呼叫留到之後。<br>**B. 加上伺服器端統一呼叫端點**：模組經 `llm:invoke` 權限呼叫，金鑰不出伺服器；要處理串流、計費、逾時。<br>**C. 不設 LLM 層**，模型設定繼續放在各 agent 來源的環境變數 | A（已決定，D-0029），第八節保留 B 的端點形狀但標為之後 | B：WP3 多一項，新增一條驗收條件 |
+| W5 | 這一版的 LLM 核心能力做到哪裡？ | **A. 只存設定與連線檢查**：工作介面讀得到「用哪個模型」與檢查結果，實際呼叫留到之後。<br>**B. 加上伺服器端統一呼叫端點**：模組經 `llm:invoke` 權限呼叫，金鑰不出伺服器；要處理串流、計費、逾時。<br>**C. 不設 LLM 層**，模型設定繼續放在各 agent 來源的環境變數 | B（已決定，[D-0030](../decisions/0030-llm-api-for-harness.md) 取代 D-0029 的 A），不含串流與計費 | B：WP3 多一項，新增一條驗收條件 |
 | W6 | 模組自己的資料（例如流程模組的「任務類型、目前步驟」）存在哪裡？ | **A. 共享集合與記錄**（D-0015 的核心原語，原排在 M4，提前做最小版）：核心不認識模組欄位，模組拔掉後資料保留唯讀。<br>**B. 直接加欄位到核心實體**（例如 Task 加 `sopType`、`sopStep`）：快，但模組語意進了核心，違反 D-0015 與 D-0025 第 3 條的熱插拔 | A（已決定，D-0029） | B：刪掉 WP4，SOP 欄位改寫進第七節的 Task |
 | W7 | 瀏覽器原型裡的工作空間要不要搬進伺服器？ | **A. 第一次登入時提示**：接伺服器的那一個併入遷移後的工作空間；另外兩個列出來讓使用者勾選要不要建立；示範任務不搬。<br>**B. 全部自動建立**。<br>**C. 不搬**，直接丟棄 | A（已決定，D-0029） | B、C 只改第 9.3 節 |
 | W8 | `dev:mock`（瀏覽器內模擬整個 API）怎麼處理？ | **A. 從產品移除**，示範資料改由 `seed-dev` 腳本寫進真實資料庫；元件測試改用測試專用的假 client。<br>**B. 保留給開發預覽**，但產品建置不含。<br>**C. 不動** | A（已決定，D-0029） | B：V-10 改為只檢查產品建置 |
@@ -199,7 +199,7 @@ type Capability =
   | "action:invoke" | "subscribe:project"
   | "context:read" | "storage:module"
   | "worker:manage" | "dispatch:create" | "dispatch:cancel"     // D-0026：模組使用 Worker 的權限
-  | "llm:invoke";                    // W5-B 才會用到
+  | "llm:invoke";                    // D-0030：ctx.llm.complete，只在 requiresCore 含 llm 的動作
 ```
 
 和既有格式的關係：`interfaces`、`panels` 取代 [sdk/ui §3.1](../sdk/ui.md#31-manifest最終格式) `UiPackageManifest` 的 `contributes`；`harness` 沿用 [spec/05](05-harness-spec.md) 的模組形狀；`collections`、`actions` 沿用 [spec/02 §4.11b](02-data-model.md#411b-協作leasecollabdocpresenced-0013)。舊的 UI 套件與 harness 套件視為只帶其中一部分的模組。
@@ -665,7 +665,8 @@ SQLite 加一次遷移（`user_version` +1）：
 | `GET`／`POST` | `/workspaces/{W}/llm-endpoints` | | 成員／maintainer |
 | `GET`／`PATCH`／`DELETE` | `/llm-endpoints/{id}` | | |
 | `POST` | `/llm-endpoints/{id}/check` | 送一個最小請求，回 `{status, latencyMs, error, keyPresent}` | maintainer |
-| `POST` | `/llm-endpoints/{id}/complete` | W5-B 才實作：`{messages, maxTokens?}` → `{text, usage}` | 模組需 `llm:invoke` |
+| `POST` | `/llm-endpoints/{id}/complete` | D-0030：`{system?, messages, maxTokens?, temperature?}` → `{text, stopReason, usage, endpointId, provider, model, latencyMs}` | 可寫入的成員 |
+| `POST` | `/workspaces/{W}/llm/complete` | D-0030：同上，用工作空間核心能力的 LLM；沒設定回 `core_missing` | 可寫入的成員 |
 | `GET` | `/workspaces/{W}/modules/{moduleId}/data/{source}` | `?projectId=&sinceSeq=&limit=&cursor=`；只回 `grantedReads` 中該資料種類的欄位；`scope: project` 的資料只列模組已接上的專案 | 模組本身（模組 token） |
 | `GET` | `/workspaces/{W}/context` | `?projectId=&taskId=`；組好的上下文，形狀同 MCP `pactui_get_context` | 成員（模組需 `context:read`） |
 | `POST` | `/workspaces/{W}/export` | 產生匯出檔（第 7.5 節），完成後推 `workspace.exported`，回下載位置；P1 | owner |
@@ -862,7 +863,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 | 伺服器資料模型沒有工作空間 | 第七節、第 9.1 節（D-0027） |
 | 範圍模型是 Org → Team → Project，工作空間和 Team 的關係沒定 | D-0027：工作空間取代 Team；第五節 |
 | agent 來源與 Runner 有兩份 | 第 7.3 節：核心能力只存參照，資源屬於工作空間，只剩一份 |
-| LLM API 沒有對應的伺服器功能 | 第 7.4 節 LLM 端點與連線檢查；實際呼叫看 W5 |
+| LLM API 沒有對應的伺服器功能 | 第 7.4 節 LLM 端點與連線檢查；實際呼叫見 D-0030 |
 | 只有「流程」讀核心能力 | 第 6.5 節：所有模組經同一個核心能力檢視讀取；第 6.7 節列出各內建模組需要哪些 |
 | 「工作空間」一詞和 D-0021 的工作區、`workspace.prepare` 撞名 | D-0029（W4）；第 9.2 節 |
 | 範本沒做 | W9；第 7.9 節格式 |
@@ -893,7 +894,7 @@ host.ui.openWorkspaceSettings("core");   // 「修改核心能力」按鈕
 
 - 上傳模組的沙盒 iframe 與 Host Bridge 權限代理（F-28 P2）；本版的上傳模組只能帶 `collections`、`actions` 與 harness 層，不帶前端 view。
 - 範本的畫面、匯入匯出（W9-A 時）。
-- LLM 統一呼叫（W5-A 時）、串流、用量計費。
+- LLM 串流、用量計費（統一呼叫已由 D-0030 實作）。
 - 外部資料經連接器寫進資料來源（M7.5）。
 - Worker 的個人記憶、範本繼承、指揮者權限，以及記憶池、白板、懸賞、租約（M4）。
 - 每位使用者自己的 rail 排序。
