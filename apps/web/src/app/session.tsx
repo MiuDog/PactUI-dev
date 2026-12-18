@@ -59,6 +59,15 @@ export function RequireSession() {
   if (me.error) return <FullPageError error={me.error} onRetry={() => void me.refetch()} />;
 
   const workspace = pickWorkspace(me.data.workspaces, remembered);
+  // The root account has no workspaces; it always lands in the admin console.
+  if (me.data.user.orgRole === "root") {
+    if (!location.pathname.startsWith("/admin")) return <Navigate to="/admin" replace />;
+    return (
+      <SessionCtx.Provider value={{ me: me.data, workspace, team: workspace }}>
+        <Outlet />
+      </SessionCtx.Provider>
+    );
+  }
   return (
     <SessionCtx.Provider value={{ me: me.data, workspace, team: workspace }}>
       <LegacyImport />

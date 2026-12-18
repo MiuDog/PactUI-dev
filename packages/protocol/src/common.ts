@@ -34,7 +34,16 @@ export const Actor = z
   .refine((a) => a.kind !== "agent" || !!a.runId, { message: "actor.kind=agent requires runId" });
 export type Actor = z.infer<typeof Actor>;
 
-export const OrgRole = z.enum(["owner", "admin", "auditor", "member"]);
+/**
+ * Org roles (spec/07 §2.1). `root` is the system administrator: it signs in to the admin console
+ * (accounts and server controls) and is never a workspace member.
+ */
+export const OrgRole = z.enum(["root", "owner", "admin", "auditor", "member"]);
+/** Roles an administrator may assign; `root` is only created from server config or the dev seed. */
+export const AssignableOrgRole = z.enum(["owner", "admin", "auditor", "member"]);
+export type AssignableOrgRole = z.infer<typeof AssignableOrgRole>;
+export const UserStatus = z.enum(["active", "disabled"]);
+export type UserStatus = z.infer<typeof UserStatus>;
 export const WorkspaceRole = z.enum(["owner", "maintainer", "member", "viewer"]);
 /** @deprecated Teams became workspaces in M2.5 (W1-A). */
 export const TeamRole = WorkspaceRole;

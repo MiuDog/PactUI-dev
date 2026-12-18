@@ -1,4 +1,13 @@
 import type {
+  AdminCreateUserRequest,
+  AdminOverview,
+  AdminResetPasswordRequest,
+  AdminSettings,
+  AdminUpdateUserRequest,
+  AdminUser,
+  AdminWorkspace,
+  RegisterRequest,
+  UpdateAdminSettingsRequest,
   AgentSource,
   AgentSourceWithStatus,
   CreateAgentSourceRequest,
@@ -78,6 +87,8 @@ export interface PactClient {
   status(): Promise<SystemStatus>;
   setup(req: SetupRequest): Promise<SessionResponse>;
   login(req: LoginRequest): Promise<SessionResponse>;
+  /** Self sign-up while registration is open (`status().registrationOpen`). */
+  register(req: RegisterRequest): Promise<SessionResponse>;
   logout(): Promise<void>;
   me(): Promise<MeResponse>;
 
@@ -86,6 +97,23 @@ export interface PactClient {
     create(req: CreateTokenRequest): Promise<CreateTokenResponse>;
     list(): Promise<Page<TokenInfo>>;
     revoke(tokenId: string): Promise<void>;
+  };
+
+  /** Admin console; every call needs the root account (others get 403). */
+  admin: {
+    overview(): Promise<AdminOverview>;
+    users: {
+      list(): Promise<{ items: AdminUser[] }>;
+      create(req: AdminCreateUserRequest): Promise<AdminUser>;
+      update(userId: string, req: AdminUpdateUserRequest): Promise<AdminUser>;
+      resetPassword(userId: string, req: AdminResetPasswordRequest): Promise<AdminUser>;
+      revokeSessions(userId: string): Promise<AdminUser>;
+    };
+    workspaces(): Promise<{ items: AdminWorkspace[] }>;
+    settings: {
+      get(): Promise<AdminSettings>;
+      update(req: UpdateAdminSettingsRequest): Promise<AdminSettings>;
+    };
   };
 
   /* ----- M2.5 (spec/09 §8.7) ----- */

@@ -431,6 +431,10 @@ class SqliteProjectionStore implements ProjectionStore {
       this.db.prepare("SELECT data FROM users WHERE email = ?").get(email.toLowerCase()) as { data: string } | undefined,
     );
   }
+  async listUsers(orgId: string) {
+    const rows = this.db.prepare("SELECT data FROM users WHERE org_id = ? ORDER BY id").all(orgId) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as User);
+  }
   async putUser(user: User) {
     this.db
       .prepare("INSERT OR REPLACE INTO users (id, org_id, email, data) VALUES (?, ?, ?, ?)")
@@ -1028,6 +1032,9 @@ class SqliteAuthStore implements AuthStore {
   }
   async revokeToken(id: string, at: string) {
     this.db.prepare("UPDATE access_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").run(at, id);
+  }
+  async revokeUserTokens(userId: string, at: string) {
+    return this.db.prepare("UPDATE access_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(at, userId).changes;
   }
 
   async insertPairingCode(r: PairingCodeRecord) {

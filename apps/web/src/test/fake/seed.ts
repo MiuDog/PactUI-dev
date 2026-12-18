@@ -1,5 +1,5 @@
 /* Realistic seed data for the mock client (from docs/ui/wireframes.html). Fixed ids so sessions survive reloads. */
-import { rankBetween, type AcceptanceCriterion, type Assignee, type Project, type Task, type TaskStatus, type Workspace } from "@pactui/protocol";
+import { rankBetween, type AcceptanceCriterion, type Assignee, type OrgRole, type Project, type Task, type TaskStatus, type Workspace } from "@pactui/protocol";
 
 /** A valid `<prefix>_<26-char ULID>` id from a small number (Crockford base32 digits only). */
 export function sid<P extends string>(prefix: P, n: number): `${P}_${string}` {
@@ -14,13 +14,15 @@ export interface SeedUser {
   email: string;
   displayName: string;
   password: string;
-  orgRole: "owner" | "admin" | "member";
+  orgRole: OrgRole;
+  status?: "active" | "disabled";
 }
 
 export const SEED_USERS: SeedUser[] = [
   { id: sid("usr", 1), email: "chiayu@example.com", displayName: "chiayu", password: "pactui-demo", orgRole: "owner" },
   { id: sid("usr", 2), email: "lin@example.com", displayName: "小林", password: "pactui-demo", orgRole: "member" },
   { id: sid("usr", 3), email: "mina@example.com", displayName: "Mina", password: "pactui-demo", orgRole: "member" },
+  { id: sid("usr", 9), email: "root@example.com", displayName: "root", password: "pactui-root", orgRole: "root" },
 ];
 
 export const SEED_WORKERS = [

@@ -6,6 +6,11 @@
     "displayName": "Dev Owner",
     "password": "pactui-dev-owner"
   },
+  "root": {
+    "email": "root@pactui.test",
+    "displayName": "root",
+    "password": "pactui-dev-root"
+  },
   "viewer": {
     "email": "viewer@pactui.test",
     "displayName": "Dev Viewer",

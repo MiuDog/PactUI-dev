@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "./ids.js";
-import { DeploymentProfile, Edition, WorkspaceRole } from "./common.js";
+import { AssignableOrgRole, DeploymentProfile, Edition, UserStatus, WorkspaceRole } from "./common.js";
 import { AcceptanceCriterion, Assignee, BlockerRef, CriterionLevel, Org, Project, Task, Team, User, Workdir, Workspace } from "./entities.js";
 import {
   Capability,
@@ -120,6 +120,8 @@ export const SystemStatus = z.object({
   apiVersion: z.literal(API_VERSION),
   profile: DeploymentProfile,
   setupRequired: z.boolean(),
+  /** Whether POST /auth/register accepts new accounts (root turns it on or off). */
+  registrationOpen: z.boolean().default(true),
 });
 export type SystemStatus = z.infer<typeof SystemStatus>;
 
@@ -141,6 +143,76 @@ export type LoginRequest = z.infer<typeof LoginRequest>;
 
 export const SessionResponse = z.object({ token: z.string(), user: User });
 export type SessionResponse = z.infer<typeof SessionResponse>;
+
+/** POST /auth/register — self sign-up while registration is open; joins the org as `member` with a personal workspace. */
+export const RegisterRequest = z.object({
+  email: z.email(),
+  displayName: z.string().trim().min(1).max(80),
+  password: z.string().min(8).max(200),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequest>;
+
+/* ---------- admin console (root only) ---------- */
+
+/** Server controls kept in org settings. */
+export const AdminSettings = z.object({
+  registrationOpen: z.boolean(),
+  /** Create a personal workspace for every self-registered account. */
+  registrationCreatesWorkspace: z.boolean(),
+});
+export type AdminSettings = z.infer<typeof AdminSettings>;
+export const UpdateAdminSettingsRequest = AdminSettings.partial();
+export type UpdateAdminSettingsRequest = z.infer<typeof UpdateAdminSettingsRequest>;
+
+export const AdminUser = User.extend({
+  workspaceCount: z.number().int().nonnegative(),
+  activeSessions: z.number().int().nonnegative(),
+  lastSeenAt: z.string().nullable(),
+});
+export type AdminUser = z.infer<typeof AdminUser>;
+
+export const AdminWorkspace = z.object({
+  id: idSchema("workspace"),
+  name: z.string(),
+  status: z.string(),
+  memberCount: z.number().int().nonnegative(),
+  projectCount: z.number().int().nonnegative(),
+  owners: z.array(z.object({ id: idSchema("user"), displayName: z.string(), email: z.string() })),
+  createdAt: z.string(),
+});
+export type AdminWorkspace = z.infer<typeof AdminWorkspace>;
+
+export const AdminOverview = z.object({
+  org: Org,
+  server: z.object({ version: z.string(), profile: DeploymentProfile, startedAt: z.string() }),
+  counts: z.object({
+    users: z.number().int(),
+    activeUsers: z.number().int(),
+    disabledUsers: z.number().int(),
+    workspaces: z.number().int(),
+    projects: z.number().int(),
+  }),
+  settings: AdminSettings,
+});
+export type AdminOverview = z.infer<typeof AdminOverview>;
+
+export const AdminCreateUserRequest = RegisterRequest.extend({
+  orgRole: AssignableOrgRole.default("member"),
+  createWorkspace: z.boolean().default(true),
+});
+export type AdminCreateUserRequest = z.input<typeof AdminCreateUserRequest>;
+
+export const AdminUpdateUserRequest = z
+  .object({
+    displayName: z.string().trim().min(1).max(80).optional(),
+    orgRole: AssignableOrgRole.optional(),
+    status: UserStatus.optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: "nothing to update" });
+export type AdminUpdateUserRequest = z.infer<typeof AdminUpdateUserRequest>;
+
+export const AdminResetPasswordRequest = z.object({ password: z.string().min(8).max(200) });
+export type AdminResetPasswordRequest = z.infer<typeof AdminResetPasswordRequest>;
 
 /** POST /tokens (spec/03 §2.1, F-03 AC-6): personal access token for CLI / SDK; the value is returned once. */
 export const CreateTokenRequest = z.object({
@@ -450,6 +522,17 @@ export const ENDPOINTS = {
   status: { method: "GET", path: "/status", res: SystemStatus },
   setup: { method: "POST", path: "/setup", req: SetupRequest, res: SessionResponse },
   login: { method: "POST", path: "/auth/login", req: LoginRequest, res: SessionResponse },
+  register: { method: "POST", path: "/auth/register", req: RegisterRequest, res: SessionResponse },
+  // Admin console (root only)
+  adminOverview: { method: "GET", path: "/admin/overview", res: AdminOverview },
+  adminListUsers: { method: "GET", path: "/admin/users", res: z.object({ items: z.array(AdminUser) }) },
+  adminCreateUser: { method: "POST", path: "/admin/users", req: AdminCreateUserRequest, res: AdminUser },
+  adminUpdateUser: { method: "PATCH", path: "/admin/users/{userId}", req: AdminUpdateUserRequest, res: AdminUser },
+  adminResetPassword: { method: "POST", path: "/admin/users/{userId}/password", req: AdminResetPasswordRequest, res: AdminUser },
+  adminRevokeSessions: { method: "POST", path: "/admin/users/{userId}/revoke-sessions", res: AdminUser },
+  adminListWorkspaces: { method: "GET", path: "/admin/workspaces", res: z.object({ items: z.array(AdminWorkspace) }) },
+  adminGetSettings: { method: "GET", path: "/admin/settings", res: AdminSettings },
+  adminUpdateSettings: { method: "PATCH", path: "/admin/settings", req: UpdateAdminSettingsRequest, res: AdminSettings },
   logout: { method: "POST", path: "/auth/logout" },
   me: { method: "GET", path: "/me", res: MeResponse },
   createToken: { method: "POST", path: "/tokens", req: CreateTokenRequest, res: CreateTokenResponse },

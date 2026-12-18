@@ -157,6 +157,12 @@
     background: var(--pactui-color-surface);
   }
 
+  .web-admin__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: var(--pactui-space-3);
+  }
+
   .web-kpi__label {
     color: var(--pactui-color-ink2);
     font-size: var(--pactui-text-xs);
@@ -482,6 +488,13 @@
 
   .web-auth__body {
     margin-top: var(--pactui-space-3);
+  }
+
+  .web-auth__switch {
+    margin: var(--pactui-space-2) 0 0;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+    text-align: center;
   }
 
   .web-auth__hint {

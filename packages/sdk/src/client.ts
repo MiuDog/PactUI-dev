@@ -91,6 +91,7 @@ export function createPactClient(options: PactClientOptions): PactClient {
     status: () => request("GET", "/status"),
     setup: (req) => request("POST", "/setup", { body: req }),
     login: (req) => request("POST", "/auth/login", { body: req }),
+    register: (req) => request("POST", "/auth/register", { body: req }),
     logout: () => request("POST", "/auth/logout"),
     me: () => request("GET", "/me"),
 
@@ -98,6 +99,22 @@ export function createPactClient(options: PactClientOptions): PactClient {
       create: (req) => request("POST", "/tokens", { body: req }),
       list: () => request("GET", "/tokens"),
       revoke: (tokenId) => request("DELETE", `/tokens/${enc(tokenId)}`),
+    },
+
+    admin: {
+      overview: () => request("GET", "/admin/overview"),
+      users: {
+        list: () => request("GET", "/admin/users"),
+        create: (req) => request("POST", "/admin/users", { body: req }),
+        update: (userId, req) => request("PATCH", `/admin/users/${enc(userId)}`, { body: req }),
+        resetPassword: (userId, req) => request("POST", `/admin/users/${enc(userId)}/password`, { body: req }),
+        revokeSessions: (userId) => request("POST", `/admin/users/${enc(userId)}/revoke-sessions`),
+      },
+      workspaces: () => request("GET", "/admin/workspaces"),
+      settings: {
+        get: () => request("GET", "/admin/settings"),
+        update: (req) => request("PATCH", "/admin/settings", { body: req }),
+      },
     },
 
     workspaces: {
