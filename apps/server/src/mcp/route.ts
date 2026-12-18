@@ -48,7 +48,7 @@ export function registerMcpRoute(app: FastifyInstance, storage: Storage, deps: M
       if (!caller) return rpcError(reply, 401, token ? "invalid, revoked or expired token" : "missing bearer token");
       if (req.method !== "POST") return rpcError(reply, 405, "this MCP endpoint is stateless; use POST");
 
-      const server = buildMcpServer(caller, deps);
+      const server = await buildMcpServer(caller, deps);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       reply.hijack();
       reply.raw.on("close", () => {

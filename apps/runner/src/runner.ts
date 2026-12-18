@@ -64,6 +64,20 @@ interface Terminal {
   exited: Promise<{ exitCode: number | null; signal: string | null }>;
 }
 
+const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
+
+/** GET <baseUrl>/api/tags with a short timeout; offline on any failure. */
+export async function probeOllama(baseUrl: string, timeoutMs = 3000): Promise<{ online: boolean; models: string[] }> {
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/tags`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return { online: false, models: [] };
+    const body = (await res.json()) as { models?: { name?: string; model?: string }[] };
+    return { online: true, models: (body.models ?? []).map((m) => m.name ?? m.model ?? "").filter(Boolean) };
+  } catch {
+    return { online: false, models: [] };
+  }
+}
+
 function wsUrl(base: string): string {
   const u = new URL(RUNNER_WS_PATH, base.replace(/^http/, "ws"));
   return u.toString();
@@ -277,7 +291,7 @@ export function startRunner(opts: RunnerOptions): RunnerHandle {
       }
       return {};
     },
-    "workspace.prepare": async (m) => {
+    "workdir.prepare": async (m) => {
       checkEnv(m.envKey);
       const root = guard.resolve(m.rootPath);
       if (m.mode !== "worktree") {
@@ -307,8 +321,10 @@ export function startRunner(opts: RunnerOptions): RunnerHandle {
       }
       return { path: guard.resolve(target, { dir: true }) };
     },
-    "env.check": (m) => {
+    "env.check": async (m) => {
       checkEnv(m.envKey);
+      // F-18 AC-2: Ollama on this host (models are checked by name on the server).
+      const ollama = m.ollama ? await probeOllama(typeof m.ollama.baseUrl === "string" ? m.ollama.baseUrl : DEFAULT_OLLAMA_URL) : undefined;
       const list = [...new Set([...commands, ...((m.commands as string[]) ?? [])])];
       const agentCommands = Object.fromEntries(list.map((c) => [c, commandAvailable(c)]));
       const missing = guard.allowedRoots.filter((r) => {
@@ -323,6 +339,7 @@ export function startRunner(opts: RunnerOptions): RunnerHandle {
         agentCommands,
         os: process.platform,
         arch: process.arch,
+        ...(ollama ? { ollama } : {}),
         ...(missing.length ? { reason: `missing roots: ${missing.join(", ")}` } : {}),
       };
     },
@@ -353,7 +370,8 @@ export function startRunner(opts: RunnerOptions): RunnerHandle {
       }
       return;
     }
-    const handler = handlers[type];
+    // W4-A: `workspace.prepare` is the pre-M2.5 name of `workdir.prepare`, accepted for one version.
+    const handler = handlers[type === "workspace.prepare" ? "workdir.prepare" : type];
     if (!handler || typeof m.id !== "string") return;
     try {
       const data = await handler(m);

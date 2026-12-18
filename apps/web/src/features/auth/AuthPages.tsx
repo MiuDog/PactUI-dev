@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { errorDetails, errorMessage } from "../../app/FullPageError";
-import { client, usingMock } from "../../data/client";
+import { client } from "../../data/client";
 import { qk, useStatus } from "../../data/queries";
 import { setToken } from "../../data/session";
 
@@ -50,8 +50,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
-  const [email, setEmail] = useState(usingMock ? "chiayu@example.com" : "");
-  const [password, setPassword] = useState(usingMock ? "pactui-demo" : "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +86,6 @@ export function LoginPage() {
         ) : (
           <AuthLayout title={t("auth.loginTitle")} lead={t("auth.loginLead")}>
             <form className="web-form" onSubmit={submit} noValidate>
-              {usingMock && <p className="web-auth__hint">{t("auth.mockHint")}</p>}
               <TextField label={t("auth.email")} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} error={emailError} required autoFocus />
               <TextField label={t("auth.password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={passwordError} required />
               {error && (
@@ -135,7 +134,7 @@ export function SetupPage() {
         displayName: form.displayName.trim(),
         email: form.email.trim(),
         password: form.password,
-        teamName: form.teamName.trim(),
+        workspaceName: form.teamName.trim(),
       });
       setToken(s.token);
       qc.removeQueries();

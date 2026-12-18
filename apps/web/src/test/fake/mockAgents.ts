@@ -27,6 +27,7 @@ import {
   type TaskStatus,
   type Transcript,
   type TranscriptEntry,
+  type Workdir,
   type Workspace,
 } from "@pactui/protocol";
 import type { PactApiError, PactClient } from "@pactui/sdk";
@@ -39,7 +40,7 @@ import {
   applyTranscriptEvent,
   textOf,
   type Chunk,
-} from "./agentCache";
+} from "../../data/agentCache";
 import { SEED_USERS, SEED_WORKERS, sid, TEAM_ID } from "./seed";
 
 export type RunnerSeed = "online" | "offline" | "none";
@@ -70,7 +71,7 @@ export interface AgentMockCtx {
 }
 
 type AgentApi = Pick<PactClient, "runs" | "decisions" | "agentSources" | "runners" | "environments"> & {
-  bindWorkspace: PactClient["projects"]["bindWorkspace"];
+  bindWorkdir: PactClient["projects"]["bindWorkdir"];
 };
 
 const PERMISSION_OPTIONS: DecisionOption[] = [
@@ -168,7 +169,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
   }
 
   const pscope = (projectId: string): Scope => ({ kind: "project", id: projectId as `prj_${string}` });
-  const tscope = (teamId: string): Scope => ({ kind: "team", id: teamId as `team_${string}` });
+  const tscope = (teamId: string): Scope => ({ kind: "workspace", id: teamId as `wsp_${string}` });
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.round(ms * speed)));
   const system: Actor = { kind: "system", id: "pactui" };
 
@@ -189,11 +190,11 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
   /* ---------- availability ---------- */
 
   function liveEnvs(teamId: string) {
-    return envs.filter((e) => e.teamId === teamId && runners.find((r) => r.id === e.runnerId)?.status !== "revoked");
+    return envs.filter((e) => e.workspaceId === teamId && runners.find((r) => r.id === e.runnerId)?.status !== "revoked");
   }
 
   function availability(s: AgentSourceWithStatus["source"]): AgentSourceAvailability[] {
-    const list = liveEnvs(s.teamId);
+    const list = liveEnvs(s.workspaceId);
     if (!list.length) return [{ sourceId: s.id, environmentId: null, status: "unknown", reason: "no_runner" }];
     return list.map((env) => {
       const runner = runners.find((r) => r.id === env.runnerId);
@@ -297,7 +298,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
     const scope = pscope(run.projectId);
     const callId = `call_${newId("message").slice(-8)}`;
     const toolKey = `execute:${s.command}`;
-    record(scope, "tool_call.started", { runId: run.id, sessionId: sessionId as `ses_${string}`, toolCallId: callId, title: s.command, kind: "execute", status: "pending", rawInput: { command: s.command, cwd: ctx.findProject(run.projectId).workspace?.rootPath ?? "." }, locations: [], diffs: [] }, agentActor(run));
+    record(scope, "tool_call.started", { runId: run.id, sessionId: sessionId as `ses_${string}`, toolCallId: callId, title: s.command, kind: "execute", status: "pending", rawInput: { command: s.command, cwd: ctx.findProject(run.projectId).workdir?.rootPath ?? "." }, locations: [], diffs: [] }, agentActor(run));
     let optionId: string | null = "allow_once";
     if (!allowedTools.has(`${run.projectId}|${toolKey}`)) {
       const decisionId = newId("decision");
@@ -384,12 +385,12 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
 
     if (runnerSeed !== "none") {
       runners = [
-        { id: RUNNER_ID, teamId: TEAM_ID, kind: "host", name: "chiayu-desktop", os: "windows", arch: "x64", runnerVersion: "0.2.0", status: runnerSeed === "online" ? "online" : "offline", ephemeral: false, lastSeenAt: ago(runnerSeed === "online" ? 0 : 50 * min), createdAt: ago(9 * 86_400_000), updatedAt: ago(2 * min), version: 6 },
+        { id: RUNNER_ID, workspaceId: TEAM_ID, kind: "host", name: "chiayu-desktop", os: "windows", arch: "x64", runnerVersion: "0.2.0", status: runnerSeed === "online" ? "online" : "offline", ephemeral: false, lastSeenAt: ago(runnerSeed === "online" ? 0 : 50 * min), createdAt: ago(9 * 86_400_000), updatedAt: ago(2 * min), version: 6 },
       ];
       envs = [
         {
           id: ENV_LOCAL,
-          teamId: TEAM_ID,
+          workspaceId: TEAM_ID,
           name: "chiayu-desktop",
           kind: "local",
           runnerId: RUNNER_ID,
@@ -404,7 +405,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
         },
         {
           id: ENV_SSH,
-          teamId: TEAM_ID,
+          workspaceId: TEAM_ID,
           name: "lab-gpu-01",
           kind: "ssh",
           runnerId: RUNNER_ID,
@@ -423,14 +424,14 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
       const tpl = AGENT_SOURCE_TEMPLATES[i]!;
       secrets.set(id, env);
       return {
-        source: { id, teamId: TEAM_ID, kind: "acp", name: tpl.name, config: { command: tpl.config.command, args: [], env: Object.fromEntries(Object.keys(env).map((k) => [k, "***"])), registryId: tpl.registryId }, createdAt: ago(9 * 86_400_000), updatedAt: ago(9 * 86_400_000), version: 9 + i },
+        source: { id, workspaceId: TEAM_ID, kind: "acp", name: tpl.name, config: { command: tpl.config.command, args: [], env: Object.fromEntries(Object.keys(env).map((k) => [k, "***"])), registryId: tpl.registryId }, createdAt: ago(9 * 86_400_000), updatedAt: ago(9 * 86_400_000), version: 9 + i },
         availability: [],
       };
     };
     sources = [src(SRC_CLAUDE, 0, { ANTHROPIC_API_KEY: "secret:anthropic" }), src(SRC_CODEX, 1, { OPENAI_API_KEY: "secret:openai" }), src(SRC_MOCK, 2)];
 
     const p1 = ctx.projects.find((p) => p.id === sid("prj", 1));
-    if (p1 && runnerSeed !== "none") p1.workspace = { environmentId: ENV_LOCAL, rootPath: "D:\\Projects\\acme-shop", mode: "worktree", branch: "feat/checkout", isolation: "project" };
+    if (p1 && runnerSeed !== "none") p1.workdir = { environmentId: ENV_LOCAL, rootPath: "D:\\Projects\\acme-shop", mode: "worktree", branch: "feat/checkout", isolation: "project" };
 
     const P1 = sid("prj", 1);
     const P2 = sid("prj", 2);
@@ -648,7 +649,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
         const src = sources.find((s) => s.source.id === req.agentSourceId);
         if (!src) throw ctx.err(404, "not_found", "找不到 agent 來源");
         const avail = availability(src.source);
-        const preferred = req.environmentId ?? project.workspace?.environmentId;
+        const preferred = req.environmentId ?? project.workdir?.environmentId;
         const pick = avail.find((a) => a.environmentId === preferred && a.status === "available") ?? avail.find((a) => a.status === "available");
         if (!pick) {
           if (avail.every((a) => a.reason === "runner_offline" || a.reason === "no_runner")) throw ctx.err(503, "runner_offline", "沒有在線的 Host Runner");
@@ -765,7 +766,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
       async list(teamId) {
         await ctx.wait();
         ctx.userActor();
-        return ctx.clone({ items: sources.filter((s) => s.source.teamId === teamId).map(withStatus) });
+        return ctx.clone({ items: sources.filter((s) => s.source.workspaceId === teamId).map(withStatus) });
       },
       async create(teamId, req) {
         await ctx.wait();
@@ -788,7 +789,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
         const actor = ctx.userActor();
         const s = sources.find((x) => x.source.id === sourceId);
         if (!s) throw ctx.err(404, "not_found", "找不到 agent 來源");
-        record(tscope(s.source.teamId), "agent_source.removed", { sourceId: s.source.id }, actor);
+        record(tscope(s.source.workspaceId), "agent_source.removed", { sourceId: s.source.id }, actor);
         secrets.delete(sourceId);
       },
       async check(sourceId) {
@@ -821,7 +822,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
       async list(teamId) {
         await ctx.wait();
         ctx.userActor();
-        return ctx.clone({ items: runners.filter((r) => r.teamId === teamId) });
+        return ctx.clone({ items: runners.filter((r) => r.workspaceId === teamId) });
       },
       async revoke(runnerId) {
         await ctx.wait();
@@ -829,7 +830,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
         const r = runners.find((x) => x.id === runnerId);
         if (!r) throw ctx.err(404, "not_found", "找不到 Runner");
         if (r.status === "revoked") return ctx.clone(r);
-        const scope = tscope(r.teamId);
+        const scope = tscope(r.workspaceId);
         record(scope, "runner.revoked", { runnerId: r.id }, actor);
         for (const env of envs.filter((e) => e.runnerId === r.id))
           record(scope, "environment.checked", { environmentId: env.id, status: "unavailable", capabilities: env.capabilities, reason: "runner_revoked" }, system);
@@ -841,7 +842,7 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
       async list(teamId) {
         await ctx.wait();
         ctx.userActor();
-        return ctx.clone({ items: envs.filter((e) => e.teamId === teamId) });
+        return ctx.clone({ items: envs.filter((e) => e.workspaceId === teamId) });
       },
       async get(environmentId) {
         await ctx.wait();
@@ -857,12 +858,12 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
         if (!e) throw ctx.err(404, "not_found", "找不到執行環境");
         const runner = runners.find((r) => r.id === e.runnerId);
         const online = runner?.status === "online";
-        record(tscope(e.teamId), "environment.checked", { environmentId: e.id, status: online ? "available" : "unavailable", capabilities: e.capabilities, reason: online ? null : "runner_offline" }, system);
+        record(tscope(e.workspaceId), "environment.checked", { environmentId: e.id, status: online ? "available" : "unavailable", capabilities: e.capabilities, reason: online ? null : "runner_offline" }, system);
         return ctx.clone(envs.find((x) => x.id === environmentId)!);
       },
     },
 
-    async bindWorkspace(projectId, workspace: Workspace) {
+    async bindWorkdir(projectId, workspace: Workdir) {
       await ctx.wait();
       const actor = ctx.userActor();
       const p = ctx.findProject(projectId);
@@ -873,10 +874,10 @@ export function createAgentMock(ctx: AgentMockCtx, options: AgentMockOptions = {
       const root = norm(workspace.rootPath);
       if (!root || root.split("/").includes("..") || !env.allowedRoots.some((r) => root === norm(r) || root.startsWith(`${norm(r)}/`)))
         throw ctx.err(422, "validation_failed", `路徑不在 ${env.name} 允許的根目錄內`, { field: "rootPath", allowedRoots: env.allowedRoots });
-      const ws: Workspace = { ...workspace, isolation: workspace.isolation ?? "project" };
-      p.workspace = ws;
+      const ws: Workdir = { ...workspace, isolation: workspace.isolation ?? "project" };
+      p.workdir = ws;
       p.updatedAt = ctx.nowIso();
-      p.version = record(pscope(p.id), "project.workspace_bound", { workspace: ws }, actor).seq;
+      p.version = record(pscope(p.id), "project.workdir_bound", { workdir: ws }, actor).seq;
       return ctx.clone(p);
     },
   };

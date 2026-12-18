@@ -3,9 +3,9 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { applyChunk, applyDecisionEvent, applyRunEvent, applyTranscriptEvent, isStreaming, openDecisions, streamId, type Chunk } from "./agentCache";
 import { ak, resolveDecision } from "./agentQueries";
-import { createMockClient } from "./mockClient";
+import { createMockClient } from "../test/fake/mockClient";
 import { applyAgentEvent, applyChunkToCache } from "./realtime";
-import { SEED_USERS } from "./seed";
+import { SEED_USERS } from "../test/fake/seed";
 
 async function until<T>(fn: () => T | undefined | false, ms = 4000): Promise<T> {
   const start = Date.now();
@@ -194,7 +194,7 @@ describe("runners and agent sources", () => {
     qc.setQueryData(ak.environments(team.id), (await client.environments.list(team.id)).items);
     const before = (await client.agentSources.list(team.id)).items;
     expect(before.every((s) => s.availability.every((a) => a.status !== "available"))).toBe(true);
-    const off = client.realtime.subscribe({ kind: "team", id: team.id }, { onEvent: (e) => applyAgentEvent(qc, e) });
+    const off = client.realtime.subscribe({ kind: "workspace", id: team.id }, { onEvent: (e) => applyAgentEvent(qc, e) });
     const code = await client.runners.createPairingCode(team.id);
     expect(code.code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/);
     expect(new Date(code.expiresAt).getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
@@ -211,8 +211,8 @@ describe("runners and agent sources", () => {
     expect(created.kind === "acp" && created.config.env.TOKEN).toBe("***");
     const envs = (await client.environments.list(team.id)).items;
     const local = envs.find((e) => e.kind === "local")!;
-    await expect(client.projects.bindWorkspace(project.id, { environmentId: local.id, rootPath: "E:\\elsewhere", mode: "directory", isolation: "project" })).rejects.toMatchObject({ status: 422 });
-    const p = await client.projects.bindWorkspace(project.id, { environmentId: local.id, rootPath: "D:\\Projects\\shop", mode: "directory", isolation: "project" });
-    expect(p.workspace?.rootPath).toBe("D:\\Projects\\shop");
+    await expect(client.projects.bindWorkdir(project.id, { environmentId: local.id, rootPath: "E:\\elsewhere", mode: "directory", isolation: "project" })).rejects.toMatchObject({ status: 422 });
+    const p = await client.projects.bindWorkdir(project.id, { environmentId: local.id, rootPath: "D:\\Projects\\shop", mode: "directory", isolation: "project" });
+    expect(p.workdir?.rootPath).toBe("D:\\Projects\\shop");
   });
 });

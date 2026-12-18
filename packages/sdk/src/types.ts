@@ -13,10 +13,45 @@ import type {
   SessionTokenResponse,
   Transcript,
   Workspace,
+  Workdir,
+  AddMemberRequest,
+  AddInterfaceRequest,
+  AttachModuleRequest,
+  Collection,
+  CoreView,
+  CreateDispatchRequest,
+  CreateLlmEndpointRequest,
+  CreateWorkerRequest,
+  CreateWorkspaceRequest,
+  Dispatch,
+  InstallModuleRequest,
+  InvokeActionResponse,
+  LlmCheckResponse,
+  LlmEndpoint,
+  Module,
+  ModuleAttachment,
+  ModuleInstallation,
+  PactRecord,
+  PutCoreRequest,
+  UpdateDispatchRequest,
+  UpdateInstallationRequest,
+  UpdateInterfaceRequest,
+  UpdateLlmEndpointRequest,
+  UpdateWorkerRequest,
+  UpdateWorkspaceRequest,
+  Worker,
+  WorkerBinding,
+  WorkspaceContext,
+  WorkspaceInterface,
+  WorkspaceRole,
+  WorkspaceExportManifest,
   AssignTaskRequest,
   CreateProjectRequest,
   CreateTaskRequest,
   CreateTeamRequest,
+  CreateTokenRequest,
+  CreateTokenResponse,
+  TokenInfo,
   ErrorCode,
   LoginRequest,
   MeResponse,
@@ -46,6 +81,109 @@ export interface PactClient {
   logout(): Promise<void>;
   me(): Promise<MeResponse>;
 
+  /** Personal access tokens for scripts and CLI (F-03 AC-6). The secret is only in the create response. */
+  tokens: {
+    create(req: CreateTokenRequest): Promise<CreateTokenResponse>;
+    list(): Promise<Page<TokenInfo>>;
+    revoke(tokenId: string): Promise<void>;
+  };
+
+  /* ----- M2.5 (spec/09 §8.7) ----- */
+
+  workspaces: {
+    /** Active workspaces by default; pass ["active", "archived"] for all. */
+    list(query?: { status?: ("active" | "archived")[] }): Promise<Page<Workspace>>;
+    create(req: CreateWorkspaceRequest): Promise<Workspace>;
+    get(workspaceId: string): Promise<Workspace>;
+    update(workspaceId: string, req: UpdateWorkspaceRequest, opts?: { ifMatch?: number }): Promise<Workspace>;
+    archive(workspaceId: string): Promise<Workspace>;
+    reopen(workspaceId: string): Promise<Workspace>;
+    addMember(workspaceId: string, req: AddMemberRequest | { email: string; role: WorkspaceRole }): Promise<Workspace>;
+    changeMemberRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<Workspace>;
+    removeMember(workspaceId: string, userId: string): Promise<Workspace>;
+    /** Owner only. The zip comes back as base64 (`download` is a data: URL of it). */
+    export(workspaceId: string): Promise<{ manifest: WorkspaceExportManifest; filename: string; packageBase64: string; download: string }>;
+    /** Org owner or admin; 409 workspace_exists when the id is taken. */
+    import(packageBase64: string): Promise<{ workspaceId: string; eventCount: number }>;
+  };
+
+  core: {
+    get(workspaceId: string): Promise<CoreView>;
+    put(workspaceId: string, req: PutCoreRequest): Promise<CoreView>;
+  };
+
+  context: {
+    get(workspaceId: string, query?: { projectId?: string; taskId?: string }): Promise<WorkspaceContext>;
+  };
+
+  llmEndpoints: {
+    list(workspaceId: string): Promise<Page<LlmEndpoint>>;
+    create(workspaceId: string, req: CreateLlmEndpointRequest): Promise<LlmEndpoint>;
+    get(endpointId: string): Promise<LlmEndpoint>;
+    update(endpointId: string, req: UpdateLlmEndpointRequest): Promise<LlmEndpoint>;
+    remove(endpointId: string): Promise<void>;
+    check(endpointId: string): Promise<LlmCheckResponse>;
+  };
+
+  workers: {
+    list(workspaceId: string, query?: { projectId?: string; status?: string[] }): Promise<Page<Worker>>;
+    create(workspaceId: string, req: CreateWorkerRequest): Promise<Worker>;
+    get(workerId: string): Promise<Worker>;
+    update(workerId: string, req: UpdateWorkerRequest): Promise<Worker>;
+    rebind(workerId: string, binding: WorkerBinding): Promise<Worker>;
+    pause(workerId: string): Promise<Worker>;
+    resume(workerId: string): Promise<Worker>;
+    retire(workerId: string): Promise<Worker>;
+    queue(workerId: string): Promise<Page<Dispatch>>;
+  };
+
+  dispatches: {
+    list(workspaceId: string, query?: { status?: string[]; limit?: number; cursor?: string }): Promise<Page<Dispatch>>;
+    listForProject(projectId: string, query?: { status?: string[]; limit?: number; cursor?: string }): Promise<Page<Dispatch>>;
+    create(workspaceId: string, req: CreateDispatchRequest): Promise<Dispatch>;
+    get(dispatchId: string): Promise<Dispatch>;
+    update(dispatchId: string, req: UpdateDispatchRequest): Promise<Dispatch>;
+    cancel(dispatchId: string): Promise<Dispatch>;
+  };
+
+  modules: {
+    /** Upload a packed module (Org owner or admin). */
+    publish(packageBase64: string): Promise<Module>;
+    /** Org catalogue (latest version of each module unless `all`). */
+    catalogue(query?: { origin?: ("builtin" | "uploaded")[] }): Promise<Page<Module>>;
+    version(moduleId: string, version: number): Promise<Module>;
+    installed(workspaceId: string): Promise<Page<ModuleInstallation>>;
+    install(workspaceId: string, req: InstallModuleRequest): Promise<ModuleInstallation>;
+    updateInstallation(workspaceId: string, moduleId: string, req: UpdateInstallationRequest): Promise<ModuleInstallation>;
+    uninstall(workspaceId: string, moduleId: string): Promise<void>;
+    attached(projectId: string): Promise<Page<ModuleAttachment>>;
+    attach(projectId: string, req: AttachModuleRequest): Promise<ModuleAttachment>;
+    updateAttachment(projectId: string, moduleId: string, req: { config: Record<string, unknown> }): Promise<ModuleAttachment>;
+    detach(projectId: string, moduleId: string): Promise<void>;
+    /** Declared-field reads (spec/09 §6.5a): only the fields the module's grantedReads list. */
+    data(workspaceId: string, moduleId: string, source: string, query?: { projectId?: string; sinceSeq?: number; limit?: number; cursor?: string }): Promise<Page<Record<string, unknown>>>;
+  };
+
+  interfaces: {
+    list(workspaceId: string): Promise<Page<WorkspaceInterface>>;
+    add(workspaceId: string, req: AddInterfaceRequest): Promise<WorkspaceInterface>;
+    update(interfaceItemId: string, req: UpdateInterfaceRequest): Promise<WorkspaceInterface>;
+    remove(interfaceItemId: string): Promise<void>;
+  };
+
+  records: {
+    collections(scope: { workspaceId: string } | { projectId: string }): Promise<Page<Collection>>;
+    list(
+      collectionId: string,
+      query: { workspaceId: string; scopeId?: string; state?: string; sinceSeq?: number; includeArchived?: boolean; limit?: number; cursor?: string },
+    ): Promise<Page<PactRecord>>;
+  };
+
+  actions: {
+    invoke(actionId: string, req: { scope: { kind: "workspace" | "project"; id: string }; input: unknown }): Promise<InvokeActionResponse>;
+  };
+
+  /** @deprecated M2.5: use `workspaces` (kept one version; same data in the old shape). */
   teams: {
     list(): Promise<Page<Team>>;
     create(req: CreateTeamRequest): Promise<Team>;
@@ -54,14 +192,14 @@ export interface PactClient {
   };
 
   projects: {
-    list(teamId: string): Promise<Page<Project>>;
-    create(teamId: string, req: CreateProjectRequest): Promise<Project>;
+    list(workspaceId: string): Promise<Page<Project>>;
+    create(workspaceId: string, req: CreateProjectRequest): Promise<Project>;
     get(projectId: string): Promise<Project>;
     update(projectId: string, req: UpdateProjectRequest): Promise<Project>;
     archive(projectId: string): Promise<Project>;
     reopen(projectId: string): Promise<Project>;
-    /** PUT /projects/{P}/workspace */
-    bindWorkspace(projectId: string, workspace: Workspace): Promise<Project>;
+    /** PUT /projects/{P}/workdir (W4-A) */
+    bindWorkdir(projectId: string, workdir: Workdir): Promise<Project>;
   };
 
   tasks: {
@@ -93,20 +231,20 @@ export interface PactClient {
   };
 
   agentSources: {
-    list(teamId: string): Promise<{ items: AgentSourceWithStatus[] }>;
-    create(teamId: string, req: CreateAgentSourceRequest): Promise<AgentSource>;
+    list(workspaceId: string): Promise<{ items: AgentSourceWithStatus[] }>;
+    create(workspaceId: string, req: CreateAgentSourceRequest): Promise<AgentSource>;
     remove(sourceId: string): Promise<void>;
     check(sourceId: string): Promise<AgentSourceWithStatus>;
   };
 
   runners: {
-    createPairingCode(teamId: string, req?: { kind?: "host" | "remote" }): Promise<PairingCodeResponse>;
-    list(teamId: string): Promise<{ items: Runner[] }>;
+    createPairingCode(workspaceId: string, req?: { kind?: "host" | "remote" }): Promise<PairingCodeResponse>;
+    list(workspaceId: string): Promise<{ items: Runner[] }>;
     revoke(runnerId: string): Promise<Runner>;
   };
 
   environments: {
-    list(teamId: string): Promise<{ items: ExecutionEnvironment[] }>;
+    list(workspaceId: string): Promise<{ items: ExecutionEnvironment[] }>;
     get(environmentId: string): Promise<ExecutionEnvironment>;
     check(environmentId: string): Promise<ExecutionEnvironment>;
   };

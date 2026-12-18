@@ -1,4 +1,5 @@
 import {
+  CURRENT_SCHEMA_VERSION,
   EventSchemas,
   newId,
   type Actor,
@@ -28,7 +29,8 @@ export interface CommandContext {
   emit<T extends EventType>(scope: Scope, type: T, payload: EventPayload<T>, opts?: EmitOptions): Promise<PactEvent<T>>;
 }
 
-export const SCHEMA_VERSION = 1;
+/** Events written now carry the current payload shapes; older ones are read through `upcastEvent`. */
+export const SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
 
 /**
  * Core write path (spec/02 §1, AGENTS.md backend rules):
@@ -83,6 +85,23 @@ export class Core {
     });
     for (const e of emitted) this.bus.publish(e);
     return { result, events: emitted };
+  }
+
+  /**
+   * Appends already-sequenced events from a workspace export and applies them (spec/09 §7.5).
+   * Runs inside one transaction with `after` so follow-up events land atomically.
+   */
+  async importEvents(events: PactEvent[], after: (ctx: CommandContext) => Promise<void>, actor: Actor): Promise<void> {
+    await this.execute(actor, async (ctx) => {
+      for (const e of events) {
+        if ((await ctx.tx.events.headSeq(e.scope.id)) !== e.seq - 1) {
+          throw new AppError("validation_failed", "the export's events are not contiguous", { scopeId: e.scope.id, seq: e.seq });
+        }
+        await ctx.tx.events.append(e);
+        await applyEvent(ctx.tx.projections, e);
+      }
+      await after(ctx);
+    });
   }
 
   /** Rebuild every projection from the event log (F-01 AC-4). */

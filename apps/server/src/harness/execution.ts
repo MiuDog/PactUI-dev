@@ -258,7 +258,7 @@ export class RunExecution {
   }
 
   private async prepareWorkspace(env: ExecutionEnvironment): Promise<string | null> {
-    const ws = this.project.workspace;
+    const ws = this.project.workdir;
     let root: string;
     let mode: "directory" | "worktree" = "directory";
     let branch: string | undefined;
@@ -276,7 +276,7 @@ export class RunExecution {
       await this.fail("path_outside_roots", `workspace ${root} is outside the environment's allowed roots`);
       return null;
     }
-    const prepared = await this.engine.hub.request(this.runnerId!, "workspace.prepare", {
+    const prepared = await this.engine.hub.request(this.runnerId!, "workdir.prepare", {
       envKey: env.envKey,
       rootPath: norm,
       mode,
@@ -424,6 +424,11 @@ export class RunExecution {
       case "prompt":
         return this.turn(action.content, false);
       case "wait_input":
+        // A dispatch is one job: its run ends when the agent's turn ends (spec/09 §7.6b).
+        if (this.engine.isDispatchRun(this.runId)) return void (await this.finish("completed", stopReason));
+        this.busy = false;
+        this.engine.executionIdle(this);
+        return;
       case "wait_decision":
         this.busy = false;
         this.engine.executionIdle(this);

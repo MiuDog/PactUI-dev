@@ -1,29 +1,30 @@
-import { useCallback, useSyncExternalStore } from "react";
-import { current, isValidState, seedWorkspaces, type CoreCapabilities, type Workspace, type WorkspaceState } from "./workspaceModel";
-import * as model from "./workspaceModel";
+import type { Workspace, WorkspaceInterface } from "@pactui/protocol";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useSession } from "../app/session";
+import { sortRail, useCreateWorkspace, useInterfaces, useModuleCatalogue, useRailMutations } from "../data/workspaceQueries";
 
-const KEY = "pactui.workspaces.v1";
+/**
+ * The current workspace (spec/09 §9.4): everything comes from the server; the browser keeps only which
+ * workspace is open, under `pactui.workspace.current`.
+ */
+const KEY = "pactui.workspace.current";
 const listeners = new Set<() => void>();
-let state: WorkspaceState = load();
+let currentId: string | null = read();
 
-function load(): WorkspaceState {
+function read(): string | null {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (isValidState(parsed)) return parsed;
-    }
+    return localStorage.getItem(KEY);
   } catch {
-    /* ignore */
+    return null;
   }
-  return seedWorkspaces();
 }
 
-function set(next: WorkspaceState) {
-  if (next === state) return;
-  state = next;
+export function setCurrentWorkspaceId(id: string | null) {
+  if (id === currentId) return;
+  currentId = id;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    if (id) localStorage.setItem(KEY, id);
+    else localStorage.removeItem(KEY);
   } catch {
     /* ignore */
   }
@@ -35,52 +36,89 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-/** Test helper: back to the seed (and forget what the browser kept). */
-export function resetWorkspaces(next: WorkspaceState = seedWorkspaces()) {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    /* ignore */
-  }
-  state = next;
-  for (const l of listeners) l();
+export function useCurrentWorkspaceId(): string | null {
+  return useSyncExternalStore(subscribe, () => currentId, () => currentId);
+}
+
+/** Picks the open workspace: the remembered one if it is still listed, else the first. */
+export function pickWorkspace(list: Workspace[], remembered: string | null): Workspace | undefined {
+  return list.find((w) => w.id === remembered) ?? list[0];
+}
+
+export interface WorkspaceView {
+  id: string;
+  name: string;
+  description: string;
+  /** Module ids on the rail, in rail order. */
+  interfaces: string[];
+  items: WorkspaceInterface[];
+  /** false until the rail has loaded from the server. */
+  loaded: boolean;
 }
 
 export interface WorkspaceApi {
-  workspace: Workspace;
+  workspace: WorkspaceView;
   workspaces: Workspace[];
   switchTo(id: string): void;
-  create(name: string): Workspace;
-  addInterface(id: string): void;
-  removeInterface(id: string): void;
-  moveInterface(id: string, delta: -1 | 1): void;
-  updateCore(core: CoreCapabilities): void;
+  create(name: string): Promise<Workspace>;
+  addInterface(moduleId: string): void;
+  removeInterface(moduleId: string): void;
+  moveInterface(moduleId: string, delta: -1 | 1): void;
 }
 
 export function useWorkspace(): WorkspaceApi {
-  const s = useSyncExternalStore(subscribe, () => state, () => state);
-  const ws = current(s);
-  const id = ws.id;
-  return {
-    workspace: ws,
-    workspaces: s.workspaces,
-    switchTo: useCallback((to: string) => set(model.switchTo(state, to)), []),
-    create: useCallback((name: string) => {
-      set(model.createWorkspace(state, name));
-      return current(state);
-    }, []),
-    addInterface: useCallback((i: string) => set(model.addInterface(state, id, i)), [id]),
-    removeInterface: useCallback((i: string) => set(model.removeInterface(state, id, i)), [id]),
-    moveInterface: useCallback((i: string, d: -1 | 1) => set(model.moveInterface(state, id, i, d)), [id]),
-    updateCore: useCallback((core: CoreCapabilities) => set(model.updateCore(state, id, core)), [id]),
-  };
-}
+  const { me, workspace: ws } = useSession();
+  const rail = useInterfaces(ws?.id);
+  const catalogue = useModuleCatalogue();
+  const { add, remove, move } = useRailMutations(ws?.id);
+  const createWs = useCreateWorkspace();
+  const items = useMemo(() => sortRail(rail.data ?? []), [rail.data]);
 
-/**
- * The read side every work interface uses: the current workspace's core capabilities
- * (LLM API, agent sources, runtime). Interfaces render from this and never keep their own copy.
- */
-export function useCoreCapabilities(): { workspace: Workspace; core: CoreCapabilities } {
-  const { workspace } = useWorkspace();
-  return { workspace, core: workspace.core };
+  const workspace: WorkspaceView = {
+    id: ws?.id ?? "",
+    name: ws?.name ?? "",
+    description: ws?.description ?? "",
+    interfaces: items.map((i) => i.moduleId),
+    items,
+    loaded: rail.isSuccess,
+  };
+
+  const addInterface = useCallback(
+    (moduleId: string) => {
+      const m = catalogue.data?.find((x) => x.id === moduleId);
+      const interfaceId = m?.manifest.interfaces[0]?.id ?? "main";
+      add.mutate({ moduleId, interfaceId });
+    },
+    [add, catalogue.data],
+  );
+  const removeInterface = useCallback(
+    (moduleId: string) => {
+      const item = items.find((i) => i.moduleId === moduleId);
+      if (item) remove.mutate(item.id);
+    },
+    [items, remove],
+  );
+  const moveInterface = useCallback(
+    (moduleId: string, delta: -1 | 1) => {
+      const i = items.findIndex((x) => x.moduleId === moduleId);
+      const other = items[i + delta];
+      if (i < 0 || !other) return;
+      move.mutate(delta < 0 ? { itemId: items[i]!.id, before: other.id } : { itemId: items[i]!.id, after: other.id });
+    },
+    [items, move],
+  );
+
+  return {
+    workspace,
+    workspaces: me.workspaces,
+    switchTo: useCallback((id: string) => setCurrentWorkspaceId(id), []),
+    create: useCallback(async (name: string) => {
+      const w = await createWs.mutateAsync({ name: name.trim() });
+      setCurrentWorkspaceId(w.id);
+      return w;
+    }, [createWs]),
+    addInterface,
+    removeInterface,
+    moveInterface,
+  };
 }

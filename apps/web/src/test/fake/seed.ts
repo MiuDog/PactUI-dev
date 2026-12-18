@@ -1,5 +1,5 @@
 /* Realistic seed data for the mock client (from docs/ui/wireframes.html). Fixed ids so sessions survive reloads. */
-import { rankBetween, type AcceptanceCriterion, type Assignee, type Project, type Task, type TaskStatus, type Team } from "@pactui/protocol";
+import { rankBetween, type AcceptanceCriterion, type Assignee, type Project, type Task, type TaskStatus, type Workspace } from "@pactui/protocol";
 
 /** A valid `<prefix>_<26-char ULID>` id from a small number (Crockford base32 digits only). */
 export function sid<P extends string>(prefix: P, n: number): `${P}_${string}` {
@@ -36,11 +36,16 @@ const [FE, BE, PM, REVIEW] = SEED_WORKERS as [(typeof SEED_WORKERS)[0], (typeof 
 const day = 86_400_000;
 const iso = (msAgo: number, now: number) => new Date(now - msAgo).toISOString();
 
-export function seedTeam(now: number): Team {
+export function seedTeam(now: number): Workspace {
   return {
     id: TEAM_ID,
     orgId: ORG_ID,
     name: "Acme 產品組",
+    description: "",
+    icon: null,
+    status: "active",
+    core: { llmEndpointId: null, agentSourceIds: [], defaultEnvironmentId: null, defaultWorkerId: null },
+    templateRef: null,
     members: [
       { userId: ME.id, role: "owner" },
       { userId: LIN.id, role: "member" },
@@ -136,11 +141,11 @@ export function seedData(now: number): Seed {
     const projectId = sid("prj", p.n);
     projects.push({
       id: projectId,
-      teamId: TEAM_ID,
+      workspaceId: TEAM_ID,
       name: p.name,
       goal: p.goal,
       status: p.status,
-      workspace: null,
+      workdir: null,
       members: [{ userId: ME.id, role: "lead" }],
       modules: [],
       createdAt: iso((30 - p.n) * day, now),
@@ -152,7 +157,7 @@ export function seedData(now: number): Seed {
       taskN++;
       const rank = rankBetween(lastRank[t.status] ?? null, null);
       lastRank[t.status] = rank;
-      const criteria: AcceptanceCriterion[] = (t.criteria ?? []).map(([text, met], k) => ({ id: `ac${k + 1}`, text, met }));
+      const criteria: AcceptanceCriterion[] = (t.criteria ?? []).map(([text, met], k) => ({ id: `ac${k + 1}`, text, met, level: "manual" as const, evidence: null }));
       tasks.push({
         id: sid("tsk", taskN),
         projectId,
@@ -166,6 +171,7 @@ export function seedData(now: number): Seed {
         labels: t.labels ?? [],
         rank,
         blockedBy: t.status === "blocked" ? [{ kind: "decision", id: sid("dec", taskN) }] : [],
+        subtasks: { done: 0, total: 0 },
         createdAt: iso((20 - i) * day, now),
         updatedAt: iso((i + 1) * 3_600_000, now),
         version: i + 2,

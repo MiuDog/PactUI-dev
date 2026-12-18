@@ -85,6 +85,15 @@ export const RunnerRequestSchemas = {
   "terminal.wait": z.object({ terminalId: z.string() }),
   "terminal.kill": z.object({ terminalId: z.string() }),
   "terminal.release": z.object({ terminalId: z.string() }),
+  /** Prepare a project's working directory (W4-A; formerly `workspace.prepare`, still accepted by runners for one version). */
+  "workdir.prepare": z.object({
+    envKey: z.string(),
+    rootPath: z.string(),
+    mode: z.enum(["directory", "worktree"]),
+    branch: z.string().optional(),
+    runId: z.string().optional(),
+  }),
+  /** @deprecated pre-M2.5 name of `workdir.prepare`. */
   "workspace.prepare": z.object({
     envKey: z.string(),
     rootPath: z.string(),
@@ -92,7 +101,12 @@ export const RunnerRequestSchemas = {
     branch: z.string().optional(),
     runId: z.string().optional(),
   }),
-  "env.check": z.object({ envKey: z.string(), commands: z.array(z.string()).default([]) }),
+  "env.check": z.object({
+    envKey: z.string(),
+    commands: z.array(z.string()).default([]),
+    /** Probe an Ollama server reachable from this host (F-18 AC-2); default http://127.0.0.1:11434. */
+    ollama: z.object({ baseUrl: z.string().optional() }).optional(),
+  }),
 } as const;
 export type RunnerRequestType = keyof typeof RunnerRequestSchemas;
 export type RunnerRequest<T extends RunnerRequestType = RunnerRequestType> = {
@@ -111,8 +125,16 @@ export interface RunnerResultData {
   "terminal.wait": { exitCode: number | null; signal: string | null };
   "terminal.kill": Record<string, never>;
   "terminal.release": Record<string, never>;
+  "workdir.prepare": { path: string };
   "workspace.prepare": { path: string };
-  "env.check": { status: "available" | "unavailable"; agentCommands: Record<string, boolean>; os: string; arch: string; reason?: string };
+  "env.check": {
+    status: "available" | "unavailable";
+    agentCommands: Record<string, boolean>;
+    os: string;
+    arch: string;
+    ollama?: { online: boolean; models: string[] };
+    reason?: string;
+  };
 }
 
 /** Error codes a runner may return. */

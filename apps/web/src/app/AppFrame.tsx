@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useProjects, useSignOut } from "../data/queries";
 import { useDecisionsOf } from "../data/agentQueries";
 import { useBackgroundRealtime, useConnectivity } from "../data/realtime";
+import { useModuleCatalogue } from "../data/workspaceQueries";
 import { getBuiltins, hrefFor, isActive, isSystem, mobileTabs, railFor } from "../registry/registry";
 import { InterfacesDrawer } from "../workspace/InterfacesDrawer";
 import { WorkspaceSwitcher } from "../workspace/WorkspaceSwitcher";
@@ -27,15 +28,14 @@ interface AppFrameProps {
  */
 export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = true }: AppFrameProps) {
   const { t } = useTranslation();
-  const { me, team } = useSession();
+  const { me, workspace } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const link = useLink();
   const signOut = useSignOut();
   const connectivity = useConnectivity();
   const ws = useWorkspace();
-  // Only the bound workspace reads the server (Team → Project); the others are local environments.
-  const teamId = ws.workspace.boundToServer ? team?.id : undefined;
+  const teamId = workspace?.id;
   const projects = useProjects(teamId);
   const [moreOpen, setMoreOpen] = useState(false);
   const [interfacesOpen, setInterfacesOpen] = useState(false);
@@ -47,6 +47,15 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
   const badges: Record<string, number> = { "pactui.decisions": decisions.open.length };
 
   const builtins = railFor(getBuiltins(), ws.workspace.interfaces);
+  // Uploaded modules on the rail (no front-end of their own: PactUI draws their stage, /m/:moduleId).
+  const catalogue = useModuleCatalogue();
+  const known = new Set(getBuiltins().map((b) => b.contribution.id));
+  const uploaded = ws.workspace.items
+    .filter((i) => !known.has(i.moduleId))
+    .map((i) => {
+      const m = catalogue.data?.find((x) => x.id === i.moduleId);
+      return { moduleId: i.moduleId, label: i.label || m?.manifest.interfaces.find((x) => x.id === i.interfaceId)?.label || m?.manifest.name || i.moduleId };
+    });
   const last = getLastProjectId();
   const ctx = { lastProjectId: last && (projects.data ?? []).some((p) => p.id === last) ? last : (activeIds[0] ?? last) };
   const main = builtins.filter((b) => !isSystem(b.contribution));
@@ -69,12 +78,10 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
     );
   };
 
-  /** Switching workspace lands on the first work interface of the new one. */
+  /** Switching workspace lands on its home; the gate there forwards to its first work interface. */
   const switchWorkspace = (id: string) => {
     ws.switchTo(id);
-    const next = ws.workspaces.find((w) => w.id === id);
-    const first = next && railFor(getBuiltins(), next.interfaces).find((b) => !isSystem(b.contribution));
-    navigate(first ? hrefFor(first.contribution, { lastProjectId: next?.boundToServer ? ctx.lastProjectId : null }) : "/settings/interfaces");
+    navigate("/");
   };
 
   const commands = useMemo<CommandItem[]>(() => {
@@ -135,6 +142,9 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
             }
           >
             {main.map((b) => item(b))}
+            {uploaded.map((u) => (
+              <RailItem key={u.moduleId} icon={<Blocks />} label={u.label} active={location.pathname === `/m/${u.moduleId}`} {...link(`/m/${u.moduleId}`)} />
+            ))}
             <RailItem icon={<Plus />} label={t("ws.addInterface")} onClick={() => setInterfacesOpen(true)} aria-haspopup="dialog" />
           </Rail>
         }

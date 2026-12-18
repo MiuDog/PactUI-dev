@@ -8,12 +8,14 @@ import {
   type Actor,
   type AcceptanceCriterion,
   type Assignee,
+  CreateWorkspaceRequest,
   type CreateTeamRequest,
   type Project,
   type Task,
   type TaskStatus,
-  type Team,
-  type TeamRole,
+  type UpdateWorkspaceRequest,
+  type Workspace,
+  type WorkspaceRole,
   type TransitionTaskRequest,
   type UpdateProjectRequest,
   type UpdateTaskRequest,
@@ -24,8 +26,11 @@ import type { z } from "zod";
 import { hashPassword, issueSessionToken } from "../auth/auth.js";
 import { AppError, conflict, forbidden, notFound } from "../errors.js";
 import type { ProjectionStore } from "../storage/types.js";
-import { actorOf, requireProject, requireProjectFor, requireTaskFor, requireTeam, type Caller } from "./access.js";
+import { actorOf, requireProject, requireProjectFor, requireTaskFor, requireWorkspace, type Caller } from "./access.js";
 import type { CommandContext, Core } from "./core.js";
+import { validateWorkdir } from "./validate.js";
+import { provisionWorkspace, publishBuiltins } from "./provision.js";
+import { releaseBlockers, validateBlockers } from "./blockers.js";
 
 /** Write preconditions shared by modifying requests (spec/03 §1). */
 export interface WriteOpts {
@@ -67,13 +72,13 @@ export class Services {
 
   /* ---------------- setup & users ---------------- */
 
-  /** First launch (F-03 AC-1): org + owner user + first team; returns a session token. */
+  /** First launch (F-03 AC-1): org + owner user + first workspace (provisioned); returns a session token. */
   async setup(input: z.input<typeof SetupRequest>): Promise<{ token: string; user: User }> {
     const req = SetupRequest.parse(input);
     const passwordHash = await hashPassword(req.password);
     const orgId = newId("org");
     const userId = newId("user");
-    const teamId = newId("team");
+    const workspaceId = newId("workspace");
     const actor: Actor = { kind: "user", id: userId };
     const { result } = await this.core.execute(actor, async (ctx) => {
       if (await ctx.tx.projections.getDefaultOrg()) throw conflict("setup has already been completed");
@@ -86,9 +91,12 @@ export class Services {
         orgRole: "owner",
       });
       await ctx.tx.auth.setPasswordHash(userId, passwordHash);
-      const teamScope = { kind: "team", id: teamId } as const;
-      await ctx.emit(teamScope, "team.created", { orgId, name: req.teamName }, { expectedSeq: 0 });
-      await ctx.emit(teamScope, "team.member_added", { userId, role: "owner" });
+      await publishBuiltins(ctx, orgId);
+      const name = req.workspaceName ?? req.teamName ?? "個人開發";
+      const scope = { kind: "workspace", id: workspaceId } as const;
+      await ctx.emit(scope, "workspace.created", { orgId, name, description: "", icon: null, templateRef: null }, { expectedSeq: 0 });
+      await ctx.emit(scope, "workspace.member_added", { userId, role: "owner" });
+      await provisionWorkspace(ctx, workspaceId);
       const token = await issueSessionToken(ctx.tx, userId);
       return { token, user: await load(ctx.tx.projections.getUser(userId), "user") };
     });
@@ -120,98 +128,151 @@ export class Services {
     return result;
   }
 
-  /* ---------------- teams ---------------- */
+  /* ---------------- workspaces (spec/09 §7.2, W1-A) ---------------- */
 
-  async createTeam(user: User, req: CreateTeamRequest): Promise<Team> {
+  /**
+   * Any signed-in user may create a workspace (Personal mode: switch between several, §5). Built-in
+   * modules are installed, a default executor is created, and the rail starts with 流程.
+   */
+  async createWorkspace(user: User, input: z.input<typeof CreateWorkspaceRequest>): Promise<Workspace> {
+    const req = CreateWorkspaceRequest.parse(input);
     const org = await load(this.store.getOrg(user.orgId), "org");
-    const canCreate =
-      user.orgRole === "owner" || user.orgRole === "admin" || (user.orgRole === "member" && org.settings.membersCanCreateTeams === true);
-    if (!canCreate) throw forbidden("org role cannot create teams");
-    const teamId = newId("team");
+    if (org.edition === "team") {
+      const canCreate =
+        user.orgRole === "owner" || user.orgRole === "admin" || (user.orgRole === "member" && org.settings.membersCanCreateTeams !== false);
+      if (!canCreate) throw forbidden("org role cannot create workspaces");
+    }
+    const workspaceId = newId("workspace");
     const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const scope = { kind: "team", id: teamId } as const;
-      await ctx.emit(scope, "team.created", { orgId: user.orgId, name: req.name }, { expectedSeq: 0 });
-      await ctx.emit(scope, "team.member_added", { userId: user.id, role: "owner" });
-      return load(ctx.tx.projections.getTeam(teamId), "team");
+      await publishBuiltins(ctx, user.orgId);
+      const scope = { kind: "workspace", id: workspaceId } as const;
+      await ctx.emit(
+        scope,
+        "workspace.created",
+        { orgId: user.orgId, name: req.name, description: req.description, icon: req.icon, templateRef: null },
+        { expectedSeq: 0 },
+      );
+      await ctx.emit(scope, "workspace.member_added", { userId: user.id, role: "owner" });
+      await provisionWorkspace(ctx, workspaceId);
+      return load(ctx.tx.projections.getWorkspace(workspaceId), "workspace");
     });
     return result;
   }
 
-  async updateTeam(user: User, teamId: string, req: UpdateTeamRequest, opts: WriteOpts = {}): Promise<Team> {
+  /** @deprecated `/teams` alias (one version). */
+  async createTeam(user: User, req: CreateTeamRequest): Promise<Workspace> {
+    return this.createWorkspace(user, { name: req.name });
+  }
+
+  async updateWorkspace(user: User, workspaceId: string, req: UpdateWorkspaceRequest, opts: WriteOpts = {}): Promise<Workspace> {
     const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_team");
-      checkIfMatch(team, opts);
-      const scope = { kind: "team", id: team.id } as const;
+      const { workspace } = await requireWorkspace(ctx.tx.projections, user, workspaceId, "manage_workspace");
+      checkIfMatch(workspace, opts);
+      const scope = { kind: "workspace", id: workspace.id } as const;
       let expectedSeq = opts.expectedSeq;
-      if (req.name !== undefined && req.name !== team.name) {
-        await ctx.emit(scope, "team.renamed", { name: req.name }, { expectedSeq });
+      const changes: { name?: string; description?: string; icon?: string | null } = {};
+      if (req.name !== undefined && req.name !== workspace.name) changes.name = req.name;
+      if (req.description !== undefined && req.description !== workspace.description) changes.description = req.description;
+      if (req.icon !== undefined && req.icon !== workspace.icon) changes.icon = req.icon;
+      if (Object.keys(changes).length) {
+        await ctx.emit(scope, "workspace.updated", changes, { expectedSeq });
         expectedSeq = undefined;
       }
       if (req.settings !== undefined) {
-        await ctx.emit(scope, "team.settings_changed", { settings: req.settings }, { expectedSeq });
+        await ctx.emit(scope, "workspace.settings_changed", { settings: req.settings }, { expectedSeq });
       }
-      return load(ctx.tx.projections.getTeam(team.id), "team");
+      return load(ctx.tx.projections.getWorkspace(workspace.id), "workspace");
     });
     return result;
   }
 
-  async addMember(user: User, teamId: string, req: { userId?: string; email?: string; role: TeamRole }): Promise<Team> {
+  /** @deprecated `/teams` alias. */
+  async updateTeam(user: User, teamId: string, req: UpdateTeamRequest, opts: WriteOpts = {}): Promise<Workspace> {
+    return this.updateWorkspace(user, teamId, req, opts);
+  }
+
+  /** Archive (read-only, hidden from the switcher) or reopen. Refused while a run is executing. */
+  async setWorkspaceArchived(user: User, workspaceId: string, archived: boolean, opts: WriteOpts = {}): Promise<Workspace> {
     const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_members");
+      const store = ctx.tx.projections;
+      const { workspace, role } = await requireWorkspace(store, user, workspaceId, "read");
+      if (role !== "owner") throw forbidden("only an owner can archive or reopen a workspace");
+      checkIfMatch(workspace, opts);
+      if ((workspace.status === "archived") === archived) return workspace;
+      if (archived) {
+        const active = (await store.listRunsByStatus(["pending", "running", "waiting_decision"])).filter((r) => r.projectId);
+        for (const r of active) {
+          const p = await store.getProject(r.projectId);
+          if (p?.workspaceId === workspace.id) throw new AppError("validation_failed", "a run is still executing in this workspace", { runId: r.id });
+        }
+      }
+      await ctx.emit({ kind: "workspace", id: workspace.id }, archived ? "workspace.archived" : "workspace.reopened", {}, { expectedSeq: opts.expectedSeq });
+      return load(store.getWorkspace(workspace.id), "workspace");
+    });
+    return result;
+  }
+
+  async addMember(user: User, workspaceId: string, req: { userId?: string; email?: string; role: WorkspaceRole }): Promise<Workspace> {
+    const { result } = await this.core.execute(userActor(user), async (ctx) => {
+      const { workspace } = await requireWorkspace(ctx.tx.projections, user, workspaceId, "manage_members");
       const target = req.userId
         ? await ctx.tx.projections.getUser(req.userId)
         : req.email
           ? await ctx.tx.projections.getUserByEmail(req.email)
           : null;
-      if (!target || target.orgId !== team.orgId) throw notFound("user");
-      if (team.members.some((m) => m.userId === target.id)) throw conflict("user is already a member");
-      await ctx.emit({ kind: "team", id: team.id }, "team.member_added", { userId: target.id, role: req.role });
-      return load(ctx.tx.projections.getTeam(team.id), "team");
+      if (!target || target.orgId !== workspace.orgId) throw notFound("user");
+      if (workspace.members.some((m) => m.userId === target.id)) throw conflict("user is already a member");
+      await ctx.emit({ kind: "workspace", id: workspace.id }, "workspace.member_added", { userId: target.id, role: req.role });
+      return load(ctx.tx.projections.getWorkspace(workspace.id), "workspace");
     });
     return result;
   }
 
-  async changeMemberRole(user: User, teamId: string, memberId: string, role: TeamRole): Promise<Team> {
+  async changeMemberRole(user: User, workspaceId: string, memberId: string, role: WorkspaceRole): Promise<Workspace> {
     const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_members");
-      const member = team.members.find((m) => m.userId === memberId);
+      const { workspace } = await requireWorkspace(ctx.tx.projections, user, workspaceId, "manage_members");
+      const member = workspace.members.find((m) => m.userId === memberId);
       if (!member) throw notFound("member");
-      if (member.role === role) return team;
-      if (member.role === "owner" && team.members.filter((m) => m.role === "owner").length === 1) {
+      if (member.role === role) return workspace;
+      if (member.role === "owner" && workspace.members.filter((m) => m.role === "owner").length === 1) {
         throw new AppError("validation_failed", "cannot demote the last owner");
       }
-      await ctx.emit({ kind: "team", id: team.id }, "team.member_role_changed", { userId: member.userId, from: member.role, to: role });
-      return load(ctx.tx.projections.getTeam(team.id), "team");
+      await ctx.emit({ kind: "workspace", id: workspace.id }, "workspace.member_role_changed", { userId: member.userId, from: member.role, to: role });
+      return load(ctx.tx.projections.getWorkspace(workspace.id), "workspace");
     });
     return result;
   }
 
-  async removeMember(user: User, teamId: string, memberId: string): Promise<Team> {
+  async removeMember(user: User, workspaceId: string, memberId: string): Promise<Workspace> {
     const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_members");
-      const member = team.members.find((m) => m.userId === memberId);
+      const { workspace } = await requireWorkspace(ctx.tx.projections, user, workspaceId, "manage_members");
+      const member = workspace.members.find((m) => m.userId === memberId);
       if (!member) throw notFound("member");
-      if (member.role === "owner" && team.members.filter((m) => m.role === "owner").length === 1) {
+      if (member.role === "owner" && workspace.members.filter((m) => m.role === "owner").length === 1) {
         throw new AppError("validation_failed", "cannot remove the last owner");
       }
-      await ctx.emit({ kind: "team", id: team.id }, "team.member_removed", { userId: member.userId });
-      return load(ctx.tx.projections.getTeam(team.id), "team");
+      await ctx.emit({ kind: "workspace", id: workspace.id }, "workspace.member_removed", { userId: member.userId });
+      return load(ctx.tx.projections.getWorkspace(workspace.id), "workspace");
     });
     return result;
   }
 
   /* ---------------- projects ---------------- */
 
-  /** Writes `project.created` in the project scope and `team.project_listed` in the team scope. */
-  async createProject(user: User, teamId: string, input: z.input<typeof CreateProjectRequest>): Promise<Project> {
+  /** Writes `project.created` in the project scope and `workspace.project_listed` in the workspace scope. */
+  async createProject(user: User, workspaceId: string, input: z.input<typeof CreateProjectRequest>): Promise<Project> {
     const req = CreateProjectRequest.parse(input);
     const projectId = newId("project");
     const { result } = await this.core.execute(userActor(user), async (ctx) => {
-      const { team } = await requireTeam(ctx.tx.projections, user, teamId, "manage_project");
+      const { workspace } = await requireWorkspace(ctx.tx.projections, user, workspaceId, "manage_project");
       const scope = { kind: "project", id: projectId } as const;
-      await ctx.emit(scope, "project.created", { teamId: team.id, name: req.name, goal: req.goal }, { expectedSeq: 0 });
-      if (req.workspace) await ctx.emit(scope, "project.workspace_bound", { workspace: req.workspace });
-      await ctx.emit({ kind: "team", id: team.id }, "team.project_listed", { projectId, name: req.name });
+      await ctx.emit(scope, "project.created", { workspaceId: workspace.id, name: req.name, goal: req.goal }, { expectedSeq: 0 });
+      const wanted = req.workdir ?? req.workspace;
+      if (wanted) {
+        const workdir = await validateWorkdir(ctx.tx.projections, workspace.id, wanted);
+        await ctx.emit(scope, "project.workdir_bound", { workdir });
+      }
+      await ctx.emit({ kind: "workspace", id: workspace.id }, "workspace.project_listed", { projectId, name: req.name });
       return load(ctx.tx.projections.getProject(projectId), "project");
     });
     return result;
@@ -261,12 +322,13 @@ export class Services {
     return r;
   }
 
-  private async validateAssignee(ctx: CommandContext, teamId: string, assignee: Assignee) {
+  private async validateAssignee(ctx: CommandContext, workspaceId: string, assignee: Assignee) {
     if (assignee.kind === "user") {
-      const role = await ctx.tx.projections.getMemberRole(teamId, assignee.id);
-      if (!role) throw new AppError("validation_failed", "assignee is not a member of the team", { assignee });
-    } else if (!/^wkr_[0-9A-HJKMNP-TV-Z]{26}$/.test(assignee.id)) {
-      throw new AppError("validation_failed", "invalid worker id", { assignee });
+      const role = await ctx.tx.projections.getMemberRole(workspaceId, assignee.id);
+      if (!role) throw new AppError("validation_failed", "assignee is not a member of the workspace", { assignee });
+    } else {
+      const w = await ctx.tx.projections.getWorker(assignee.id);
+      if (!w || w.workspaceId !== workspaceId || w.status === "retired") throw new AppError("validation_failed", "worker not found in this workspace", { assignee });
     }
   }
 
@@ -282,13 +344,16 @@ export class Services {
           throw new AppError("validation_failed", "parent task not found in this project", { parentId: req.parentId });
         }
       }
-      if (req.assignee) await this.validateAssignee(ctx, project.teamId, req.assignee);
+      if (req.assignee) await this.validateAssignee(ctx, project.workspaceId, req.assignee);
+      const blockedBy = await validateBlockers(store, project.id, taskId, req.blockedBy);
       const number = (await store.maxTaskNumber(project.id)) + 1;
       const rank = rankBetween(await store.maxRank(project.id, req.status), null);
       const acceptanceCriteria: AcceptanceCriterion[] = req.acceptanceCriteria.map((c, i) => ({
         id: `ac${i + 1}`,
         text: c.text,
         met: false,
+        level: c.level ?? "manual",
+        evidence: null,
       }));
       const scope = { kind: "project", id: project.id } as const;
       await ctx.emit(
@@ -304,6 +369,7 @@ export class Services {
           parentId: req.parentId,
           labels: req.labels,
           rank,
+          ...(blockedBy.length ? { blockedBy } : {}),
         },
         { expectedSeq: opts.expectedSeq, correlationId: taskId },
       );
@@ -329,6 +395,9 @@ export class Services {
       if (req.rank !== undefined && req.rank !== task.rank) {
         checkRank(req.rank);
         changes.rank = req.rank;
+      }
+      if (req.blockedBy !== undefined && JSON.stringify(req.blockedBy) !== JSON.stringify(task.blockedBy)) {
+        changes.blockedBy = await validateBlockers(ctx.tx.projections, task.projectId, task.id, req.blockedBy);
       }
       if (Object.keys(changes).length === 0) return task;
       await ctx.emit(
@@ -373,6 +442,7 @@ export class Services {
         { expectedSeq: opts.expectedSeq, correlationId: task.id },
       );
       if (rank !== task.rank) await ctx.emit(scope, "task.updated", { taskId: task.id, rank }, { correlationId: task.id });
+      if (req.to === "done") await releaseBlockers(ctx, task.projectId, { kind: "task", id: task.id });
       return load(ctx.tx.projections.getTask(task.id), "task");
     });
     return result;
@@ -381,7 +451,7 @@ export class Services {
   async assignTask(caller: Caller, taskId: string, assignee: Assignee, opts: WriteOpts = {}): Promise<Task> {
     const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
       const { task, project } = await this.writableTask(ctx, caller, taskId, opts);
-      await this.validateAssignee(ctx, project.teamId, assignee);
+      await this.validateAssignee(ctx, project.workspaceId, assignee);
       if (task.assignee && task.assignee.kind === assignee.kind && task.assignee.id === assignee.id) return task;
       await ctx.emit(
         { kind: "project", id: task.projectId },

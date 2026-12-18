@@ -6,11 +6,18 @@ import { z } from "zod";
 import { actorOf, isRunPrincipal, requireProjectFor, requireTaskFor, type Caller } from "../core/access.js";
 import type { AgentServices } from "../core/agent-services.js";
 import type { Services } from "../core/services.js";
+import { buildCoreView, type CoreServices } from "../core/core-services.js";
+import type { DispatchServices } from "../core/dispatch-services.js";
+import type { ModuleServices } from "../modules/module-services.js";
+import { pack, scaffold } from "@pactui/runner/module-kit";
 import { AppError, notFound } from "../errors.js";
 
 export interface McpDeps {
   services: Services;
   agents: AgentServices;
+  coreServices: CoreServices;
+  modules: ModuleServices;
+  dispatches: DispatchServices;
   log: FastifyBaseLogger;
   version: string;
 }
@@ -26,8 +33,8 @@ const projectIdArg = z.string().optional().describe("Project id (prj_…). Requi
  * Write tools go through the services, so their events carry the caller's actor
  * (kind agent + runId for run tokens, F-21 AC-3).
  */
-export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
-  const server = new McpServer({ name: "pactui", version: deps.version }, { capabilities: { logging: {} } });
+export async function buildMcpServer(caller: Caller, deps: McpDeps): Promise<McpServer> {
+  const server = new McpServer({ name: "pactui", version: deps.version }, { capabilities: { logging: {}, tools: { listChanged: true } } });
   const store = deps.services.core.storage.projections;
   const runId = isRunPrincipal(caller) ? caller.runId : null;
 
@@ -40,8 +47,14 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
     return projectId;
   };
 
-  const tool = <S extends z.ZodRawShape>(name: McpToolName, description: string, shape: S, handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>) => {
-    const effect = MCP_TOOLS[name].effect as ToolEffect;
+  const tool = <S extends z.ZodRawShape>(
+    name: McpToolName | string,
+    description: string,
+    shape: S,
+    handler: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>,
+    effectOverride?: ToolEffect,
+  ) => {
+    const effect = effectOverride ?? (MCP_TOOLS[name as McpToolName].effect as ToolEffect);
     server.registerTool(
       name,
       {
@@ -72,12 +85,18 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
     const taskId = a.taskId ?? run?.taskId ?? null;
     let task: Task | null = null;
     if (taskId) task = (await requireTaskFor(store, caller, taskId, "read")).task;
+    const workspace = (await store.getWorkspace(project.workspaceId))!;
+    const worker = run?.workerId ? await store.getWorker(run.workerId) : null;
     return {
-      project: { id: project.id, name: project.name, goal: project.goal, status: project.status, workspace: project.workspace },
+      workspace: { id: workspace.id, name: workspace.name },
+      core: await buildCoreView(store, deps.agents, workspace.id),
+      project: { id: project.id, name: project.name, goal: project.goal, status: project.status, workdir: project.workdir },
+      modules: project.modules,
+      workdir: project.workdir,
       task,
       run: run ? { id: run.id, title: run.title, origin: run.origin, harness: run.harness } : null,
-      worker: null,
-      responsibility: null,
+      worker: worker ? { id: worker.id, name: worker.name, isDefault: worker.isDefault } : null,
+      responsibility: worker?.responsibility || null,
       memories: [],
     };
   });
@@ -132,6 +151,10 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
       status: TaskStatus.optional(),
       note: z.string().optional(),
       criterionMet: z.string().optional().describe("acceptance criterion id, e.g. ac1"),
+      blockedBy: z
+        .array(z.object({ kind: z.enum(["task", "decision"]), id: z.string() }))
+        .optional()
+        .describe("replace what the task waits on; a blocked task resumes when all are resolved"),
     },
     async (a) => {
       const { task } = await requireTaskFor(store, caller, a.taskId, "write_task");
@@ -141,6 +164,7 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
           ctx.emit({ kind: "project", id: task.projectId }, "task.criterion_met", { taskId: task.id, criterionId: a.criterionMet! }, { correlationId: task.id }),
         );
       }
+      if (a.blockedBy) await deps.services.updateTask(caller, task.id, { blockedBy: a.blockedBy });
       if (a.status && a.status !== task.status) {
         await deps.services.transitionTask(caller, task.id, { to: a.status, ...(a.note ? { reason: a.note } : {}) });
       }
@@ -158,6 +182,7 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
       kind: z.enum(["choice", "approval", "input"]),
       options: z.array(z.object({ id: z.string().optional(), label: z.string(), description: z.string().optional() })).optional(),
       taskId: z.string().optional(),
+      timeoutSeconds: z.number().int().positive().optional().describe("expire the decision after this many seconds (default: never)"),
     },
     async (a) => {
       const projectId = projectFor(a.projectId);
@@ -166,6 +191,7 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
         kind: a.kind,
         ...(a.options ? { options: a.options } : {}),
         ...(a.taskId ? { taskId: a.taskId } : {}),
+        ...(a.timeoutSeconds ? { timeoutSeconds: a.timeoutSeconds } : {}),
       });
       return { decisionId: d.id };
     },
@@ -192,6 +218,115 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
     },
   );
 
+  /* ----- workers, dispatches, records (spec/09 §8.5) ----- */
+
+  const workspaceOfProject = async (projectId: string) => {
+    const { project } = await requireProjectFor(store, caller, projectId, "read");
+    return project.workspaceId;
+  };
+
+  tool("pactui_list_workers", "List the workspace's workers (the core executors) with their status and queue length.", { projectId: projectIdArg }, async (a) => {
+    const projectId = projectFor(a.projectId);
+    const workspaceId = await workspaceOfProject(projectId);
+    const workers = await store.listWorkers(workspaceId, { projectId });
+    return Promise.all(
+      workers
+        .filter((w) => w.status !== "retired")
+        .map(async (w) => ({ id: w.id, name: w.name, responsibility: w.responsibility, isDefault: w.isDefault, status: w.status, queued: (await store.listQueue(w.id)).length })),
+    );
+  });
+
+  tool(
+    "pactui_dispatch",
+    "Hand work to a worker: it joins that worker's queue (the default executor when workerId is omitted) and starts as a new run when its turn comes.",
+    {
+      projectId: projectIdArg,
+      prompt: z.string().min(1),
+      workerId: z.string().optional(),
+      taskId: z.string().optional(),
+      notBefore: z.string().optional().describe("ISO 8601 UTC; do not start before this time"),
+    },
+    async (a) => {
+      const projectId = projectFor(a.projectId);
+      const workspaceId = await workspaceOfProject(projectId);
+      return deps.dispatches.createDispatch(caller, workspaceId, {
+        projectId: projectId as never,
+        input: [{ type: "text", text: a.prompt }],
+        ...(a.workerId ? { workerId: a.workerId as never } : {}),
+        ...(a.taskId ? { taskId: a.taskId as never } : {}),
+        ...(a.notBefore ? { notBefore: a.notBefore } : {}),
+      });
+    },
+  );
+
+  tool("pactui_get_dispatch", "Get a dispatch: status, queue position and its run.", { dispatchId: z.string() }, async (a) => deps.dispatches.getDispatch(caller, a.dispatchId));
+
+  tool(
+    "pactui_list_records",
+    "List records of a module collection in this project (the module must be attached).",
+    { projectId: projectIdArg, collectionId: z.string().describe("<moduleId>:<name>, e.g. pactui.sop:task_state"), sinceSeq: z.number().int().optional() },
+    async (a) => {
+      const projectId = projectFor(a.projectId);
+      const moduleId = a.collectionId.split(":")[0]!;
+      const att = await store.getAttachment(projectId, moduleId);
+      if (att?.status !== "attached") throw new AppError("module_not_attached", "the module is not attached to this project");
+      return (await deps.modules.records(caller, a.collectionId, { scopeId: projectId, sinceSeq: a.sinceSeq }, { limit: 200 })).items;
+    },
+  );
+
+  /* ----- module development (spec/09 §6.3, D-0025 §2) ----- */
+
+  const filesArg = z.record(z.string(), z.string()).describe('package files by path; must include "pactui.module.json"');
+
+  tool("pactui_module_scaffold", "Skeleton files of a new module (manifest with one collection and one action).", { id: z.string(), name: z.string() }, async (a) => {
+    const author = { kind: "agent" as const, name: actorOf(caller).id, ...(runId ? { runId: runId as never } : {}) };
+    return { files: scaffold(a.id, a.name, author) };
+  });
+
+  tool("pactui_module_check", "Validate a module: manifest schema, declared reads (sensitive fields are refused), unique names.", { files: filesArg }, async (a) => {
+    const r = pack(a.files);
+    return { ok: r.issues.length === 0 && !!r.manifest, issues: r.issues, capabilities: r.manifest?.capabilities ?? [], reads: r.manifest?.reads ?? [] };
+  });
+
+  tool("pactui_module_pack", "Check and pack a module into <id>-<version>.zip; returns the SHA-256 and the package as base64.", { files: filesArg }, async (a) => {
+    const r = pack(a.files);
+    if (!r.bytes) return { ok: false, issues: r.issues };
+    return { ok: true, filename: r.filename, sha256: r.sha256, size: r.size, packageBase64: r.bytes.toString("base64") };
+  });
+
+  tool(
+    "pactui_module_publish",
+    "Publish a packed module to the org catalogue. Opens an approval decision; the module is listed only after a person approves.",
+    { projectId: projectIdArg, packageBase64: z.string().min(1) },
+    async (a) => deps.modules.requestAgentPublish(caller, projectFor(a.projectId), Buffer.from(a.packageBase64, "base64")),
+  );
+
+  /* ----- actions of attached modules (spec/09 §6.6): `<moduleId>.<action>` ----- */
+
+  const toolProject = isRunPrincipal(caller) ? caller.projectId : null;
+  if (toolProject) {
+    for (const { actionId, action } of await deps.modules.agentActions(toolProject)) {
+      server.registerTool(
+        actionId,
+        {
+          description: action.description ?? actionId,
+          inputSchema: shapeOf(action.inputSchema),
+          annotations: { readOnlyHint: action.effect === "read", openWorldHint: action.effect === "external" },
+          _meta: { effect: action.effect === "write_internal" ? "write" : action.effect, inputSchema: action.inputSchema },
+        },
+        (async (args: Record<string, unknown>) => {
+          try {
+            return ok(await deps.modules.invoke(caller, actionId, { kind: "project", id: toolProject }, args, "agent"));
+          } catch (err) {
+            if (err instanceof AppError) return fail(`${err.code}: ${err.message}`);
+            deps.log.error({ err, tool: actionId }, "mcp module action failed");
+            return fail("internal: tool failed");
+          }
+        }) as never,
+      );
+    }
+  }
+
   /* ----- resources (spec/04 §3.2) ----- */
 
   server.registerResource(
@@ -214,6 +349,18 @@ export function buildMcpServer(caller: Caller, deps: McpDeps): McpServer {
   );
 
   return server;
+}
+
+/** Top-level properties of a JSON schema as a zod raw shape (values are validated by the action itself). */
+function shapeOf(schema: Record<string, unknown>): z.ZodRawShape {
+  const props = (schema.properties as Record<string, { description?: string }> | undefined) ?? {};
+  const required = new Set((schema.required as string[] | undefined) ?? []);
+  const shape: Record<string, z.ZodType> = {};
+  for (const [k, v] of Object.entries(props)) {
+    const base = z.any().describe(v.description ?? JSON.stringify(v));
+    shape[k] = required.has(k) ? base : base.optional();
+  }
+  return shape;
 }
 
 async function postMessage(

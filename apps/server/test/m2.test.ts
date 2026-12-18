@@ -103,6 +103,10 @@ describe("agent sources (F-18)", () => {
     const outsider = await addUser(s, fx, "o@example.test", null);
     expect((await api(s, outsider.token).get(`/teams/${fx.team.id}/agent-sources`)).status).toBe(404);
     expect((await api(s, member.token).delete(`/agent-sources/${res.body.id}`)).status).toBe(403);
+    // M2.5: the default executor picked up this first source, so it is in use until rebound.
+    expect((await owner().delete(`/agent-sources/${res.body.id}`)).body.error.code).toBe("in_use");
+    const def = (await owner().get(`/workspaces/${fx.team.id}`)).body.core.defaultWorkerId;
+    await owner().post(`/workers/${def}/rebind`, { agentSourceId: null });
     expect((await owner().delete(`/agent-sources/${res.body.id}`)).status).toBe(204);
     expect((await owner().get(`/teams/${fx.team.id}/agent-sources`)).body.items).toHaveLength(0);
   });
@@ -156,7 +160,7 @@ describe("runner pairing and hub (F-22)", () => {
     expect(outside.status).toBe(422);
     const bound = await owner().put(`/projects/${fx.project.id}/workspace`, { environmentId: envs[0].id, rootPath: path.join(root, "proj"), mode: "directory" });
     expect(bound.status).toBe(200);
-    expect(bound.body.workspace).toMatchObject({ environmentId: envs[0].id, mode: "directory" });
+    expect(bound.body.workdir).toMatchObject({ environmentId: envs[0].id, mode: "directory" });
 
     // Agent source availability follows the runner's capability report.
     await owner().post(`/teams/${fx.team.id}/agent-sources`, { kind: "acp", name: "mock", config: { command: "pactui-mock-agent" } });

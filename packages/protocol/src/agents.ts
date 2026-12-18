@@ -186,8 +186,8 @@ export const OllamaSourceConfig = z.object({
 });
 
 export const AgentSource = z.discriminatedUnion("kind", [
-  z.object({ id: idSchema("agentSource"), teamId: idSchema("team"), kind: z.literal("acp"), name: z.string(), config: AcpSourceConfig, ...Meta }),
-  z.object({ id: idSchema("agentSource"), teamId: idSchema("team"), kind: z.literal("ollama"), name: z.string(), config: OllamaSourceConfig, ...Meta }),
+  z.object({ id: idSchema("agentSource"), workspaceId: idSchema("workspace"), kind: z.literal("acp"), name: z.string(), config: AcpSourceConfig, ...Meta }),
+  z.object({ id: idSchema("agentSource"), workspaceId: idSchema("workspace"), kind: z.literal("ollama"), name: z.string(), config: OllamaSourceConfig, ...Meta }),
 ]);
 export type AgentSource = z.infer<typeof AgentSource>;
 
@@ -211,7 +211,7 @@ export const AGENT_SOURCE_TEMPLATES = [
 export const RunnerStatus = z.enum(["online", "offline", "revoked"]);
 export const Runner = z.object({
   id: idSchema("runner"),
-  teamId: idSchema("team"),
+  workspaceId: idSchema("workspace"),
   kind: z.enum(["host", "remote"]),
   name: z.string(),
   os: z.string().nullable(),
@@ -235,7 +235,7 @@ export type EnvironmentCapabilities = z.infer<typeof EnvironmentCapabilities>;
 
 export const ExecutionEnvironment = z.object({
   id: idSchema("environment"),
-  teamId: idSchema("team"),
+  workspaceId: idSchema("workspace"),
   name: z.string(),
   kind: z.enum(["local", "ssh", "runner"]),
   runnerId: idSchema("runner"),

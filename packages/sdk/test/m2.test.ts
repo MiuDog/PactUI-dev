@@ -65,10 +65,15 @@ describe("M2 client methods", () => {
     expect((await client.environments.list(team.id)).items).toEqual([]);
     await expect(client.environments.get("env_01ARZ3NDEKTSV4RRFFQ69G5FAV")).rejects.toMatchObject({ status: 404 });
     await expect(client.environments.check("env_01ARZ3NDEKTSV4RRFFQ69G5FAV")).rejects.toMatchObject({ status: 404 });
-    await expect(client.projects.bindWorkspace(project.id, { environmentId: "env_01ARZ3NDEKTSV4RRFFQ69G5FAV", rootPath: "/x", mode: "directory", isolation: "project" })).rejects.toMatchObject({
+    await expect(client.projects.bindWorkdir(project.id, { environmentId: "env_01ARZ3NDEKTSV4RRFFQ69G5FAV", rootPath: "/x", mode: "directory", isolation: "project" })).rejects.toMatchObject({
       status: expect.any(Number),
     });
 
+    // The default executor picked up the first source (spec/09 §9.1); rebind it before deleting.
+    await expect(client.agentSources.remove(src.id)).rejects.toMatchObject({ code: "in_use" });
+    const ws = await client.workspaces.get(team.id);
+    const def = await client.workers.get(ws.core.defaultWorkerId!);
+    await client.workers.rebind(def.id, { ...def.binding, agentSourceId: null });
     await client.agentSources.remove(src.id);
     expect((await client.agentSources.list(team.id)).items).toEqual([]);
   });

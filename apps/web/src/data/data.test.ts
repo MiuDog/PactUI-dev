@@ -1,8 +1,8 @@
 import { PactApiError } from "@pactui/sdk";
 import type { PactEvent, Task } from "@pactui/protocol";
 import { describe, expect, it } from "vitest";
-import { createMockClient } from "./mockClient";
-import { SEED_USERS } from "./seed";
+import { createMockClient } from "../test/fake/mockClient";
+import { SEED_USERS } from "../test/fake/seed";
 import { applyTaskEvent, columnTasks, rankAt } from "./taskCache";
 
 async function signedIn() {

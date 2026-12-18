@@ -205,6 +205,42 @@ describe("M2 demo end-to-end", () => {
     await owner().post(`/runs/${run.id}/cancel`);
   }, 60_000);
 
+  it("ACP record/replay: every recorded session/update type becomes the right events (F-19 AC-5)", async () => {
+    const recording = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "acp-recording.json"), "utf8")) as { updates: Record<string, unknown>[] };
+    const sourceId = await createSource({ steps: recording.updates.map((update) => ({ type: "raw", update })) });
+    const run = await startRun(sourceId, null, null);
+    // Passthrough without a task waits for input after the turn; wait for the last message instead.
+    await waitFor(async () => {
+      const tr = (await owner().get(`/runs/${run.id}/transcript`)).body as Transcript;
+      return tr.entries.some((e) => e.kind === "message" && e.role === "agent" && JSON.stringify(e.content).includes("已修好"));
+    }, "replayed turn");
+    const events = (await owner().get(`/events?scope=project:${fx.project.id}&limit=500`)).body.items as { type: string; payload: Record<string, any> }[];
+    const mine = events.filter((e) => e.payload.runId === run.id);
+    const count = (t: string) => mine.filter((e) => e.type === t).length;
+    expect(count("tool_call.started")).toBe(3);
+    expect(count("tool_call.completed")).toBe(3);
+    expect(count("plan.updated")).toBe(2);
+    expect(mine.filter((e) => e.type === "message.posted" && e.payload.kind === "thought")).toHaveLength(1);
+    const agentText = mine
+      .filter((e) => e.type === "message.posted" && e.payload.role === "agent" && e.payload.kind === "message")
+      .map((e) => e.payload.content.map((b: { text?: string }) => b.text ?? "").join(""));
+    expect(agentText).toEqual(["我先讀檔，再修改。", "已修好 sum.ts。"]);
+    // No event for user_message_chunk / available_commands_update / current_mode_update.
+    expect(mine.some((e) => JSON.stringify(e.payload).includes("請修好測試"))).toBe(false);
+    const tr = (await owner().get(`/runs/${run.id}/transcript`)).body as Transcript;
+    const calls = tr.entries.filter((e) => e.kind === "tool_call");
+    expect(calls.map((c) => (c.kind === "tool_call" ? [c.toolCallId, c.toolKind, c.status] : []))).toEqual([
+      ["rec-1", "read", "completed"],
+      ["rec-2", "edit", "completed"],
+      ["rec-3", "execute", "failed"],
+    ]);
+    const edit = calls.find((c) => c.kind === "tool_call" && c.toolCallId === "rec-2");
+    expect(edit && edit.kind === "tool_call" ? edit.diffs : []).toEqual([{ path: "sum.ts", oldText: "return a - b;", newText: "return a + b;" }]);
+    const read = calls.find((c) => c.kind === "tool_call" && c.toolCallId === "rec-1");
+    expect(read && read.kind === "tool_call" ? read.locations : []).toEqual([{ path: "sum.test.ts", line: 3 }]);
+    await owner().post(`/runs/${run.id}/cancel`);
+  }, 60_000);
+
   it("cancel: session/cancel ends the run as cancelled", async () => {
     const script = { steps: [{ type: "message", text: "開始" }, { type: "delay", ms: 30_000 }, { type: "message", text: "不應出現" }] };
     const run = await startRun(await createSource(script), null);

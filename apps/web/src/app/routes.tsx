@@ -6,7 +6,8 @@ import type { RouteObject } from "react-router";
 import { SetupPage, LoginPage } from "../features/auth/AuthPages";
 import { registerBuiltins } from "../registry/builtins";
 import { getBuiltins } from "../registry/registry";
-import { InterfaceGate } from "../workspace/InterfaceGate";
+import { InterfaceGate, ModuleGate } from "../workspace/InterfaceGate";
+import { ModuleBoardPage } from "../features/modules/ModuleBoardPage";
 import { useLink } from "./links";
 import { RequireSession } from "./session";
 
@@ -45,6 +46,8 @@ export function buildRoutes(): RouteObject[] {
             </InterfaceGate>
           ),
         })),
+        // Uploaded modules' interfaces (no front-end of their own in this version).
+        { path: "/m/:moduleId", element: <ModuleGate><ModuleBoardPage /></ModuleGate> },
         { path: "*", element: <NotFound /> },
       ],
     },

@@ -50,7 +50,7 @@ class RunnerConn {
   readonly processes = new Map<string, ProcessHandlers>();
   constructor(
     readonly runnerId: `rnr_${string}`,
-    readonly teamId: `team_${string}`,
+    readonly workspaceId: `team_${string}`,
     readonly socket: WebSocket,
   ) {}
   send(msg: unknown) {
@@ -101,7 +101,7 @@ export class RunnerHub {
     return () => this.onlineListeners.delete(fn);
   }
 
-  attach(socket: WebSocket, runnerId: string, teamId: string) {
+  attach(socket: WebSocket, runnerId: string, workspaceId: string) {
     const prev = this.conns.get(runnerId);
     if (prev) {
       // A newer connection for the same runner wins.
@@ -109,7 +109,7 @@ export class RunnerHub {
       this.dropConnection(prev, "replaced");
       prev.socket.close(4000, "replaced by a newer connection");
     }
-    const conn = new RunnerConn(runnerId as `rnr_${string}`, teamId as `team_${string}`, socket);
+    const conn = new RunnerConn(runnerId as `rnr_${string}`, workspaceId as `team_${string}`, socket);
     this.conns.set(runnerId, conn);
     socket.on("message", (raw) => {
       conn.lastSeen = Date.now();
@@ -228,7 +228,7 @@ export class RunnerHub {
     for (const p of procs) p.onExit(null, "runner_offline");
     if (this.closed) return;
     void this.emit(conn, (ctx) =>
-      ctx.emit({ kind: "team", id: conn.teamId }, "runner.disconnected", { runnerId: conn.runnerId, reason }),
+      ctx.emit({ kind: "workspace", id: conn.workspaceId }, "runner.disconnected", { runnerId: conn.runnerId, reason }),
     );
   }
 
@@ -282,7 +282,7 @@ export class RunnerHub {
       conn.socket.close(4426, `runner protocol v${hello.protocolVersion} not supported (server speaks v${RUNNER_PROTOCOL_VERSION})`);
       return;
     }
-    const teamScope = { kind: "team", id: conn.teamId } as const;
+    const teamScope = { kind: "workspace", id: conn.workspaceId } as const;
     await this.emit(conn, async (ctx) => {
       await ctx.emit(teamScope, "runner.connected", {
         runnerId: conn.runnerId,

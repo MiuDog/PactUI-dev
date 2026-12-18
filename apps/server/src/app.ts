@@ -9,11 +9,17 @@ import { authenticate, hashToken } from "./auth/auth.js";
 import type { ServerConfig } from "./config.js";
 import { AgentServices } from "./core/agent-services.js";
 import { Core } from "./core/core.js";
+import { backfillWorkspaces } from "./core/provision.js";
 import { Services } from "./core/services.js";
 import { AppError } from "./errors.js";
 import { HarnessEngine } from "./harness/engine.js";
 import { registerAgentRoutes } from "./http/agent-routes.js";
 import { registerRoutes } from "./http/routes.js";
+import { registerWorkspaceRoutes } from "./http/workspace-routes.js";
+import { CoreServices } from "./core/core-services.js";
+import { ModuleServices } from "./modules/module-services.js";
+import { DispatchServices } from "./core/dispatch-services.js";
+import { WorkspaceTransfer } from "./core/transfer.js";
 import { registerMcpRoute } from "./mcp/route.js";
 import { RunnerHub } from "./runners/hub.js";
 import { SqliteStorage } from "./storage/sqlite.js";
@@ -28,6 +34,9 @@ export interface PactServer {
   hub: RealtimeHub;
   runners: RunnerHub;
   agents: AgentServices;
+  coreServices: CoreServices;
+  modules: ModuleServices;
+  dispatches: DispatchServices;
   engine: HarnessEngine;
 }
 
@@ -63,6 +72,9 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
     ...(config.runnerOfflineAfterMs ? { offlineAfterMs: config.runnerOfflineAfterMs } : {}),
   });
   const agents = new AgentServices(core, runners);
+  agents.startExpirySweep();
+  const coreServices = new CoreServices(core, agents);
+  const modules = new ModuleServices(core, agents, config.dataDir === ":memory:" ? null : path.join(config.dataDir, "modules"));
   const engine = new HarnessEngine(core, services, runners, app.log, {
     publicUrl: () => {
       if (config.publicUrl) return config.publicUrl;
@@ -74,7 +86,18 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
     cancelGraceMs: config.cancelGraceMs,
     version: config.version,
   });
+  // M2.5 migration (spec/09 §7.14, §9.1): rebuild dropped projections from the untouched event log,
+  // then give every workspace its built-in modules, default executor and rail.
+  if (storage.needsRebuild) {
+    const n = await core.rebuildProjections();
+    app.log.info({ events: n }, "projections rebuilt after schema migration");
+  }
+  const provisioned = await backfillWorkspaces(core);
+  if (provisioned) app.log.info({ workspaces: provisioned }, "workspaces provisioned");
   await engine.init();
+  const dispatches = new DispatchServices(core, engine, app.log);
+  modules.dispatches = dispatches;
+  await dispatches.init();
 
   app.decorateRequest("principal", null);
   app.decorateRequest("idempotency", null);
@@ -174,6 +197,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
 
       registerRoutes(api, services, config);
       registerAgentRoutes(api, agents, engine);
+      registerWorkspaceRoutes(api, coreServices, modules, dispatches, new WorkspaceTransfer(core, modules));
     },
     { prefix: API_BASE },
   );
@@ -232,15 +256,15 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
         },
       },
       (socket, req) => {
-        const cred = (req as unknown as { runnerCred: { runnerId: string; teamId: string } }).runnerCred;
-        runners.attach(socket, cred.runnerId, cred.teamId);
+        const cred = (req as unknown as { runnerCred: { runnerId: string; workspaceId: string } }).runnerCred;
+        runners.attach(socket, cred.runnerId, cred.workspaceId);
       },
     );
   });
 
   /* ---------- MCP server (spec/04 §3) ---------- */
 
-  registerMcpRoute(app, storage, { services, agents, log: app.log, version: config.version }, async () => {
+  registerMcpRoute(app, storage, { services, agents, coreServices, modules, dispatches, log: app.log, version: config.version }, async () => {
     if (!setUp) setUp = await services.isSetUp();
     return setUp;
   });
@@ -262,11 +286,14 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
   });
 
   app.addHook("onClose", async () => {
+    dispatches.close();
+    modules.close();
     engine.close();
+    agents.stop();
     runners.close();
     hub.close();
     await storage.close();
   });
 
-  return { app, core, services, storage, hub, runners, agents, engine };
+  return { app, core, services, storage, hub, runners, agents, coreServices, modules, dispatches, engine };
 }

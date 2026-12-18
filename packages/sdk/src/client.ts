@@ -94,6 +94,111 @@ export function createPactClient(options: PactClientOptions): PactClient {
     logout: () => request("POST", "/auth/logout"),
     me: () => request("GET", "/me"),
 
+    tokens: {
+      create: (req) => request("POST", "/tokens", { body: req }),
+      list: () => request("GET", "/tokens"),
+      revoke: (tokenId) => request("DELETE", `/tokens/${enc(tokenId)}`),
+    },
+
+    workspaces: {
+      list: (q = {}) => request("GET", "/workspaces", { query: { status: q.status?.join(",") } }),
+      create: (req) => request("POST", "/workspaces", { body: req }),
+      get: (id) => request("GET", `/workspaces/${enc(id)}`),
+      update: (id, req, opts) => request("PATCH", `/workspaces/${enc(id)}`, { body: req, ifMatch: opts?.ifMatch }),
+      archive: (id) => request("POST", `/workspaces/${enc(id)}/archive`),
+      reopen: (id) => request("POST", `/workspaces/${enc(id)}/reopen`),
+      addMember: (id, req) => request("POST", `/workspaces/${enc(id)}/members`, { body: req }),
+      changeMemberRole: (id, userId, role) => request("PATCH", `/workspaces/${enc(id)}/members/${enc(userId)}`, { body: { role } }),
+      removeMember: (id, userId) => request("DELETE", `/workspaces/${enc(id)}/members/${enc(userId)}`),
+      export: (id) => request("POST", `/workspaces/${enc(id)}/export`),
+      import: (packageBase64) => request("POST", "/workspaces/import", { body: { packageBase64 } }),
+    },
+
+    core: {
+      get: (id) => request("GET", `/workspaces/${enc(id)}/core`),
+      put: (id, req) => request("PUT", `/workspaces/${enc(id)}/core`, { body: req }),
+    },
+
+    context: {
+      get: (id, q = {}) => request("GET", `/workspaces/${enc(id)}/context`, { query: q }),
+    },
+
+    llmEndpoints: {
+      list: (id) => request("GET", `/workspaces/${enc(id)}/llm-endpoints`),
+      create: (id, req) => request("POST", `/workspaces/${enc(id)}/llm-endpoints`, { body: req }),
+      get: (endpointId) => request("GET", `/llm-endpoints/${enc(endpointId)}`),
+      update: (endpointId, req) => request("PATCH", `/llm-endpoints/${enc(endpointId)}`, { body: req }),
+      remove: (endpointId) => request("DELETE", `/llm-endpoints/${enc(endpointId)}`),
+      check: (endpointId) => request("POST", `/llm-endpoints/${enc(endpointId)}/check`),
+    },
+
+    workers: {
+      list: (id, q = {}) => request("GET", `/workspaces/${enc(id)}/workers`, { query: { projectId: q.projectId, status: q.status?.join(",") } }),
+      create: (id, req) => request("POST", `/workspaces/${enc(id)}/workers`, { body: req }),
+      get: (workerId) => request("GET", `/workers/${enc(workerId)}`),
+      update: (workerId, req) => request("PATCH", `/workers/${enc(workerId)}`, { body: req }),
+      rebind: (workerId, binding) => request("POST", `/workers/${enc(workerId)}/rebind`, { body: binding }),
+      pause: (workerId) => request("POST", `/workers/${enc(workerId)}/pause`),
+      resume: (workerId) => request("POST", `/workers/${enc(workerId)}/resume`),
+      retire: (workerId) => request("POST", `/workers/${enc(workerId)}/retire`),
+      queue: (workerId) => request("GET", `/workers/${enc(workerId)}/queue`),
+    },
+
+    dispatches: {
+      list: (id, q = {}) => request("GET", `/workspaces/${enc(id)}/dispatches`, { query: { status: q.status?.join(","), limit: q.limit, cursor: q.cursor } }),
+      listForProject: (projectId, q = {}) =>
+        request("GET", `/projects/${enc(projectId)}/dispatches`, { query: { status: q.status?.join(","), limit: q.limit, cursor: q.cursor } }),
+      create: (id, req) => request("POST", `/workspaces/${enc(id)}/dispatches`, { body: req }),
+      get: (dispatchId) => request("GET", `/dispatches/${enc(dispatchId)}`),
+      update: (dispatchId, req) => request("PATCH", `/dispatches/${enc(dispatchId)}`, { body: req }),
+      cancel: (dispatchId) => request("POST", `/dispatches/${enc(dispatchId)}/cancel`),
+    },
+
+    modules: {
+      publish: (packageBase64) => request("POST", "/modules", { body: { packageBase64 } }),
+      catalogue: (q = {}) => request("GET", "/modules", { query: { origin: q.origin?.join(",") } }),
+      version: (moduleId, version) => request("GET", `/modules/${enc(moduleId)}/versions/${version}`),
+      installed: (id) => request("GET", `/workspaces/${enc(id)}/modules`),
+      install: (id, req) => request("POST", `/workspaces/${enc(id)}/modules`, { body: req }),
+      updateInstallation: (id, moduleId, req) => request("PATCH", `/workspaces/${enc(id)}/modules/${enc(moduleId)}`, { body: req }),
+      uninstall: (id, moduleId) => request("DELETE", `/workspaces/${enc(id)}/modules/${enc(moduleId)}`),
+      attached: (projectId) => request("GET", `/projects/${enc(projectId)}/modules`),
+      attach: (projectId, req) => request("POST", `/projects/${enc(projectId)}/modules`, { body: req }),
+      updateAttachment: (projectId, moduleId, req) => request("PATCH", `/projects/${enc(projectId)}/modules/${enc(moduleId)}`, { body: req }),
+      detach: (projectId, moduleId) => request("DELETE", `/projects/${enc(projectId)}/modules/${enc(moduleId)}`),
+      data: (id, moduleId, source, q = {}) => request("GET", `/workspaces/${enc(id)}/modules/${enc(moduleId)}/data/${enc(source)}`, { query: q }),
+    },
+
+    interfaces: {
+      list: (id) => request("GET", `/workspaces/${enc(id)}/interfaces`),
+      add: (id, req) => request("POST", `/workspaces/${enc(id)}/interfaces`, { body: req }),
+      update: (itemId, req) => request("PATCH", `/workspace-interfaces/${enc(itemId)}`, { body: req }),
+      remove: (itemId) => request("DELETE", `/workspace-interfaces/${enc(itemId)}`),
+    },
+
+    records: {
+      collections: (scope) =>
+        "projectId" in scope
+          ? request("GET", `/projects/${enc(scope.projectId)}/collections`)
+          : request("GET", `/workspaces/${enc(scope.workspaceId)}/collections`),
+      list: (collectionId, q) =>
+        request("GET", `/collections/${enc(collectionId)}/records`, {
+          query: {
+            workspaceId: q.workspaceId,
+            scopeId: q.scopeId,
+            state: q.state,
+            sinceSeq: q.sinceSeq,
+            includeArchived: q.includeArchived ? "true" : undefined,
+            limit: q.limit,
+            cursor: q.cursor,
+          },
+        }),
+    },
+
+    actions: {
+      invoke: (actionId, req) => request("POST", `/actions/${enc(actionId)}/invoke`, { body: req }),
+    },
+
     teams: {
       list: () => request("GET", "/teams"),
       create: (req) => request("POST", "/teams", { body: req }),
@@ -102,13 +207,13 @@ export function createPactClient(options: PactClientOptions): PactClient {
     },
 
     projects: {
-      list: (teamId) => request("GET", `/teams/${enc(teamId)}/projects`),
-      create: (teamId, req) => request("POST", `/teams/${enc(teamId)}/projects`, { body: req }),
+      list: (id) => request("GET", `/workspaces/${enc(id)}/projects`),
+      create: (id, req) => request("POST", `/workspaces/${enc(id)}/projects`, { body: req }),
       get: (projectId) => request("GET", `/projects/${enc(projectId)}`),
       update: (projectId, req) => request("PATCH", `/projects/${enc(projectId)}`, { body: req }),
       archive: (projectId) => request("POST", `/projects/${enc(projectId)}/archive`),
       reopen: (projectId) => request("POST", `/projects/${enc(projectId)}/reopen`),
-      bindWorkspace: (projectId, workspace) => request("PUT", `/projects/${enc(projectId)}/workspace`, { body: workspace }),
+      bindWorkdir: (projectId, workdir) => request("PUT", `/projects/${enc(projectId)}/workdir`, { body: workdir }),
     },
 
     tasks: {
@@ -141,20 +246,20 @@ export function createPactClient(options: PactClientOptions): PactClient {
     },
 
     agentSources: {
-      list: (teamId) => request("GET", `/teams/${enc(teamId)}/agent-sources`),
-      create: (teamId, req) => request("POST", `/teams/${enc(teamId)}/agent-sources`, { body: req }),
+      list: (id) => request("GET", `/workspaces/${enc(id)}/agent-sources`),
+      create: (id, req) => request("POST", `/workspaces/${enc(id)}/agent-sources`, { body: req }),
       remove: (sourceId) => request("DELETE", `/agent-sources/${enc(sourceId)}`),
       check: (sourceId) => request("POST", `/agent-sources/${enc(sourceId)}/check`),
     },
 
     runners: {
-      createPairingCode: (teamId, req = {}) => request("POST", `/teams/${enc(teamId)}/runners/pairing-codes`, { body: req }),
-      list: (teamId) => request("GET", `/teams/${enc(teamId)}/runners`),
+      createPairingCode: (id, req = {}) => request("POST", `/workspaces/${enc(id)}/runners/pairing-codes`, { body: req }),
+      list: (id) => request("GET", `/workspaces/${enc(id)}/runners`),
       revoke: (runnerId) => request("POST", `/runners/${enc(runnerId)}/revoke`),
     },
 
     environments: {
-      list: (teamId) => request("GET", `/teams/${enc(teamId)}/environments`),
+      list: (id) => request("GET", `/workspaces/${enc(id)}/environments`),
       get: (environmentId) => request("GET", `/environments/${enc(environmentId)}`),
       check: (environmentId) => request("POST", `/environments/${enc(environmentId)}/check`),
     },

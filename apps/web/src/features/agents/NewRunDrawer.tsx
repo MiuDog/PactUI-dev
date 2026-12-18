@@ -70,7 +70,7 @@ export function NewRunDrawer({ projectId, open, onOpenChange, taskId = null, ini
 
   const selected = list.find((s) => s.source.id === sourceId);
   const reason = selected ? unavailableReason(selected) : null;
-  const preferredEnv = project.data?.workspace?.environmentId;
+  const preferredEnv = project.data?.workdir?.environmentId;
   const runEnv = selected?.availability.find((a) => a.status === "available" && a.environmentId === preferredEnv) ?? selected?.availability.find((a) => a.status === "available");
   const promptError = touched && !prompt.trim() ? t("auth.required") : undefined;
   const blocked = health !== "online" || !selected || !!reason;

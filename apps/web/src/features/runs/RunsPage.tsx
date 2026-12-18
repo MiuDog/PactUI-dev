@@ -35,7 +35,7 @@ import { useTranscriptRealtime } from "../../data/realtime";
 import { DecisionView } from "../agents/DecisionView";
 import { ACTIVE_RUN, formatDuration, harnessLabel, reasonLabel, useAgentNames, useRelativeTime } from "../agents/labels";
 import { NewRunDrawer } from "../agents/NewRunDrawer";
-import { WorkspaceCard } from "../agents/WorkspaceCard";
+import { WorkdirCard } from "../agents/WorkdirCard";
 import { RunTranscript } from "./RunTranscript";
 
 type Filter = "all" | "active" | "waiting" | "completed" | "failed";
@@ -250,7 +250,7 @@ export function RunsPage() {
     </Inspector>
   ) : (
     <Inspector title={t("overview.details")}>
-      {project.data && <WorkspaceCard project={project.data} readOnly={readOnly} />}
+      {project.data && <WorkdirCard project={project.data} readOnly={readOnly} />}
       {runs.data && (
         <Card title={t("runs.title")}>
           <dl className="web-dl">

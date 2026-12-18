@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { currentTypeName, upcastEvent } from "@pactui/protocol";
 import type {
   AgentSource,
   Decision,
@@ -14,8 +15,18 @@ import type {
   RunStatus,
   Task,
   TaskStatus,
-  Team,
-  TeamRole,
+  Workspace,
+  Collection,
+  Dispatch,
+  DispatchStatus,
+  LlmEndpoint,
+  Module,
+  ModuleAttachment,
+  ModuleInstallation,
+  PactRecord,
+  Worker,
+  WorkspaceInterface,
+  WorkspaceRole,
   TranscriptEntry,
   User,
 } from "@pactui/protocol";
@@ -39,7 +50,7 @@ import type {
 type DB = Database.Database;
 
 /** Ordered schema migrations; index + 1 = PRAGMA user_version after applying. */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE events (
     scope_id       TEXT    NOT NULL,
@@ -134,13 +145,85 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX run_tokens_run ON run_tokens (run_id);
   `,
+  // M2.5 (spec/09 §7.14): teams become workspaces. Projection tables are dropped and rebuilt from the
+  // untouched event log on the next start (SqliteStorage.needsRebuild); credentials keep their rows.
+  `
+  DROP TABLE teams;
+  DROP TABLE team_members;
+  DROP TABLE projects;
+  DROP TABLE runners;
+  DROP TABLE environments;
+  DROP TABLE agent_sources;
+  DELETE FROM orgs; DELETE FROM users; DELETE FROM tasks; DELETE FROM runs; DELETE FROM transcript_entries;
+  DELETE FROM decisions; DELETE FROM tool_allowances;
+
+  CREATE TABLE workspaces (id TEXT PRIMARY KEY, org_id TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL);
+  CREATE TABLE workspace_members (
+    workspace_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, user_id)
+  );
+  CREATE INDEX workspace_members_user ON workspace_members (user_id);
+  CREATE TABLE projects (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL
+  );
+  CREATE INDEX projects_workspace ON projects (workspace_id, id);
+  CREATE TABLE runners (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, data TEXT NOT NULL);
+  CREATE TABLE environments (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, runner_id TEXT NOT NULL, env_key TEXT NOT NULL, data TEXT NOT NULL
+  );
+  CREATE INDEX environments_runner ON environments (runner_id, env_key);
+  CREATE TABLE agent_sources (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, data TEXT NOT NULL);
+
+  CREATE TABLE llm_endpoints (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, data TEXT NOT NULL);
+  CREATE TABLE modules (
+    id TEXT NOT NULL, version INTEGER NOT NULL, origin TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY (id, version)
+  );
+  CREATE TABLE module_installations (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, module_id TEXT NOT NULL, data TEXT NOT NULL,
+    UNIQUE (workspace_id, module_id)
+  );
+  CREATE TABLE module_attachments (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, project_id TEXT NOT NULL, module_id TEXT NOT NULL,
+    status TEXT NOT NULL, data TEXT NOT NULL,
+    UNIQUE (project_id, module_id)
+  );
+  CREATE TABLE workspace_interfaces (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, rank TEXT NOT NULL, data TEXT NOT NULL
+  );
+  CREATE INDEX workspace_interfaces_rank ON workspace_interfaces (workspace_id, rank);
+  CREATE TABLE collections (
+    workspace_id TEXT NOT NULL, id TEXT NOT NULL, scope TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY (workspace_id, id)
+  );
+  CREATE TABLE records (
+    id TEXT PRIMARY KEY, collection_id TEXT NOT NULL, workspace_id TEXT NOT NULL, scope_id TEXT NOT NULL,
+    seq INTEGER NOT NULL, state TEXT, archived INTEGER NOT NULL, data TEXT NOT NULL
+  );
+  CREATE INDEX records_scope ON records (collection_id, scope_id, seq);
+  CREATE TABLE workers (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, project_id TEXT, status TEXT NOT NULL, data TEXT NOT NULL
+  );
+  CREATE TABLE dispatches (
+    id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, project_id TEXT NOT NULL, worker_id TEXT NOT NULL,
+    status TEXT NOT NULL, queued_at TEXT NOT NULL, run_id TEXT, data TEXT NOT NULL
+  );
+  CREATE INDEX dispatches_queue ON dispatches (worker_id, status, queued_at);
+  CREATE INDEX dispatches_project ON dispatches (project_id, queued_at);
+
+  ALTER TABLE pairing_codes RENAME COLUMN team_id TO workspace_id;
+  ALTER TABLE runner_credentials RENAME COLUMN team_id TO workspace_id;
+  `,
 ];
+
+/** Migrations after which projections must be rebuilt from events (index into MIGRATIONS). */
+const REBUILD_AFTER = new Set([1]);
 
 const PROJECTION_TABLES = [
   "orgs",
   "users",
-  "teams",
-  "team_members",
+  "workspaces",
+  "workspace_members",
   "projects",
   "tasks",
   "runs",
@@ -150,23 +233,41 @@ const PROJECTION_TABLES = [
   "runners",
   "environments",
   "agent_sources",
+  "llm_endpoints",
+  "modules",
+  "module_installations",
+  "module_attachments",
+  "workspace_interfaces",
+  "collections",
+  "records",
+  "workers",
+  "dispatches",
 ] as const;
 
 const DUMP_ORDER: Partial<Record<(typeof PROJECTION_TABLES)[number], string>> = {
-  team_members: "team_id, user_id",
+  workspace_members: "workspace_id, user_id",
+  modules: "id, version",
+  collections: "workspace_id, id",
   transcript_entries: "run_id, entry_key",
   tool_allowances: "project_id, tool_key, worker_id",
 };
 
-function migrate(db: DB): void {
+/** Applies pending migrations; returns true when projections must be rebuilt from events. */
+function migrate(db: DB): boolean {
   const current = db.pragma("user_version", { simple: true }) as number;
+  let rebuild = false;
   for (let v = current; v < MIGRATIONS.length; v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]!);
       db.pragma(`user_version = ${v + 1}`);
     })();
+    // A fresh database runs every migration but has no events to replay.
+    if (current > 0 && REBUILD_AFTER.has(v)) rebuild = true;
   }
+  return rebuild;
 }
+
+export const SCHEMA_USER_VERSION = MIGRATIONS.length;
 
 function openDb(file: string, readonly = false): DB {
   const db = new Database(file, readonly ? { readonly: true, fileMustExist: true } : {});
@@ -206,7 +307,8 @@ interface EventRow {
 }
 
 function rowToEvent(r: EventRow): PactEvent {
-  return {
+  // Stored events are never rewritten; pre-M2.5 shapes are read through the upcaster (spec/09 §9.1).
+  return upcastEvent({
     id: r.id,
     type: r.type,
     schemaVersion: r.schema_version,
@@ -217,7 +319,26 @@ function rowToEvent(r: EventRow): PactEvent {
     causationId: r.causation_id,
     correlationId: r.correlation_id,
     payload: JSON.parse(r.payload),
-  } as PactEvent;
+  }) as PactEvent;
+}
+
+/** Stored (pre-M2.5) type names that the upcaster reads as these types (spec/09 §9.1). */
+const LEGACY_TYPES: Record<string, string[]> = {
+  "workspace.updated": ["team.renamed"],
+  "project.workdir_bound": ["project.workspace_bound"],
+  "module.attached": ["project.module_installed"],
+  "module.detached": ["project.module_removed"],
+  "module.*": ["project.module_installed", "project.module_removed"],
+  "project.*": ["project.workspace_bound", "project.module_installed", "project.module_removed"],
+};
+function withLegacyTypes(requested: readonly string[]): string[] {
+  const types = requested.map(currentTypeName);
+  const out = new Set(types);
+  for (const t of types) {
+    for (const l of LEGACY_TYPES[t] ?? []) out.add(l);
+    if (t.startsWith("workspace.")) out.add(`team.${t.slice("workspace.".length)}`);
+  }
+  return [...out];
 }
 
 const parse = <T>(row: { data: string } | undefined): T | null => (row ? (JSON.parse(row.data) as T) : null);
@@ -261,7 +382,7 @@ class SqliteEventStore implements EventStore {
     const params: unknown[] = [scopeId, afterSeq];
     if (types && types.length > 0) {
       const clauses: string[] = [];
-      for (const t of types) {
+      for (const t of withLegacyTypes(types)) {
         if (t.endsWith(".*")) {
           clauses.push("type LIKE ? ESCAPE '\\'");
           params.push(t.slice(0, -1).replace(/[\\%_]/g, (m) => `\\${m}`) + "%");
@@ -316,29 +437,35 @@ class SqliteProjectionStore implements ProjectionStore {
       .run(user.id, user.orgId, user.email.toLowerCase(), JSON.stringify(user));
   }
 
-  async getTeam(id: string) {
-    return parse<Team>(this.db.prepare("SELECT data FROM teams WHERE id = ?").get(id) as { data: string } | undefined);
+  async getWorkspace(id: string) {
+    return parse<Workspace>(this.db.prepare("SELECT data FROM workspaces WHERE id = ?").get(id) as { data: string } | undefined);
   }
-  async putTeam(team: Team) {
-    this.db.prepare("INSERT OR REPLACE INTO teams (id, org_id, data) VALUES (?, ?, ?)").run(team.id, team.orgId, JSON.stringify(team));
+  async putWorkspace(w: Workspace) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO workspaces (id, org_id, status, data) VALUES (?, ?, ?, ?)")
+      .run(w.id, w.orgId, w.status, JSON.stringify(w));
     // Keep the membership index in sync with the embedded member list.
-    this.db.prepare("DELETE FROM team_members WHERE team_id = ?").run(team.id);
-    const ins = this.db.prepare("INSERT INTO team_members (team_id, user_id, role) VALUES (?, ?, ?)");
-    for (const m of team.members) ins.run(team.id, m.userId, m.role);
+    this.db.prepare("DELETE FROM workspace_members WHERE workspace_id = ?").run(w.id);
+    const ins = this.db.prepare("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)");
+    for (const m of w.members) ins.run(w.id, m.userId, m.role);
   }
-  async listTeamsForUser(userId: string, page: PageRequest): Promise<PageResult<Team>> {
+  async listWorkspacesForUser(userId: string, page: PageRequest): Promise<PageResult<Workspace>> {
     const after = decodeCursor<string>(page.cursor) ?? "";
     const rows = this.db
       .prepare(
-        `SELECT t.id, t.data FROM teams t JOIN team_members m ON m.team_id = t.id
+        `SELECT t.id, t.data FROM workspaces t JOIN workspace_members m ON m.workspace_id = t.id
          WHERE m.user_id = ? AND t.id > ? ORDER BY t.id LIMIT ?`,
       )
       .all(userId, after, page.limit + 1) as { id: string; data: string }[];
     return this.toPage(rows, page.limit, (r) => r.id);
   }
-  async getMemberRole(teamId: string, userId: string) {
-    const r = this.db.prepare("SELECT role FROM team_members WHERE team_id = ? AND user_id = ?").get(teamId, userId) as
-      | { role: TeamRole }
+  async listAllWorkspaces() {
+    const rows = this.db.prepare("SELECT data FROM workspaces ORDER BY id").all() as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Workspace);
+  }
+  async getMemberRole(workspaceId: string, userId: string) {
+    const r = this.db.prepare("SELECT role FROM workspace_members WHERE workspace_id = ? AND user_id = ?").get(workspaceId, userId) as
+      | { role: WorkspaceRole }
       | undefined;
     return r?.role ?? null;
   }
@@ -348,14 +475,14 @@ class SqliteProjectionStore implements ProjectionStore {
   }
   async putProject(p: Project) {
     this.db
-      .prepare("INSERT OR REPLACE INTO projects (id, team_id, status, data) VALUES (?, ?, ?, ?)")
-      .run(p.id, p.teamId, p.status, JSON.stringify(p));
+      .prepare("INSERT OR REPLACE INTO projects (id, workspace_id, status, data) VALUES (?, ?, ?, ?)")
+      .run(p.id, p.workspaceId, p.status, JSON.stringify(p));
   }
-  async listProjects(teamId: string, page: PageRequest): Promise<PageResult<Project>> {
+  async listProjects(workspaceId: string, page: PageRequest): Promise<PageResult<Project>> {
     const after = decodeCursor<string>(page.cursor) ?? "";
     const rows = this.db
-      .prepare("SELECT id, data FROM projects WHERE team_id = ? AND id > ? ORDER BY id LIMIT ?")
-      .all(teamId, after, page.limit + 1) as { id: string; data: string }[];
+      .prepare("SELECT id, data FROM projects WHERE workspace_id = ? AND id > ? ORDER BY id LIMIT ?")
+      .all(workspaceId, after, page.limit + 1) as { id: string; data: string }[];
     return this.toPage(rows, page.limit, (r) => r.id);
   }
 
@@ -404,6 +531,17 @@ class SqliteProjectionStore implements ProjectionStore {
       .prepare(`SELECT id, rank, data FROM tasks WHERE ${where.join(" AND ")} ORDER BY rank, id LIMIT ?`)
       .all(...params, page.limit + 1) as { id: string; rank: string; data: string }[];
     return this.toPage(rows, page.limit, (r) => [r.rank, r.id]);
+  }
+  async listTasksBlockedBy(projectId: string, ref: { kind: "task" | "decision"; id: string }) {
+    const rows = this.db
+      .prepare(
+        `SELECT data FROM tasks WHERE project_id = ? AND EXISTS (
+           SELECT 1 FROM json_each(tasks.data, '$.blockedBy') b
+           WHERE json_extract(b.value, '$.kind') = ? AND json_extract(b.value, '$.id') = ?)
+         ORDER BY rank, id`,
+      )
+      .all(projectId, ref.kind, ref.id) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Task);
   }
   async maxTaskNumber(projectId: string) {
     const r = this.db.prepare("SELECT MAX(number) AS n FROM tasks WHERE project_id = ?").get(projectId) as { n: number | null };
@@ -513,6 +651,16 @@ class SqliteProjectionStore implements ProjectionStore {
     return this.toPage(rows, page.limit, (r) => r.id);
   }
 
+  async listExpiredDecisions(now: string) {
+    const rows = this.db
+      .prepare(
+        `SELECT data FROM decisions WHERE status = 'open' AND json_extract(data, '$.expiresAt') IS NOT NULL
+           AND json_extract(data, '$.expiresAt') <= ? ORDER BY id`,
+      )
+      .all(now) as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as Decision);
+  }
+
   async addToolAllowance(projectId: string, toolKey: string, workerId: string | null) {
     this.db
       .prepare("INSERT OR IGNORE INTO tool_allowances (project_id, tool_key, worker_id) VALUES (?, ?, ?)")
@@ -531,10 +679,10 @@ class SqliteProjectionStore implements ProjectionStore {
     return parse<Runner>(this.db.prepare("SELECT data FROM runners WHERE id = ?").get(id) as { data: string } | undefined);
   }
   async putRunner(r: Runner) {
-    this.db.prepare("INSERT OR REPLACE INTO runners (id, team_id, data) VALUES (?, ?, ?)").run(r.id, r.teamId, JSON.stringify(r));
+    this.db.prepare("INSERT OR REPLACE INTO runners (id, workspace_id, data) VALUES (?, ?, ?)").run(r.id, r.workspaceId, JSON.stringify(r));
   }
-  async listRunners(teamId: string) {
-    const rows = this.db.prepare("SELECT data FROM runners WHERE team_id = ? ORDER BY id").all(teamId) as { data: string }[];
+  async listRunners(workspaceId: string) {
+    const rows = this.db.prepare("SELECT data FROM runners WHERE workspace_id = ? ORDER BY id").all(workspaceId) as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as Runner);
   }
 
@@ -545,14 +693,14 @@ class SqliteProjectionStore implements ProjectionStore {
   }
   async putEnvironment(e: ExecutionEnvironment) {
     this.db
-      .prepare("INSERT OR REPLACE INTO environments (id, team_id, runner_id, env_key, data) VALUES (?, ?, ?, ?, ?)")
-      .run(e.id, e.teamId, e.runnerId, e.envKey, JSON.stringify(e));
+      .prepare("INSERT OR REPLACE INTO environments (id, workspace_id, runner_id, env_key, data) VALUES (?, ?, ?, ?, ?)")
+      .run(e.id, e.workspaceId, e.runnerId, e.envKey, JSON.stringify(e));
   }
   async deleteEnvironment(id: string) {
     this.db.prepare("DELETE FROM environments WHERE id = ?").run(id);
   }
-  async listEnvironments(teamId: string) {
-    const rows = this.db.prepare("SELECT data FROM environments WHERE team_id = ? ORDER BY id").all(teamId) as { data: string }[];
+  async listEnvironments(workspaceId: string) {
+    const rows = this.db.prepare("SELECT data FROM environments WHERE workspace_id = ? ORDER BY id").all(workspaceId) as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as ExecutionEnvironment);
   }
   async findEnvironment(runnerId: string, envKey: string) {
@@ -568,15 +716,235 @@ class SqliteProjectionStore implements ProjectionStore {
   }
   async putAgentSource(src: AgentSource) {
     this.db
-      .prepare("INSERT OR REPLACE INTO agent_sources (id, team_id, data) VALUES (?, ?, ?)")
-      .run(src.id, src.teamId, JSON.stringify(src));
+      .prepare("INSERT OR REPLACE INTO agent_sources (id, workspace_id, data) VALUES (?, ?, ?)")
+      .run(src.id, src.workspaceId, JSON.stringify(src));
   }
   async deleteAgentSource(id: string) {
     this.db.prepare("DELETE FROM agent_sources WHERE id = ?").run(id);
   }
-  async listAgentSources(teamId: string) {
-    const rows = this.db.prepare("SELECT data FROM agent_sources WHERE team_id = ? ORDER BY id").all(teamId) as { data: string }[];
+  async listAgentSources(workspaceId: string) {
+    const rows = this.db.prepare("SELECT data FROM agent_sources WHERE workspace_id = ? ORDER BY id").all(workspaceId) as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as AgentSource);
+  }
+
+  /* ----- M2.5: LLM endpoints ----- */
+
+  async getLlmEndpoint(id: string) {
+    return parse<LlmEndpoint>(this.db.prepare("SELECT data FROM llm_endpoints WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putLlmEndpoint(e: LlmEndpoint) {
+    this.db.prepare("INSERT OR REPLACE INTO llm_endpoints (id, workspace_id, data) VALUES (?, ?, ?)").run(e.id, e.workspaceId, JSON.stringify(e));
+  }
+  async deleteLlmEndpoint(id: string) {
+    this.db.prepare("DELETE FROM llm_endpoints WHERE id = ?").run(id);
+  }
+  async listLlmEndpoints(workspaceId: string) {
+    return this.all<LlmEndpoint>("SELECT data FROM llm_endpoints WHERE workspace_id = ? ORDER BY id", workspaceId);
+  }
+
+  /* ----- M2.5: modules ----- */
+
+  async getModule(id: string, version?: number) {
+    const row =
+      version === undefined
+        ? this.db.prepare("SELECT data FROM modules WHERE id = ? ORDER BY version DESC LIMIT 1").get(id)
+        : this.db.prepare("SELECT data FROM modules WHERE id = ? AND version = ?").get(id, version);
+    return parse<Module>(row as { data: string } | undefined);
+  }
+  async putModule(m: Module) {
+    this.db.prepare("INSERT OR REPLACE INTO modules (id, version, origin, data) VALUES (?, ?, ?, ?)").run(m.id, m.version, m.origin, JSON.stringify(m));
+  }
+  async listModules(origin?: Module["origin"][]) {
+    const all = this.all<Module>("SELECT data FROM modules ORDER BY id, version");
+    return origin && origin.length ? all.filter((m) => origin.includes(m.origin)) : all;
+  }
+  async getInstallation(workspaceId: string, moduleId: string) {
+    return parse<ModuleInstallation>(
+      this.db.prepare("SELECT data FROM module_installations WHERE workspace_id = ? AND module_id = ?").get(workspaceId, moduleId) as
+        | { data: string }
+        | undefined,
+    );
+  }
+  async putInstallation(i: ModuleInstallation) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO module_installations (id, workspace_id, module_id, data) VALUES (?, ?, ?, ?)")
+      .run(i.id, i.workspaceId, i.moduleId, JSON.stringify(i));
+  }
+  async deleteInstallation(workspaceId: string, moduleId: string) {
+    this.db.prepare("DELETE FROM module_installations WHERE workspace_id = ? AND module_id = ?").run(workspaceId, moduleId);
+  }
+  async listInstallations(workspaceId: string) {
+    return this.all<ModuleInstallation>("SELECT data FROM module_installations WHERE workspace_id = ? ORDER BY module_id", workspaceId);
+  }
+  async getAttachment(projectId: string, moduleId: string) {
+    return parse<ModuleAttachment>(
+      this.db.prepare("SELECT data FROM module_attachments WHERE project_id = ? AND module_id = ?").get(projectId, moduleId) as
+        | { data: string }
+        | undefined,
+    );
+  }
+  async putAttachment(a: ModuleAttachment) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO module_attachments (id, workspace_id, project_id, module_id, status, data) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(a.id, a.workspaceId, a.projectId, a.moduleId, a.status, JSON.stringify(a));
+  }
+  async listAttachments(projectId: string) {
+    return this.all<ModuleAttachment>("SELECT data FROM module_attachments WHERE project_id = ? ORDER BY module_id", projectId);
+  }
+  async listAttachmentsOfModule(workspaceId: string, moduleId: string) {
+    return this.all<ModuleAttachment>(
+      "SELECT data FROM module_attachments WHERE workspace_id = ? AND module_id = ? ORDER BY project_id",
+      workspaceId,
+      moduleId,
+    );
+  }
+  async getInterface(id: string) {
+    return parse<WorkspaceInterface>(this.db.prepare("SELECT data FROM workspace_interfaces WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putInterface(i: WorkspaceInterface) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO workspace_interfaces (id, workspace_id, rank, data) VALUES (?, ?, ?, ?)")
+      .run(i.id, i.workspaceId, i.rank, JSON.stringify(i));
+  }
+  async deleteInterface(id: string) {
+    this.db.prepare("DELETE FROM workspace_interfaces WHERE id = ?").run(id);
+  }
+  async listInterfaces(workspaceId: string) {
+    return this.all<WorkspaceInterface>("SELECT data FROM workspace_interfaces WHERE workspace_id = ? ORDER BY rank, id", workspaceId);
+  }
+
+  /* ----- M2.5: collections & records ----- */
+
+  async getCollection(workspaceId: string, id: string) {
+    return parse<Collection>(
+      this.db.prepare("SELECT data FROM collections WHERE workspace_id = ? AND id = ?").get(workspaceId, id) as { data: string } | undefined,
+    );
+  }
+  async putCollection(c: Collection) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO collections (workspace_id, id, scope, data) VALUES (?, ?, ?, ?)")
+      .run(c.workspaceId, c.id, c.scope, JSON.stringify(c));
+  }
+  async listCollections(workspaceId: string, scope?: Collection["scope"]) {
+    const all = this.all<Collection>("SELECT data FROM collections WHERE workspace_id = ? ORDER BY id", workspaceId);
+    return scope ? all.filter((c) => c.scope === scope) : all;
+  }
+  async getRecord(id: string) {
+    return parse<PactRecord>(this.db.prepare("SELECT data FROM records WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putRecord(r: PactRecord) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO records (id, collection_id, workspace_id, scope_id, seq, state, archived, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(r.id, r.collectionId, r.workspaceId, r.scopeId, r.seq, r.state, r.archived ? 1 : 0, JSON.stringify(r));
+  }
+  async listRecords(
+    workspaceId: string,
+    collectionId: string,
+    f: { scopeIds?: string[] | undefined; state?: string | undefined; sinceSeq?: number | undefined; includeArchived?: boolean | undefined },
+    page: PageRequest,
+  ): Promise<PageResult<PactRecord>> {
+    let sql = "SELECT id, seq, data FROM records WHERE workspace_id = ? AND collection_id = ?";
+    const params: unknown[] = [workspaceId, collectionId];
+    if (f.scopeIds) {
+      if (f.scopeIds.length === 0) return { items: [], nextCursor: null };
+      sql += ` AND scope_id IN (${f.scopeIds.map(() => "?").join(", ")})`;
+      params.push(...f.scopeIds);
+    }
+    if (f.state !== undefined) {
+      sql += " AND state = ?";
+      params.push(f.state);
+    }
+    // sinceSeq reads include archived records so a client sees the archive.
+    if (f.sinceSeq !== undefined) {
+      sql += " AND seq > ?";
+      params.push(f.sinceSeq);
+    } else if (!f.includeArchived) sql += " AND archived = 0";
+    const after = decodeCursor<[number, string]>(page.cursor);
+    if (after) {
+      sql += " AND (seq > ? OR (seq = ? AND id > ?))";
+      params.push(after[0], after[0], after[1]);
+    }
+    sql += " ORDER BY seq, id LIMIT ?";
+    params.push(page.limit + 1);
+    const rows = this.db.prepare(sql).all(...params) as { id: string; seq: number; data: string }[];
+    return this.toPage(rows, page.limit, (r) => [r.seq, r.id]);
+  }
+  async findRecordBy(workspaceId: string, collectionId: string, scopeId: string, field: string, value: unknown) {
+    return parse<PactRecord>(
+      this.db
+        .prepare(
+          "SELECT data FROM records WHERE workspace_id = ? AND collection_id = ? AND scope_id = ? AND archived = 0 AND json_extract(data, ?) = ? LIMIT 1",
+        )
+        .get(workspaceId, collectionId, scopeId, `$.data.${field}`, value as string) as { data: string } | undefined,
+    );
+  }
+
+  /* ----- M2.5: workers & dispatches ----- */
+
+  async getWorker(id: string) {
+    return parse<Worker>(this.db.prepare("SELECT data FROM workers WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putWorker(w: Worker) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO workers (id, workspace_id, project_id, status, data) VALUES (?, ?, ?, ?, ?)")
+      .run(w.id, w.workspaceId, w.projectId, w.status, JSON.stringify(w));
+  }
+  async listWorkers(workspaceId: string, f: { projectId?: string | undefined; status?: string[] | undefined } = {}) {
+    let all = this.all<Worker>("SELECT data FROM workers WHERE workspace_id = ? ORDER BY id", workspaceId);
+    if (f.projectId) all = all.filter((w) => w.projectId === null || w.projectId === f.projectId);
+    if (f.status?.length) all = all.filter((w) => f.status!.includes(w.status));
+    // Default executor first.
+    return all.sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  }
+  async getDispatch(id: string) {
+    return parse<Dispatch>(this.db.prepare("SELECT data FROM dispatches WHERE id = ?").get(id) as { data: string } | undefined);
+  }
+  async putDispatch(d: Dispatch) {
+    this.db
+      .prepare(
+        "INSERT OR REPLACE INTO dispatches (id, workspace_id, project_id, worker_id, status, queued_at, run_id, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(d.id, d.workspaceId, d.projectId, d.workerId, d.status, d.queuedAt, d.runId, JSON.stringify(d));
+  }
+  async listDispatches(
+    f: { workspaceId?: string; projectId?: string; workerId?: string; status?: DispatchStatus[] | undefined },
+    page: PageRequest,
+  ): Promise<PageResult<Dispatch>> {
+    let sql = "SELECT id, queued_at, data FROM dispatches WHERE 1 = 1";
+    const params: unknown[] = [];
+    for (const [col, v] of [
+      ["workspace_id", f.workspaceId],
+      ["project_id", f.projectId],
+      ["worker_id", f.workerId],
+    ] as const) {
+      if (v) {
+        sql += ` AND ${col} = ?`;
+        params.push(v);
+      }
+    }
+    if (f.status?.length) {
+      sql += ` AND status IN (${f.status.map(() => "?").join(", ")})`;
+      params.push(...f.status);
+    }
+    const after = decodeCursor<[string, string]>(page.cursor);
+    if (after) {
+      sql += " AND (queued_at > ? OR (queued_at = ? AND id > ?))";
+      params.push(after[0], after[0], after[1]);
+    }
+    sql += " ORDER BY queued_at, id LIMIT ?";
+    params.push(page.limit + 1);
+    const rows = this.db.prepare(sql).all(...params) as { id: string; queued_at: string; data: string }[];
+    return this.toPage(rows, page.limit, (r) => [r.queued_at, r.id]);
+  }
+  async listQueue(workerId: string) {
+    return this.all<Dispatch>("SELECT data FROM dispatches WHERE worker_id = ? AND status = 'queued' ORDER BY queued_at, id", workerId);
+  }
+  async findDispatchByRun(runId: string) {
+    return parse<Dispatch>(this.db.prepare("SELECT data FROM dispatches WHERE run_id = ?").get(runId) as { data: string } | undefined);
+  }
+
+  private all<T>(sql: string, ...params: unknown[]): T[] {
+    return (this.db.prepare(sql).all(...params) as { data: string }[]).map((r) => JSON.parse(r.data) as T);
   }
 
   async clear() {
@@ -609,6 +977,19 @@ interface TokenRow {
   revoked_at: string | null;
 }
 
+function tokenRow(r: TokenRow): AccessTokenRecord {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    kind: r.kind,
+    name: r.name,
+    createdAt: r.created_at,
+    expiresAt: r.expires_at,
+    lastUsedAt: r.last_used_at,
+    revokedAt: r.revoked_at,
+  };
+}
+
 class SqliteAuthStore implements AuthStore {
   constructor(private readonly db: DB) {}
 
@@ -632,17 +1013,15 @@ class SqliteAuthStore implements AuthStore {
   }
   async findTokenByHash(hash: string): Promise<AccessTokenRecord | null> {
     const r = this.db.prepare("SELECT * FROM access_tokens WHERE token_hash = ?").get(hash) as TokenRow | undefined;
-    if (!r) return null;
-    return {
-      id: r.id,
-      userId: r.user_id,
-      kind: r.kind,
-      name: r.name,
-      createdAt: r.created_at,
-      expiresAt: r.expires_at,
-      lastUsedAt: r.last_used_at,
-      revokedAt: r.revoked_at,
-    };
+    return r ? tokenRow(r) : null;
+  }
+  async getToken(id: string): Promise<AccessTokenRecord | null> {
+    const r = this.db.prepare("SELECT * FROM access_tokens WHERE id = ?").get(id) as TokenRow | undefined;
+    return r ? tokenRow(r) : null;
+  }
+  async listTokens(userId: string, kind: AccessTokenRecord["kind"]): Promise<AccessTokenRecord[]> {
+    const rows = this.db.prepare("SELECT * FROM access_tokens WHERE user_id = ? AND kind = ? ORDER BY id DESC").all(userId, kind) as TokenRow[];
+    return rows.map(tokenRow);
   }
   async touchToken(id: string, lastUsedAt: string, expiresAt: string | null) {
     this.db.prepare("UPDATE access_tokens SET last_used_at = ?, expires_at = ? WHERE id = ?").run(lastUsedAt, expiresAt, id);
@@ -653,27 +1032,27 @@ class SqliteAuthStore implements AuthStore {
 
   async insertPairingCode(r: PairingCodeRecord) {
     this.db
-      .prepare("INSERT INTO pairing_codes (code_hash, team_id, kind, created_by, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(r.codeHash, r.teamId, r.kind, r.createdBy, r.expiresAt, r.usedAt);
+      .prepare("INSERT INTO pairing_codes (code_hash, workspace_id, kind, created_by, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(r.codeHash, r.workspaceId, r.kind, r.createdBy, r.expiresAt, r.usedAt);
   }
   async consumePairingCode(codeHash: string, now: string): Promise<PairingCodeRecord | null> {
     const r = this.db.prepare("SELECT * FROM pairing_codes WHERE code_hash = ?").get(codeHash) as
-      | { code_hash: string; team_id: string; kind: "host" | "remote"; created_by: string; expires_at: string; used_at: string | null }
+      | { code_hash: string; workspace_id: string; kind: "host" | "remote"; created_by: string; expires_at: string; used_at: string | null }
       | undefined;
     if (!r || r.used_at || r.expires_at <= now) return null;
     this.db.prepare("UPDATE pairing_codes SET used_at = ? WHERE code_hash = ?").run(now, codeHash);
-    return { codeHash: r.code_hash, teamId: r.team_id, kind: r.kind, createdBy: r.created_by, expiresAt: r.expires_at, usedAt: now };
+    return { codeHash: r.code_hash, workspaceId: r.workspace_id, kind: r.kind, createdBy: r.created_by, expiresAt: r.expires_at, usedAt: now };
   }
   async insertRunnerCredential(r: RunnerCredentialRecord) {
     this.db
-      .prepare("INSERT OR REPLACE INTO runner_credentials (runner_id, token_hash, team_id, created_at, revoked_at) VALUES (?, ?, ?, ?, ?)")
-      .run(r.runnerId, r.tokenHash, r.teamId, r.createdAt, r.revokedAt);
+      .prepare("INSERT OR REPLACE INTO runner_credentials (runner_id, token_hash, workspace_id, created_at, revoked_at) VALUES (?, ?, ?, ?, ?)")
+      .run(r.runnerId, r.tokenHash, r.workspaceId, r.createdAt, r.revokedAt);
   }
   async findRunnerCredential(tokenHash: string): Promise<RunnerCredentialRecord | null> {
     const r = this.db.prepare("SELECT * FROM runner_credentials WHERE token_hash = ?").get(tokenHash) as
-      | { runner_id: string; token_hash: string; team_id: string; created_at: string; revoked_at: string | null }
+      | { runner_id: string; token_hash: string; workspace_id: string; created_at: string; revoked_at: string | null }
       | undefined;
-    return r ? { runnerId: r.runner_id, tokenHash: r.token_hash, teamId: r.team_id, createdAt: r.created_at, revokedAt: r.revoked_at } : null;
+    return r ? { runnerId: r.runner_id, tokenHash: r.token_hash, workspaceId: r.workspace_id, createdAt: r.created_at, revokedAt: r.revoked_at } : null;
   }
   async revokeRunnerCredential(runnerId: string, at: string) {
     this.db.prepare("UPDATE runner_credentials SET revoked_at = ? WHERE runner_id = ? AND revoked_at IS NULL").run(at, runnerId);
@@ -757,20 +1136,21 @@ export class SqliteStorage implements Storage {
   private queue: Promise<unknown> = Promise.resolve();
 
   readonly file: string;
+  readonly needsRebuild: boolean;
 
   /** @param dataDir directory for pactui.sqlite, or ":memory:" for an in-memory database. */
   constructor(dataDir: string) {
     if (dataDir === ":memory:") {
       this.file = ":memory:";
       this.writer = openDb(":memory:");
-      migrate(this.writer);
+      this.needsRebuild = migrate(this.writer);
       // An in-memory database cannot be shared across connections; reads use the writer.
       this.reader = this.writer;
     } else {
       mkdirSync(dataDir, { recursive: true });
       this.file = path.join(dataDir, "pactui.sqlite");
       this.writer = openDb(this.file);
-      migrate(this.writer);
+      this.needsRebuild = migrate(this.writer);
       this.reader = openDb(this.file, true);
     }
     this.writeView = new Bound(this.writer);

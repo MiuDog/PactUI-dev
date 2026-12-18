@@ -10,10 +10,15 @@ import type {
   Runner,
   RunStatus,
   Task,
-  Team,
   TranscriptEntry,
   User,
+  Workspace,
+  Worker,
+  Dispatch,
+  Module,
+  PactRecord,
 } from "@pactui/protocol";
+import { EMPTY_CORE } from "@pactui/protocol";
 import type { ProjectionStore } from "../storage/types.js";
 
 /**
@@ -60,56 +65,366 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
       return store.putUser({ ...user, ...meta });
     }
 
-    /* ---------- team scope ---------- */
-    case "team.created": {
-      const team: Team = {
-        id: e.scope.id as Team["id"],
+    /* ---------- workspace scope ---------- */
+    case "workspace.created": {
+      const w: Workspace = {
+        id: e.scope.id as Workspace["id"],
         orgId: e.payload.orgId,
         name: e.payload.name,
+        description: e.payload.description,
+        icon: e.payload.icon,
+        status: "active",
         members: [],
+        core: { ...EMPTY_CORE },
         settings: {},
+        templateRef: e.payload.templateRef,
         createdAt: at,
         ...meta,
       };
-      return store.putTeam(team);
+      return store.putWorkspace(w);
     }
-    case "team.renamed": {
-      const team = await must(store.getTeam(e.scope.id), e);
-      return store.putTeam({ ...team, name: e.payload.name, ...meta });
+    case "workspace.updated": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      return store.putWorkspace({ ...w, ...defined(e.payload), ...meta });
     }
-    case "team.settings_changed": {
-      const team = await must(store.getTeam(e.scope.id), e);
-      return store.putTeam({ ...team, settings: { ...team.settings, ...e.payload.settings }, ...meta });
+    case "workspace.archived":
+    case "workspace.reopened": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      return store.putWorkspace({ ...w, status: e.type === "workspace.archived" ? "archived" : "active", ...meta });
     }
-    case "team.member_added": {
-      const team = await must(store.getTeam(e.scope.id), e);
-      const members = team.members.filter((m) => m.userId !== e.payload.userId);
+    case "workspace.settings_changed": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      return store.putWorkspace({ ...w, settings: { ...w.settings, ...e.payload.settings }, ...meta });
+    }
+    case "workspace.member_added": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      const members = w.members.filter((m) => m.userId !== e.payload.userId);
       members.push({ userId: e.payload.userId, role: e.payload.role });
-      return store.putTeam({ ...team, members, ...meta });
+      return store.putWorkspace({ ...w, members, ...meta });
     }
-    case "team.member_role_changed": {
-      const team = await must(store.getTeam(e.scope.id), e);
-      const members = team.members.map((m) => (m.userId === e.payload.userId ? { ...m, role: e.payload.to } : m));
-      return store.putTeam({ ...team, members, ...meta });
+    case "workspace.member_role_changed": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      const members = w.members.map((m) => (m.userId === e.payload.userId ? { ...m, role: e.payload.to } : m));
+      return store.putWorkspace({ ...w, members, ...meta });
     }
-    case "team.member_removed": {
-      const team = await must(store.getTeam(e.scope.id), e);
-      const members = team.members.filter((m) => m.userId !== e.payload.userId);
-      return store.putTeam({ ...team, members, ...meta });
+    case "workspace.member_removed": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      const members = w.members.filter((m) => m.userId !== e.payload.userId);
+      return store.putWorkspace({ ...w, members, ...meta });
     }
-    case "team.project_listed":
-      // Team-side catalogue pointer; the project projection is built from its own scope.
+    case "workspace.project_listed":
+      // Workspace-side catalogue pointer; the project projection is built from its own scope.
       return;
+    case "workspace.core_changed": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      return store.putWorkspace({ ...w, core: e.payload.to, ...meta });
+    }
+    case "workspace.imported": {
+      const w = await must(store.getWorkspace(e.scope.id), e);
+      if (e.payload.orgId) await store.putWorkspace({ ...w, orgId: e.payload.orgId, ...meta });
+      return;
+    }
+    case "workspace.exported":
+    case "action.invoked":
+    case "action.failed":
+      // Audit only.
+      return;
+
+    /* ---------- LLM endpoints (workspace scope) ---------- */
+    case "llm_endpoint.created": {
+      const p = e.payload;
+      return store.putLlmEndpoint({
+        id: p.endpointId,
+        workspaceId: e.scope.id as Workspace["id"],
+        name: p.name,
+        provider: p.provider,
+        model: p.model,
+        baseUrl: p.baseUrl,
+        keyRef: p.keyRef,
+        options: p.options,
+        environmentId: p.environmentId,
+        check: { status: "unchecked", at: null, error: null, keyPresent: false },
+        createdAt: at,
+        ...meta,
+      });
+    }
+    case "llm_endpoint.updated": {
+      const l = await must(store.getLlmEndpoint(e.payload.endpointId), e);
+      const { endpointId: _id, ...changes } = e.payload;
+      const touchesConnection = changes.model !== undefined || changes.baseUrl !== undefined || changes.keyRef !== undefined;
+      return store.putLlmEndpoint({
+        ...l,
+        ...defined(changes),
+        ...(touchesConnection ? { check: { status: "unchecked" as const, at: null, error: null, keyPresent: l.check.keyPresent } } : {}),
+        ...meta,
+      });
+    }
+    case "llm_endpoint.removed":
+      return store.deleteLlmEndpoint(e.payload.endpointId);
+    case "llm_endpoint.checked": {
+      const l = await must(store.getLlmEndpoint(e.payload.endpointId), e);
+      return store.putLlmEndpoint({
+        ...l,
+        check: { status: e.payload.status, at, error: e.payload.error, keyPresent: e.payload.keyPresent },
+        ...meta,
+      });
+    }
+
+    /* ---------- modules ---------- */
+    case "module.published": {
+      const p = e.payload;
+      const m: Module = {
+        id: p.moduleId,
+        version: p.version,
+        origin: p.origin,
+        manifest: p.manifest,
+        packageRef: p.packageRef,
+        sha256: p.sha256,
+        publishedBy: e.actor,
+        createdAt: at,
+      };
+      return store.putModule(m);
+    }
+    case "module.installed": {
+      const p = e.payload;
+      return store.putInstallation({
+        id: p.installationId,
+        workspaceId: e.scope.id as Workspace["id"],
+        moduleId: p.moduleId,
+        moduleVersion: p.version,
+        status: "enabled",
+        grantedCapabilities: p.grantedCapabilities,
+        grantedReads: p.grantedReads,
+        config: p.config,
+        installedBy: e.actor,
+        createdAt: at,
+        ...meta,
+      });
+    }
+    case "module.upgraded": {
+      const i = await must(store.getInstallation(e.scope.id, e.payload.moduleId), e);
+      await store.putInstallation({
+        ...i,
+        moduleVersion: e.payload.to,
+        grantedCapabilities: e.payload.grantedCapabilities,
+        grantedReads: e.payload.grantedReads,
+        ...meta,
+      });
+      // Attached projects move with the installation (§6.4).
+      for (const a of await store.listAttachmentsOfModule(e.scope.id, e.payload.moduleId)) {
+        await store.putAttachment({ ...a, moduleVersion: e.payload.to });
+        const p = await store.getProject(a.projectId);
+        if (p) await store.putProject({ ...p, modules: p.modules.map((m) => (m.id === a.moduleId ? { ...m, version: e.payload.to } : m)) });
+      }
+      return;
+    }
+    case "module.enabled":
+    case "module.disabled": {
+      const i = await must(store.getInstallation(e.scope.id, e.payload.moduleId), e);
+      return store.putInstallation({ ...i, status: e.type === "module.enabled" ? "enabled" : "disabled", ...meta });
+    }
+    case "module.config_changed": {
+      const i = await must(store.getInstallation(e.scope.id, e.payload.moduleId), e);
+      return store.putInstallation({ ...i, config: e.payload.config, ...meta });
+    }
+    case "module.uninstalled":
+      return store.deleteInstallation(e.scope.id, e.payload.moduleId);
+    case "module.attached": {
+      const p = await must(store.getProject(e.scope.id), e);
+      const prev = await store.getAttachment(p.id, e.payload.moduleId);
+      const inst = await store.getInstallation(p.workspaceId, e.payload.moduleId);
+      const suffix = e.id.slice(e.id.indexOf("_") + 1);
+      await store.putAttachment({
+        id: prev?.id ?? e.payload.attachmentId ?? (`mda_${suffix}` as `mda_${string}`),
+        installationId: e.payload.installationId ?? inst?.id ?? (`mdi_${suffix}` as `mdi_${string}`),
+        workspaceId: p.workspaceId,
+        projectId: p.id,
+        moduleId: e.payload.moduleId,
+        moduleVersion: e.payload.version,
+        status: "attached",
+        config: e.payload.config,
+        createdAt: prev?.createdAt ?? at,
+        ...meta,
+      });
+      const modules = p.modules.filter((m) => m.id !== e.payload.moduleId);
+      modules.push({ id: e.payload.moduleId, version: e.payload.version });
+      return store.putProject({ ...p, modules, ...meta });
+    }
+    case "module.detached": {
+      const p = await must(store.getProject(e.scope.id), e);
+      const a = await store.getAttachment(p.id, e.payload.moduleId);
+      if (a) await store.putAttachment({ ...a, status: "detached", ...meta });
+      return store.putProject({ ...p, modules: p.modules.filter((m) => m.id !== e.payload.moduleId), ...meta });
+    }
+    case "module.attachment_config_changed": {
+      const a = await must(store.getAttachment(e.scope.id, e.payload.moduleId), e);
+      return store.putAttachment({ ...a, config: e.payload.config, ...meta });
+    }
+
+    /* ---------- rail ---------- */
+    case "interface.added": {
+      const p = e.payload;
+      return store.putInterface({
+        id: p.interfaceItemId,
+        workspaceId: e.scope.id as Workspace["id"],
+        moduleId: p.moduleId,
+        interfaceId: p.interfaceId,
+        rank: p.rank,
+        label: p.label,
+        createdAt: at,
+        ...meta,
+      });
+    }
+    case "interface.moved": {
+      const i = await must(store.getInterface(e.payload.interfaceItemId), e);
+      return store.putInterface({ ...i, rank: e.payload.rank, ...meta });
+    }
+    case "interface.renamed": {
+      const i = await must(store.getInterface(e.payload.interfaceItemId), e);
+      return store.putInterface({ ...i, label: e.payload.label, ...meta });
+    }
+    case "interface.removed":
+      return store.deleteInterface(e.payload.interfaceItemId);
+
+    /* ---------- workers & dispatches (workspace scope) ---------- */
+    case "worker.created": {
+      const p = e.payload;
+      const w: Worker = {
+        id: p.workerId,
+        workspaceId: e.scope.id as Workspace["id"],
+        projectId: p.projectId,
+        name: p.name,
+        responsibility: p.responsibility,
+        binding: p.binding,
+        isDefault: p.isDefault,
+        status: "idle",
+        concurrency: 1,
+        createdAt: at,
+        ...meta,
+      };
+      await store.putWorker(w);
+      if (p.isDefault) {
+        const ws = await must(store.getWorkspace(e.scope.id), e);
+        await store.putWorkspace({ ...ws, core: { ...ws.core, defaultWorkerId: p.workerId }, ...meta });
+      }
+      return;
+    }
+    case "worker.updated": {
+      const w = await must(store.getWorker(e.payload.workerId), e);
+      const { workerId: _id, ...changes } = e.payload;
+      return store.putWorker({ ...w, ...defined(changes), ...meta });
+    }
+    case "worker.rebound": {
+      const w = await must(store.getWorker(e.payload.workerId), e);
+      return store.putWorker({ ...w, binding: e.payload.binding, ...meta });
+    }
+    case "worker.status_changed": {
+      const w = await must(store.getWorker(e.payload.workerId), e);
+      return store.putWorker({ ...w, status: e.payload.to, ...meta });
+    }
+    case "worker.retired": {
+      const w = await must(store.getWorker(e.payload.workerId), e);
+      return store.putWorker({ ...w, status: "retired", ...meta });
+    }
+    case "dispatch.queued": {
+      const p = e.payload;
+      const d: Dispatch = {
+        id: p.dispatchId,
+        workspaceId: e.scope.id as Workspace["id"],
+        projectId: p.projectId,
+        workerId: p.workerId,
+        taskId: p.taskId,
+        input: p.input,
+        notBefore: p.notBefore,
+        origin: p.origin,
+        status: "queued",
+        runId: null,
+        queuedAt: at,
+        startedAt: null,
+        endedAt: null,
+        error: null,
+        createdAt: at,
+        ...meta,
+      };
+      return store.putDispatch(d);
+    }
+    case "dispatch.updated": {
+      const d = await must(store.getDispatch(e.payload.dispatchId), e);
+      const { dispatchId: _id, ...changes } = e.payload;
+      return store.putDispatch({ ...d, ...defined(changes), ...meta });
+    }
+    case "dispatch.started": {
+      const d = await must(store.getDispatch(e.payload.dispatchId), e);
+      return store.putDispatch({ ...d, status: "running", runId: e.payload.runId, startedAt: at, ...meta });
+    }
+    case "dispatch.finished": {
+      const d = await must(store.getDispatch(e.payload.dispatchId), e);
+      return store.putDispatch({ ...d, status: "finished", endedAt: at, ...meta });
+    }
+    case "dispatch.failed": {
+      const d = await must(store.getDispatch(e.payload.dispatchId), e);
+      return store.putDispatch({ ...d, status: "failed", error: e.payload.error, endedAt: at, ...meta });
+    }
+    case "dispatch.cancelled": {
+      const d = await must(store.getDispatch(e.payload.dispatchId), e);
+      return store.putDispatch({ ...d, status: "cancelled", endedAt: at, ...meta });
+    }
+
+    /* ---------- collections & records ---------- */
+    case "collection.registered": {
+      const p = e.payload;
+      return store.putCollection({
+        id: p.collectionId,
+        moduleId: p.moduleId,
+        workspaceId: e.scope.id as Workspace["id"],
+        name: p.name,
+        scope: p.scope,
+        contract: p.contract,
+        schema: p.schema,
+        states: p.states,
+        uniqueBy: p.uniqueBy,
+        createdAt: at,
+        ...meta,
+      });
+    }
+    case "record.created": {
+      const workspaceId = await workspaceOf(store, e);
+      const r: PactRecord = {
+        id: e.payload.recordId,
+        collectionId: e.payload.collectionId,
+        workspaceId: workspaceId as PactRecord["workspaceId"],
+        scopeId: e.scope.id,
+        state: e.payload.state,
+        data: e.payload.data,
+        archived: false,
+        seq: e.seq,
+        createdAt: at,
+        ...meta,
+      };
+      return store.putRecord(r);
+    }
+    case "record.updated": {
+      const r = await must(store.getRecord(e.payload.recordId), e);
+      return store.putRecord({ ...r, data: { ...r.data, ...e.payload.data }, seq: e.seq, ...meta });
+    }
+    case "record.state_changed": {
+      const r = await must(store.getRecord(e.payload.recordId), e);
+      return store.putRecord({ ...r, state: e.payload.to, seq: e.seq, ...meta });
+    }
+    case "record.archived": {
+      const r = await must(store.getRecord(e.payload.recordId), e);
+      return store.putRecord({ ...r, archived: true, seq: e.seq, ...meta });
+    }
 
     /* ---------- project scope ---------- */
     case "project.created": {
       const project: Project = {
         id: e.scope.id as Project["id"],
-        teamId: e.payload.teamId,
+        workspaceId: e.payload.workspaceId,
         name: e.payload.name,
         goal: e.payload.goal,
         status: "active",
-        workspace: null,
+        workdir: null,
         members: [],
         modules: [],
         createdAt: at,
@@ -134,19 +449,9 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
       const p = await must(store.getProject(e.scope.id), e);
       return store.putProject({ ...p, status: "active", ...meta });
     }
-    case "project.workspace_bound": {
+    case "project.workdir_bound": {
       const p = await must(store.getProject(e.scope.id), e);
-      return store.putProject({ ...p, workspace: e.payload.workspace, ...meta });
-    }
-    case "project.module_installed": {
-      const p = await must(store.getProject(e.scope.id), e);
-      const modules = p.modules.filter((m) => m.id !== e.payload.moduleId);
-      modules.push({ id: e.payload.moduleId, version: e.payload.version });
-      return store.putProject({ ...p, modules, ...meta });
-    }
-    case "project.module_removed": {
-      const p = await must(store.getProject(e.scope.id), e);
-      return store.putProject({ ...p, modules: p.modules.filter((m) => m.id !== e.payload.moduleId), ...meta });
+      return store.putProject({ ...p, workdir: e.payload.workdir, ...meta });
     }
 
     case "task.created": {
@@ -162,11 +467,14 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
         parentId: e.payload.parentId,
         labels: e.payload.labels,
         rank: e.payload.rank,
-        blockedBy: [],
+        blockedBy: e.payload.blockedBy ?? [],
+        subtasks: { done: 0, total: 0 },
         createdAt: at,
         ...meta,
       };
-      return store.putTask(task);
+      await store.putTask(task);
+      if (task.parentId) await adjustSubtasks(store, task.parentId, task.status === "done" ? 1 : 0, task.status === "cancelled" ? 0 : 1);
+      return;
     }
     case "task.updated": {
       const t = await must(store.getTask(e.payload.taskId), e);
@@ -184,7 +492,14 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
     }
     case "task.status_changed": {
       const t = await must(store.getTask(e.payload.taskId), e);
-      return store.putTask({ ...t, status: e.payload.to, ...meta });
+      await store.putTask({ ...t, status: e.payload.to, ...meta });
+      if (t.parentId) {
+        const { from, to } = e.payload;
+        const done = (to === "done" ? 1 : 0) - (from === "done" ? 1 : 0);
+        const total = (to === "cancelled" ? -1 : 0) + (from === "cancelled" ? 1 : 0);
+        if (done || total) await adjustSubtasks(store, t.parentId, done, total);
+      }
+      return;
     }
     case "task.criterion_met": {
       const t = await must(store.getTask(e.payload.taskId), e);
@@ -379,13 +694,13 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
     case "project.tool_allowed":
       return store.addToolAllowance(e.scope.id, e.payload.toolKey, e.payload.workerId);
 
-    /* ---------- runners, environments, agent sources (team scope) ---------- */
+    /* ---------- runners, environments, agent sources (workspace scope) ---------- */
 
     case "runner.paired": {
       const p = e.payload;
       const runner: Runner = {
         id: p.runnerId,
-        teamId: e.scope.id as Runner["teamId"],
+        workspaceId: e.scope.id as Runner["workspaceId"],
         kind: p.kind,
         name: p.name,
         os: null,
@@ -423,7 +738,7 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
       const p = e.payload;
       const env: ExecutionEnvironment = {
         id: p.environmentId,
-        teamId: e.scope.id as ExecutionEnvironment["teamId"],
+        workspaceId: e.scope.id as ExecutionEnvironment["workspaceId"],
         name: p.name,
         kind: p.kind,
         runnerId: p.runnerId,
@@ -451,7 +766,7 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
       return store.deleteEnvironment(e.payload.environmentId);
     case "agent_source.created": {
       const p = e.payload;
-      const base = { id: p.sourceId, teamId: e.scope.id as AgentSource["teamId"], name: p.name, createdAt: at, ...meta };
+      const base = { id: p.sourceId, workspaceId: e.scope.id as AgentSource["workspaceId"], name: p.name, createdAt: at, ...meta };
       const src: AgentSource = p.kind === "acp" ? { ...base, kind: "acp", config: p.config } : { ...base, kind: "ollama", config: p.config };
       return store.putAgentSource(src);
     }
@@ -479,6 +794,26 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
 }
 
 type ToolCallEntry = Extract<TranscriptEntry, { kind: "tool_call" }>;
+
+/** Drop undefined values so a partial update keeps the existing fields. */
+function defined<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
+/** The workspace an event belongs to: its own scope, or its project's workspace. */
+async function workspaceOf(store: ProjectionStore, e: PactEvent): Promise<string> {
+  if (e.scope.kind === "workspace") return e.scope.id;
+  if (e.scope.kind === "project") return (await must(store.getProject(e.scope.id), e)).workspaceId;
+  throw new Error(`reducer: ${e.type} has no workspace`);
+}
+
+/** Derived parent progress (F-07 AC-3); leaves the parent's version and updatedAt alone. */
+async function adjustSubtasks(store: ProjectionStore, parentId: string, done: number, total: number) {
+  const parent = await store.getTask(parentId);
+  if (!parent) return;
+  const cur = parent.subtasks ?? { done: 0, total: 0 };
+  await store.putTask({ ...parent, subtasks: { done: Math.max(0, cur.done + done), total: Math.max(0, cur.total + total) } });
+}
 
 const toolKey = (sessionId: string, toolCallId: string) => `tc:${sessionId}:${toolCallId}`;
 

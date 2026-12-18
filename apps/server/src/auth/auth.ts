@@ -46,6 +46,23 @@ export async function issueSessionToken(tx: StorageTx, userId: string, now = new
   return token;
 }
 
+/** Personal access token (F-03 AC-6): fixed expiry (or none), revocable. Returns the plaintext once. */
+export async function issuePersonalToken(tx: StorageTx, userId: string, name: string, expiresAt: string | null, now = new Date()): Promise<{ token: string; record: AccessTokenRecord }> {
+  const token = `pact_p_${randomBytes(32).toString("base64url")}`;
+  const record: AccessTokenRecord = {
+    id: newId("token"),
+    userId,
+    kind: "personal",
+    name,
+    createdAt: now.toISOString(),
+    expiresAt,
+    lastUsedAt: null,
+    revokedAt: null,
+  };
+  await tx.auth.insertToken({ ...record, tokenHash: hashToken(token) });
+  return { token, record };
+}
+
 export interface Principal {
   user: User;
   token: AccessTokenRecord;
