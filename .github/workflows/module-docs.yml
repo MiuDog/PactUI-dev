@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @pactui/module-docs...
+      - run: pnpm install --frozen-lockfile --filter @pactui/module-docs... --filter @pactui/runner...
       # Fails when the code gained a field, capability, error code, tool or route the docs do not explain.
       - run: pnpm --filter @pactui/module-docs build
       - if: github.event_name != 'pull_request'
