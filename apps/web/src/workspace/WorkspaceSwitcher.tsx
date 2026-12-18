@@ -1,4 +1,4 @@
-import { Avatar, Button, Drawer, Menu, TextField } from "@pactui/ui";
+import { Avatar, Button, Menu, Modal, TextField } from "@pactui/ui";
 import { Check, Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,7 +61,7 @@ export function WorkspaceSwitcher({ onSwitch, onCreated }: Props) {
           { id: "settings", label: t("ws.settings"), icon: <Settings2 />, onSelect: () => navigate("/settings/core") },
         ]}
       />
-      <Drawer
+      <Modal
         open={creating}
         onOpenChange={setCreating}
         title={t("ws.create")}
@@ -86,7 +86,7 @@ export function WorkspaceSwitcher({ onSwitch, onCreated }: Props) {
             </p>
           )}
         </form>
-      </Drawer>
+      </Modal>
     </>
   );
 }

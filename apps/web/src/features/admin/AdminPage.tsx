@@ -5,11 +5,11 @@ import {
   Button,
   Card,
   Checkbox,
-  Drawer,
   EmptyState,
   ErrorState,
   Inspector,
   Menu,
+  Modal,
   Rail,
   RailItem,
   SearchField,
@@ -213,7 +213,7 @@ function CreateUserDrawer({ open, onOpenChange, onCreated }: { open: boolean; on
   };
   const valid = form.displayName.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) && form.password.length >= 8;
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} title={t("admin.newUser")}>
+    <Modal open={open} onOpenChange={onOpenChange} title={t("admin.newUser")}>
       <form className="web-form" onSubmit={submit} noValidate>
         <TextField label={t("auth.registerName")} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} required />
         <TextField label={t("auth.email")} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" required />
@@ -232,7 +232,7 @@ function CreateUserDrawer({ open, onOpenChange, onCreated }: { open: boolean; on
           </Button>
         </div>
       </form>
-    </Drawer>
+    </Modal>
   );
 }
 

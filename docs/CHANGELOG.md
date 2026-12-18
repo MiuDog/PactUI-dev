@@ -1,5 +1,9 @@
 # 變更紀錄
 
+## 2026-12-18（次要面板改為置中 Modal）
+
+- 依 chiayu 的要求「建立中心彈出視窗，將所有原本右側的選單都移到中心」，[ui/design-guidelines.md](ui/design-guidelines.md) §2 新增一條：建立／編輯表單與設定類次要面板一律用置中 `Modal`，手機改為底部抽屜；inspector 維持原樣（chiayu 選定）。
+
 ## 2026-12-18（產品定位：輕量框架與模組）
 
 - 新增 [concept/product-positioning.md](concept/product-positioning.md)：整理 chiayu 對產品定位的構想，包含出發點、定位（開發者自己決定管理多少內容）、價值、多模態溝通介面、模組是小型 harness 且規則只管自己、可擴充的能力、主要問題，以及兩個待釐清的問題（方法論會過時、如何對接專業工具），結論留給 chiayu。

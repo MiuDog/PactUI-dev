@@ -1,11 +1,10 @@
 import type { AgentSourceWithStatus, HarnessRef, Run } from "@pactui/protocol";
-import { Button, Drawer, OfflineBanner, Select, TextField, useToast } from "@pactui/ui";
+import { Button, Modal, OfflineBanner, Select, TextField, useToast } from "@pactui/ui";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorMessage } from "../../app/FullPageError";
 import { useLink } from "../../app/links";
 import { useSession } from "../../app/session";
-import { useIsPhone } from "../../app/useMedia";
 import { useAgentSources, useCreateRun, useRunnerHealth } from "../../data/agentQueries";
 import { useProject, useTasks } from "../../data/queries";
 import { FOCUS_HARNESS, harnessLabel, reasonLabel, useAgentNames } from "./labels";
@@ -37,7 +36,6 @@ export function unavailableReason(s: AgentSourceWithStatus): string | null {
 export function NewRunDrawer({ projectId, open, onOpenChange, taskId = null, initialPrompt = "", defaultHarness = FOCUS_HARNESS, onCreated }: NewRunDrawerProps) {
   const { t } = useTranslation();
   const toast = useToast();
-  const phone = useIsPhone();
   const link = useLink();
   const { team } = useSession();
   const names = useAgentNames();
@@ -102,10 +100,9 @@ export function NewRunDrawer({ projectId, open, onOpenChange, taskId = null, ini
   }
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={task ? t("runs.handOffTitle") : t("runs.newTitle")}
       description={t("runs.newLead")}
       footer={
@@ -181,6 +178,6 @@ export function NewRunDrawer({ projectId, open, onOpenChange, taskId = null, ini
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }

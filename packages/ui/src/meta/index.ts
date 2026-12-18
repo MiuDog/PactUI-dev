@@ -39,6 +39,7 @@ import { meta as ListItem } from "../navigation/ListItem.meta";
 import { meta as SectionHeader } from "../navigation/SectionHeader.meta";
 import { meta as Tabs } from "../navigation/Tabs.meta";
 import { meta as Drawer } from "../shell/Drawer.meta";
+import { meta as Modal } from "../shell/Modal.meta";
 import { meta as Inspector } from "../shell/Inspector.meta";
 import { meta as Rail } from "../shell/Rail.meta";
 import { meta as RailItem } from "../shell/RailItem.meta";
@@ -50,11 +51,11 @@ import { CATEGORY_IDS, type CategoryId, type ComponentMeta } from "./schema";
 export { ComponentMetaSchema, CATEGORIES, CATEGORY_IDS, ZONES, defineProps } from "./schema";
 export type { ComponentMeta, CategoryId, CategoryMeta, Zone, PropSchema, PropsSchema } from "./schema";
 
-const SHELL_ORDER = ["Shell", "Rail", "RailItem", "Sidebar", "StageHeader", "Inspector", "Drawer"];
+const SHELL_ORDER = ["Shell", "Rail", "RailItem", "Sidebar", "StageHeader", "Inspector", "Modal", "Drawer"];
 
 /** Every component meta, ordered by category (CATEGORY_IDS), shell in layout order, others by name. */
 export const allMetas: readonly ComponentMeta[] = [
-  Shell, Rail, RailItem, Sidebar, StageHeader, Inspector, Drawer,
+  Shell, Rail, RailItem, Sidebar, StageHeader, Inspector, Modal, Drawer,
   Button, IconButton, Menu,
   TextField, SearchField, Select, Checkbox, Composer, CopyField,
   ListItem, SectionHeader, Tabs, Breadcrumb, CommandPalette,

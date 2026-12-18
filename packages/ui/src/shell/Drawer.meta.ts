@@ -8,9 +8,10 @@ export const meta: ComponentMeta = {
   status: "stable",
   purpose: "從邊緣滑出的面板，處理暫時性的次要工作（建立表單、篩選、theme 編輯）。",
   semantics: "暫時離開主要流程的面板；關閉後回到原處。不是核准機制。",
-  whenToUse: ["手機上的建立／編輯表單", "篩選與設定面板", "catalog 的 theme 編輯器"],
+  whenToUse: ["需要邊看主畫面邊調整的面板（catalog 的 theme 編輯器，modal={false}）", "手機的「更多」選單（side=bottom）"],
   whenNotToUse: [
     "核准或確認對外動作 → DecisionCard（套件不得自建確認對話框）",
+    "建立／編輯表單、設定類次要面板 → Modal（置中彈出）",
     "對象詳情 → Inspector",
     "Shell 的 sidebar／inspector 浮層 → 由 Shell 自動處理",
   ],

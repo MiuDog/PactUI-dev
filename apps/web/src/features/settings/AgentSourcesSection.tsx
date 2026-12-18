@@ -1,12 +1,11 @@
 import { AGENT_SOURCE_TEMPLATES, type AgentSourceWithStatus } from "@pactui/protocol";
-import { Badge, Button, Card, Drawer, EmptyState, ErrorState, OfflineBanner, Skeleton, StageHeader, TextField, useToast } from "@pactui/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Modal, OfflineBanner, Skeleton, StageHeader, TextField, useToast } from "@pactui/ui";
 import { Bot, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorDetails, errorMessage } from "../../app/FullPageError";
 import { useLink } from "../../app/links";
 import { useSession } from "../../app/session";
-import { useIsPhone } from "../../app/useMedia";
 import { useAgentSources, useCheckAgentSource, useCreateAgentSource, useRemoveAgentSource, useRunnerHealth } from "../../data/agentQueries";
 import { reasonLabel, useAgentNames } from "../agents/labels";
 
@@ -127,7 +126,6 @@ type TemplateId = (typeof AGENT_SOURCE_TEMPLATES)[number]["registryId"] | "custo
 function AddSourceDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const phone = useIsPhone();
   const { team } = useSession();
   const create = useCreateAgentSource(team?.id ?? "");
   const [tpl, setTpl] = useState<TemplateId>("claude-agent-acp");
@@ -176,10 +174,9 @@ function AddSourceDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: 
   ];
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={t("sources.addTitle")}
       description={t("sources.addLead")}
       footer={
@@ -218,7 +215,7 @@ function AddSourceDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: 
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }
 

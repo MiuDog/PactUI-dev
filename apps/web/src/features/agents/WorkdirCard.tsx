@@ -1,12 +1,11 @@
 import type { Project, Workdir } from "@pactui/protocol";
-import { Badge, Button, Card, Drawer, Select, TextField, useToast } from "@pactui/ui";
+import { Badge, Button, Card, Modal, Select, TextField, useToast } from "@pactui/ui";
 import { FolderGit2, Pencil } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorMessage } from "../../app/FullPageError";
 import { useLink } from "../../app/links";
 import { useSession } from "../../app/session";
-import { useIsPhone } from "../../app/useMedia";
 import { useBindWorkdir, useEnvironments } from "../../data/agentQueries";
 import { useAgentNames } from "./labels";
 
@@ -56,7 +55,6 @@ export function WorkdirCard({ project, readOnly = false }: { project: Project; r
 function WorkdirDrawer({ project, open, onOpenChange }: { project: Project; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const phone = useIsPhone();
   const link = useLink();
   const { team } = useSession();
   const envs = useEnvironments(team?.id);
@@ -92,10 +90,9 @@ function WorkdirDrawer({ project, open, onOpenChange }: { project: Project; open
   };
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={t("workdir.drawerTitle", { name: project.name })}
       description={t("workdir.drawerLead")}
       footer={
@@ -147,6 +144,6 @@ function WorkdirDrawer({ project, open, onOpenChange }: { project: Project; open
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }

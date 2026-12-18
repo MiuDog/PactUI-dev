@@ -10,7 +10,7 @@
 3. 每個區域都要處理 載入／空／錯誤／離線 四種狀態。
 4. 對外動作一律透過 `DecisionCard`，不要自建確認對話框。
 
-共 42 個元件、50 個語意 token、3 個內建 theme。
+共 43 個元件、50 個語意 token、3 個內建 theme。
 
 ## 基礎（foundations）
 
@@ -104,6 +104,7 @@
 | [`Sidebar`](#pactuisidebar) | 左 sidebar 的內容框架：大標題、搜尋、分組的對象清單。 | sidebar |
 | [`StageHeader`](#pactuistage-header) | stage 頂端 60px 標頭：麵包屑、標題、動作，以及殼層固定的 inspector 切換鍵。 | stage |
 | [`Inspector`](#pactuiinspector) | 右側 inspector 的內容框架：分頁或標題、關閉鍵、卡片群組。 | inspector |
+| [`Modal`](#pactuimodal) | 畫面中央彈出的視窗，處理暫時性的次要工作（建立表單、配對、新增模組、匯入）。 | stage |
 | [`Drawer`](#pactuidrawer) | 從邊緣滑出的面板，處理暫時性的次要工作（建立表單、篩選、theme 編輯）。 | stage |
 
 ### Shell
@@ -114,7 +115,7 @@ rail 換功能、左 sidebar 換對象、stage 做事、inspector 看細節；�
 
 **何時用：** 每個第一方與第三方介面套件的外框（一個 app 一個 Shell）；catalog 與預覽中示範完整版型
 
-**何時不用：** 套件內部的分欄 → 用 stage 內的版面，不要巢狀 Shell；單純的對話框 → Drawer
+**何時不用：** 套件內部的分欄 → 用 stage 內的版面，不要巢狀 Shell；單純的對話框 → Modal
 
 **規則：**
 
@@ -369,15 +370,58 @@ rail 換功能、左 sidebar 換對象、stage 做事、inspector 看細節；�
 </Inspector>
 ```
 
+### Modal
+
+<a id="pactuimodal"></a>`pactui.modal` · stable
+
+暫時離開主要流程的視窗；關閉後回到原處。手機上自動改為底部抽屜。不是核准機制。
+
+**何時用：** 建立／編輯表單（新任務、新專案、新執行）；設定類的次要面板（配對 runner、新增模組、匯入）；原本從右側滑出的面板
+
+**何時不用：** 核准或確認對外動作 → DecisionCard（套件不得自建確認對話框）；對象詳情 → Inspector；需要邊看主畫面邊調整（例如 theme 即時編輯）→ Drawer modal={false}；快速跳轉與指令 → CommandPalette
+
+**規則：**
+
+- title 必填（可存取名稱）
+- footer 放動作，最多一個 primary
+- Esc 與點遮罩可關閉
+- 不要在 Modal 裡再開 Modal 或 Drawer
+
+**變體：** `sm`（420px，簡短表單）、`md`（560px（預設））、`lg`（760px，內容較多的面板）
+
+| prop | 型別 | 預設 | 說明 |
+| --- | --- | --- | --- |
+| `open` | `boolean` |  | 受控開關 |
+| `onOpenChange` | `(open: boolean) => void` |  | 開關變更 |
+| `trigger` | `ReactElement` |  | 觸發元素 |
+| `title`（必填） | `ReactNode` | `"新任務"` | 標題 |
+| `description` | `ReactNode` |  | 說明 |
+| `size` | `"sm" \\| "md" \\| "lg"` | `"md"` | 寬度 |
+| `footer` | `ReactNode` |  | 底部動作 |
+| `children`（必填） | `ReactNode` |  | 內容 |
+| `container` | `HTMLElement \| null` |  | Portal 容器 |
+
+**Token：** `color.surface` `color.ink` `color.ink2` `color.line` `color.hover` `color.scrim` `radius.lg` `radius.sm` `motion.normal` `color.shadow`
+
+**無障礙：** Radix Dialog：role=dialog、aria-modal、焦點鎖定、Esc 關閉並還原焦點；Dialog.Title 提供名稱，description 提供說明
+
+**響應式：** 寬度不超過視窗減 32px；≤ 640px 視窗改為底部抽屜，高度上限 85dvh
+
+**相關：** `pactui.drawer`、`pactui.decision-card`、`pactui.command-palette`
+
+```tsx
+<Modal title="新任務" open={open} onOpenChange={setOpen} footer={<Button variant="primary">建立</Button>}>…</Modal>
+```
+
 ### Drawer
 
 <a id="pactuidrawer"></a>`pactui.drawer` · stable
 
 暫時離開主要流程的面板；關閉後回到原處。不是核准機制。
 
-**何時用：** 手機上的建立／編輯表單；篩選與設定面板；catalog 的 theme 編輯器
+**何時用：** 需要邊看主畫面邊調整的面板（catalog 的 theme 編輯器，modal={false}）；手機的「更多」選單（side=bottom）
 
-**何時不用：** 核准或確認對外動作 → DecisionCard（套件不得自建確認對話框）；對象詳情 → Inspector；Shell 的 sidebar／inspector 浮層 → 由 Shell 自動處理
+**何時不用：** 核准或確認對外動作 → DecisionCard（套件不得自建確認對話框）；建立／編輯表單、設定類次要面板 → Modal（置中彈出）；對象詳情 → Inspector；Shell 的 sidebar／inspector 浮層 → 由 Shell 自動處理
 
 **規則：**
 

@@ -1,6 +1,6 @@
 import type { CollectionDecl, Module, PactRecord, Project, TaskStatus } from "@pactui/protocol";
 import { PactApiError } from "@pactui/sdk";
-import { Badge, Button, Drawer, EmptyState, KanbanColumn, ListItem, Menu, SectionHeader, Select, Sidebar, Skeleton, StageHeader, TaskCard, TextField, useToast } from "@pactui/ui";
+import { Badge, Button, EmptyState, KanbanColumn, ListItem, Menu, Modal, SectionHeader, Select, Sidebar, Skeleton, StageHeader, TaskCard, TextField, useToast } from "@pactui/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Blocks, FolderKanban, MoreHorizontal, Plus } from "lucide-react";
 import { useState, type DragEvent } from "react";
@@ -42,7 +42,7 @@ function CreateDrawer({ module, actionId, open, onOpenChange, onCreate, busy }: 
   const [values, setValues] = useState<Record<string, string>>({});
   const ready = fields.every((f) => values[f]?.trim());
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
       title={t("modboard.newCard")}
@@ -67,7 +67,7 @@ function CreateDrawer({ module, actionId, open, onOpenChange, onCreate, busy }: 
           />
         ))}
       </div>
-    </Drawer>
+    </Modal>
   );
 }
 
