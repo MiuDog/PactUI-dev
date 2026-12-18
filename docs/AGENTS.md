@@ -12,7 +12,7 @@
 | `AGENTS.md`、`CLAUDE.md` | agent 與維護者 | 撰寫習慣、維護流程、各子目錄的格式 |
 | `STATUS.md` | 維護者 | 階段、各文件狀態、版本、最後更新日期、已知問題 |
 | `CHANGELOG.md` | 維護者 | 每次修訂的紀錄 |
-| `concept/` | 讀者 | 構想 01 至 08、現有問題一至四（`problem-1` 至 `problem-4`）、成本效益與可行性評估、參考來源 |
+| `concept/` | 讀者 | 構想 01 至 08、現有問題一至四（`problem-1` 至 `problem-4`）、成本效益與可行性評估、產品定位（`product-positioning.md`）、參考來源 |
 | `spec/` | 讀者 | 規劃書，`00-overview.md` 是總覽 |
 | `sdk/` | 讀者 | SDK reference，`00-overview.md` 是總覽 |
 | `ui/` | 讀者 | 介面草圖（`wireframes.html` 與說明 `wireframes.md`）、設計規範 |

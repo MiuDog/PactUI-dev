@@ -1,5 +1,10 @@
 # 變更紀錄
 
+## 2026-12-18（產品定位：輕量框架與模組）
+
+- 新增 [concept/product-positioning.md](concept/product-positioning.md)：整理 chiayu 對產品定位的構想，包含出發點、定位（開發者自己決定管理多少內容）、價值、多模態溝通介面、模組是小型 harness 且規則只管自己、可擴充的能力、主要問題，以及兩個待釐清的問題（方法論會過時、如何對接專業工具），結論留給 chiayu。
+- [README.md](README.md) 的「專案原型計畫發想」新增「產品定位：輕量框架」，「構想」表加一列；同步 [STATUS.md](STATUS.md) 與 [AGENTS.md](AGENTS.md)。
+
 ## 2026-12-17（模組接上工作空間就能讀取指定欄位）
 
 - 依 chiayu 的補充「真相來源只有該工作空間內的資料狀態，當然不包含敏感資訊，只需要各確保模組介面接到工作空間就能自動讀取特定欄位取得資訊」，[D-0028](decisions/0028-workspace-source-of-truth.md) 加上第 4、5 條。

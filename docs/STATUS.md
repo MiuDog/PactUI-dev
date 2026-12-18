@@ -24,6 +24,7 @@
 | [07 可行性評估](concept/07-feasibility.md) | 草稿 | 2026-12-07 | 協定與競品資訊需定期複查 |
 | [08 能力邊界與 API](concept/08-capabilities-api.md) | 骨架 | | 待細化 |
 | [問題一至四](README.md#現有問題分析與需求定義) | 草稿 | 2026-12-17 | 由 README 搬到 concept/problem-1～4；問題二的解法與四題結論待 chiayu 填 |
+| [產品定位：輕量框架與模組](concept/product-positioning.md) | 草稿 | 2026-12-18 | chiayu 2026-12-18 的構想；問題 A、B 的結論待 chiayu 填 |
 | [成本效益與可行性評估](concept/cost-benefit-and-feasibility.md) | 草稿 | 2026-12-17 | 以「工作空間」為評估對象；第四節是 chiayu 要求的看法 |
 | [應用範例](README.md#應用範例) | 草稿 | 2026-12-17 | 46 份，自己的專案 17、接案 11、先前場景 18；現況對照依 2026-12-17 的程式（M2） |
 | [使用 SOP](README.md#使用-sop) | 草稿 | 2026-12-17 | 4 份；七種任務類型、八個主要步驟；現況依 2026-12-17 的程式（M2）。介面原型是 apps/web 的 `/sop`，示範資料寫在 `apps/web/src/features/sop/`，內容抄自 02，文件改了要一起改。原型最上層改成工作空間（03），工作空間只存在瀏覽器，伺服器仍是 Team → Project；對不上的地方列在 03 |
