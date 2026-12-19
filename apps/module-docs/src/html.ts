@@ -169,3 +169,74 @@ export function boundary(can: string[], cannot: string[]): string {
 
 export const note = (text: string, kind: "info" | "warn" = "info") => `<div class="note ${kind}">${md(text)}</div>`;
 export const tag = (text: string, kind: "ok" | "warn" | "mute" | "accent" = "mute") => `<span class="tag ${kind}">${esc(text)}</span>`;
+
+/* ---------- reference entries (one shape for every member: property, method, constant) ---------- */
+
+export interface Param {
+  name: string;
+  /** Rendered type (HTML). */
+  type: string;
+  optional?: boolean;
+  /** Markdown. */
+  text?: string;
+  /** Extra HTML under the parameter (nested fields). */
+  more?: string;
+}
+
+export interface Member {
+  id: string;
+  name: string;
+  /** Label beside the name, e.g. the HTTP method badge. Already HTML. */
+  badge?: string;
+  /** One or more signature lines, already HTML. */
+  sig: string[];
+  /** Markdown. */
+  text?: string;
+  /** "型別：…" line, HTML. */
+  type?: string;
+  params?: Param[];
+  /** Several parameter lists with their own headings (路徑參數, 查詢參數, 請求本文). */
+  paramGroups?: { title: string; lead?: string; params: Param[] }[];
+  /** HTML after the 回傳 label. */
+  returns?: string;
+  /** Markdown or HTML (strings starting with "<" are kept). */
+  notes?: string[];
+  /** Extra HTML at the end (examples, tables). */
+  extra?: string;
+}
+
+export const mdOrHtml = (s: string) => (s.startsWith("<") ? s : md(s));
+
+/** One entry in the order of the Minecraft Script API reference: name, signature, text, parameters, returns, notes. */
+export function member(m: Member): string {
+  const out = [`<div class="ep mem" id="${esc(m.id)}">`, `<h3>${m.badge ? `${m.badge} ` : ""}<code class="k">${esc(m.name)}</code></h3>`];
+  for (const s of m.sig) out.push(`<p class="sigline"><code>${s}</code></p>`);
+  if (m.text) out.push(`<div class="mem-text">${mdOrHtml(m.text)}</div>`);
+  if (m.type) out.push(`<p class="mem-type">型別：${m.type}</p>`);
+  const groups = [...(m.params?.length ? [{ title: "參數", params: m.params }] : []), ...(m.paramGroups ?? []).filter((g) => g.params.length || g.lead)];
+  for (const g of groups) {
+    out.push(`<h4>${esc(g.title)}</h4>`);
+    if (g.lead) out.push(`<div class="pd">${mdOrHtml(g.lead)}</div>`);
+    if (!g.params.length) continue;
+    out.push(`<ul class="params">`);
+    for (const pa of g.params)
+      out.push(`<li><b>${esc(pa.name)}${pa.optional ? "?" : ""}</b>：<i class="ty">${pa.type}</i>${pa.text ? `<div class="pd">${mdOrHtml(pa.text)}</div>` : ""}${pa.more ?? ""}</li>`);
+    out.push(`</ul>`);
+  }
+  if (m.returns) out.push(`<p class="mem-ret"><b>回傳</b> ${m.returns}</p>`);
+  if (m.notes?.filter(Boolean).length) out.push(`<div class="mem-notes"><span>注意：</span><ul>${m.notes.filter(Boolean).map((n) => `<li>${mdOrHtml(n)}</li>`).join("")}</ul></div>`);
+  if (m.extra) out.push(m.extra);
+  out.push("</div>");
+  return out.join("\n");
+}
+
+/** The bare name lists of a module page: alphabetical links, several columns. */
+export function names(items: { name: string; href: string }[]): string {
+  const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return `<ul class="names">${sorted.map((i) => `<li><a href="${esc(i.href)}"><code>${esc(i.name)}</code></a></li>`).join("")}</ul>`;
+}
+
+/** "方法" / "屬性" index at the top of a class page: anchors to the entries below. */
+export function memberIndex(items: { name: string; id: string }[]): string {
+  return `<ul class="names idx">${items.map((i) => `<li><a href="#${esc(i.id)}"><code>${esc(i.name)}</code></a></li>`).join("")}</ul>`;
+}
