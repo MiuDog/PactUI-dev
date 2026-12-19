@@ -33,7 +33,7 @@ import { FIELD_DOCS_BY_TYPE, FIELD_GENERIC } from "./docs/fields.js";
 import { PLANNED } from "./docs/planned.js";
 import { ENUM_DOCS, TYPE_DOCS, TYPE_GROUPS } from "./docs/types.js";
 import { mcpTools } from "./extract.js";
-import { code, constraints, esc, h2, h3, jsonSchema, md, note, p, pin, table, tag, typeSummary, ul, type Page } from "./html.js";
+import { code, constraints, esc, h2, h3, jsonSchema, md, member, memberIndex, names, note, p, pin, table, tag, typeSummary, ul, type Page, type Param } from "./html.js";
 import { problems } from "./pages.js";
 import { loc, read, type Loc } from "./source.js";
 
@@ -153,6 +153,72 @@ function fieldTable(type: string, s: Z, withUse: boolean, usage?: (path: string)
   );
 }
 
+/** Default value of a field, when the schema has one. */
+function defaultOf(s: Z): string | null {
+  try {
+    const d = (jsonSchema(s) as { default?: unknown }).default;
+    return d === undefined ? null : JSON.stringify(d);
+  } catch {
+    return null;
+  }
+}
+
+const anchorOf = (path: string) => `p-${path.replace(/[^a-zA-Z0-9]+/g, "-")}`;
+
+/** Properties of an object type, one entry each (name, `name?: Type;`, text, 型別, notes). */
+export function propertyEntries(type: string, s: Z, usage?: (path: string) => string, docOf?: (path: string, leaf: string) => string): string {
+  const rs = rows(s);
+  const index = memberIndex(rs.map((r) => ({ name: r.path, id: anchorOf(r.path) })));
+  const entries = rs.map((r) => {
+    const leaf = r.path.split(".").pop()!;
+    usedDocKeys.add(`${type}.${r.path}`);
+    const optional = !r.required;
+    const def = peel(r.schema).hasDefault ? defaultOf(r.schema) : null;
+    const input = isInput(type);
+    const notes: string[] = [];
+    if (input) notes.push(r.required ? "必填。" : def !== null ? `可省略，省略時是 \`${def}\`。` : "可省略。");
+    else if (optional && !peel(r.schema).hasDefault) notes.push("可能沒有這個欄位。");
+    const cons = consOf(r.schema);
+    if (cons) notes.push(`<span>限制：${cons}</span>`);
+    const use = usage?.(r.path);
+    if (use) notes.push(`<span>讀取這個欄位的程式：${use}</span>`);
+    return member({
+      id: anchorOf(r.path),
+      name: r.path,
+      sig: [`${esc(r.path.split(".").pop()!)}${optional ? "?" : ""}: ${ty(r.schema)};`],
+      text: docOf ? docOf(r.path, leaf) : fieldDoc(type, r.path, leaf, true),
+      type: `<span class="ty">${ty(r.schema)}</span>`,
+      notes,
+    });
+  });
+  return index + entries.join("\n");
+}
+
+/** Parameters for a call: one per field of an object schema (nested fields under their parent). */
+export function paramsOf(owner: string, s: Z, docOf?: (path: string, leaf: string) => string): Param[] {
+  const rs = rows(s);
+  const top = rs.filter((r) => r.depth === 0);
+  const sub = (k: string): Param[] =>
+    rs
+      .filter((r) => r.depth === 1 && r.path.startsWith(`${k}.`))
+      .map((r) => ({ name: r.path.split(".").pop()!, type: ty(r.schema), optional: !r.required, text: (docOf ?? ((pa, l) => fieldDoc(owner, pa, l, false)))(r.path, r.path.split(".").pop()!) + (consOf(r.schema) ? `（${stripTags(consOf(r.schema))}）` : "") }));
+  return top.map((r) => {
+    const kids = sub(r.path);
+    const text = (docOf ?? ((pa, l) => fieldDoc(owner, pa, l, false)))(r.path, r.path);
+    const cons = consOf(r.schema);
+    return {
+      name: r.path,
+      type: ty(r.schema),
+      optional: !r.required,
+      text: text + (cons ? `（${stripTags(cons)}）` : ""),
+      more: kids.length ? `<ul class="params">${kids.map((k) => `<li><b>${esc(k.name)}${k.optional ? "?" : ""}</b>：<i class="ty">${k.type}</i>${k.text ? `<div class="pd">${md(k.text)}</div>` : ""}</li>`).join("")}</ul>` : undefined,
+    };
+  });
+}
+export const paramList = (ps: Param[]) =>
+  `<ul class="params plain">${ps.map((k) => `<li><b>${esc(k.name)}${k.optional ? "?" : ""}</b>：<i class="ty">${k.type}</i>${k.text ? `<div class="pd">${md(k.text)}</div>` : ""}${k.more ?? ""}</li>`).join("")}</ul>`;
+const stripTags = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
+
 /** Plain table for local (server-only) schemas and payloads: docs are best-effort. */
 function looseTable(owner: string, s: Z, input = !owner.startsWith("event:")): string {
   const opts = unionOptions(s);
@@ -215,6 +281,31 @@ function enumTable(t: TypeInfo, values: string[]): string {
   );
 }
 
+/** Enum values as constants: `"value"`, what it means, and (for error codes) the HTTP status. */
+export function enumEntries(t: TypeInfo, values: string[]): string {
+  const docs: Record<string, string> =
+    t.name === "ErrorCode" ? ERROR_DOCS : t.name === "Capability" ? CAPABILITY_DOCS : t.name === "CoreKind" ? CORE_KIND_DOCS : (ENUM_DOCS[t.name] ?? {});
+  if (!["ErrorCode", "Capability", "CoreKind"].includes(t.name)) {
+    for (const v of values) if (!(v in docs)) problems.push(`docs/types.ts: ENUM_DOCS.${t.name} 缺少 ${v}`);
+    for (const k of Object.keys(docs)) if (!values.includes(k)) problems.push(`docs/types.ts: ENUM_DOCS.${t.name}.${k} 已不在程式裡`);
+  }
+  const id = (v: string) => `v-${v.replace(/[^a-zA-Z0-9]+/g, "-")}`;
+  return (
+    memberIndex(values.map((v) => ({ name: v, id: id(v) }))) +
+    values
+      .map((v) =>
+        member({
+          id: id(v),
+          name: v,
+          sig: [`${esc(t.name)}: <span class="ty">"${esc(v)}"</span>`],
+          text: docs[v] ?? "",
+          notes: t.name === "ErrorCode" ? [`HTTP 狀態 ${P.ERROR_STATUS[v as P.ErrorCode]}。`] : [],
+        }),
+      )
+      .join("\n")
+  );
+}
+
 function transitions(): string {
   const st = P.TaskStatus.options;
   return table(
@@ -271,20 +362,24 @@ export function typePage(t: TypeInfo): Page {
   const opts = unionOptions(s);
   const sh = shapeOf(s);
   const isModuleType = Object.keys(FIELD_DOCS).some((k) => k.startsWith(`${t.name}.`));
-  if (en) body.push(h2("values", "值"), enumTable(t, en));
+  if (en) body.push(h2("constants", "常數"), enumEntries(t, en));
   else if (sh) {
-    body.push(h2("fields", "欄位"));
-    if (isModuleType) {
-      body.push(
-        fieldTable(t.name, s, true, (path) => {
-          const d = FIELD_DOCS[`${t.name}.${path}`];
-          if (!d) return "";
-          if (d.use === null) return tag("由 schema 驗證", "mute");
-          const used = usageOf(d.use);
-          return used.length ? used.slice(0, 2).map((l) => pin(l)).join(" ") + (used.length > 2 ? ` <span class="more">另 ${used.length - 2} 處</span>` : "") : tag("目前沒有程式讀取", "warn");
-        }),
-      );
-    } else body.push(fieldTable(t.name, s, false));
+    body.push(h2("properties", "屬性"));
+    body.push(
+      propertyEntries(
+        t.name,
+        s,
+        isModuleType
+          ? (path) => {
+              const d = FIELD_DOCS[`${t.name}.${path}`];
+              if (!d) return "";
+              if (d.use === null) return "由 schema 驗證，沒有另外讀取。";
+              const used = usageOf(d.use);
+              return used.length ? used.slice(0, 2).map((l) => pin(l)).join(" ") + (used.length > 2 ? ` <span class="more">另 ${used.length - 2} 處</span>` : "") : tag("目前沒有程式讀取", "warn");
+            }
+          : undefined,
+      ),
+    );
   } else if (opts) {
     body.push(h2("variants", "形式"));
     opts.forEach((o, i) => {
@@ -294,11 +389,11 @@ export function typePage(t: TypeInfo): Page {
       const label = named ? typeLink(named) : disc ? `<code>${esc(disc[0])}: ${esc(JSON.stringify(literalValues(disc[1])![0]))}</code>` : `形式 ${i + 1}`;
       body.push(`<h3>${label}</h3>`);
       if (named) body.push(p(TYPE_DOCS[named]?.text ?? ""));
-      else if (osh) body.push(fieldTable(t.name, o, false));
+      else if (osh) body.push(paramList(paramsOf(t.name, o)));
       else body.push(`<p><span class="ty">${ty(o)}</span> ${consOf(o)}</p>`);
     });
   } else {
-    body.push(h2("shape", "格式"), `<p><span class="ty">${ty(s, true)}</span></p>`, consOf(s) ? `<p class="cons">${consOf(s)}</p>` : "");
+    body.push(h2("shape", "定義"), `<p class="sigline"><code>type ${esc(t.name)} = ${ty(s, true)}</code></p>`, consOf(s) ? `<p class="cons">限制：${consOf(s)}</p>` : "");
   }
   body.push(extras(t.name));
   body.push(usedBy(t.name));
@@ -320,27 +415,6 @@ function usageOf(re: RegExp): Loc[] {
   const k = re.source;
   if (!usageCache.has(k)) usageCache.set(k, usageFn ? usageFn(re) : []);
   return usageCache.get(k)!;
-}
-
-export function typesIndexPage(): Page {
-  for (const k of Object.keys(TYPE_DOCS)) if (!TYPE_BY_NAME.has(k)) problems.push(`docs/types.ts: TYPE_DOCS.${k} 已不在程式裡`);
-  for (const g of new Set(Object.values(TYPE_DOCS).map((d) => d.group))) if (!TYPE_GROUPS.some((x) => x.id === g)) problems.push(`docs/types.ts: 未知的群組 ${g}`);
-  const body = TYPE_GROUPS.map((g) => {
-    const ts = TYPES.filter((t) => groupOfType(t) === g.id);
-    return h2(`g-${g.id}`, g.title) + table(["型別", "種類", "說明"], ts.map((t) => [typeLink(t.name), tag(kindLabel(t), "mute"), md(TYPE_DOCS[t.name]?.text ?? "")]), "compact");
-  });
-  body.push(
-    h2("internal", "不在這份參考裡的型別"),
-    p(`Runner 與伺服器之間的連線訊息（${INTERNAL_TYPES.map((t) => `\`${t.name}\``).join("、")}）是內部協定，harness 不會用到。`),
-    p(`別名：${[...ALIASES].map(([a, b]) => `\`${a}\` = ${typeLink(b)}`).join("、")}。`),
-  );
-  return {
-    slug: "types",
-    title: "型別索引",
-    group: "型別",
-    lead: `\`@pactui/protocol\` 匯出的 ${TYPES.length} 個型別，每個一頁。欄位、型別與限制從 zod schema 讀出；伺服器用同一份 schema 驗證請求。`,
-    body: body.join("\n"),
-  };
 }
 
 const kindLabel = (t: TypeInfo) => ({ object: "物件", enum: "列舉", union: "聯集", string: "字串" })[t.kind] ?? t.kind;
@@ -382,20 +456,79 @@ function resCell(r: ApiRoute): string {
   return String(r.status);
 }
 
+/** Method name of a route: its ENDPOINTS key, or one made from the path. */
+export const methodName = (r: ApiRoute) =>
+  r.key ??
+  `${r.method.toLowerCase()}${r.path
+    .split("/")
+    .filter((x) => x && !x.startsWith("{"))
+    .map((x) => x.replace(/(^|[-_])([a-z])/g, (_m, _d, c: string) => c.toUpperCase()))
+    .join("")}`;
+
+/** `projectId` → "專案的 ID（`prj_…`）". */
+function pathParam(name: string): Param {
+  const kind = name.replace(/Id$/, "");
+  const prefix = (P.ID_PREFIX as Record<string, string>)[kind];
+  const label = FIELD_GENERIC[name] ?? (prefix ? `ID（\`${prefix}_…\`）。` : "");
+  return { name, type: "string", text: label || (name === "source" ? "讀取來源：`workspace`、`core`、`project` 等，或 `collection:<模組>:<集合>`。" : name === "version" ? "模組版本（整數）。" : name === "actionId" ? "`<模組 ID>.<動作名稱>`。" : name === "collectionId" ? "`<模組 ID>:<集合名稱>`。" : "") };
+}
+
+function returnsOf(r: ApiRoute): string {
+  const d = ENDPOINT_DOCS[routeKey(r)];
+  if (r.status === 204) return "`204`，沒有內容。".replace(/`([^`]+)`/g, "<code>$1</code>");
+  if (r.res) {
+    const item = pageItem(r.res);
+    if (item) return `<code>${r.status}</code> 分頁 <code>{ items: </code>${ty(item)}<code>[], nextCursor: string | null }</code>`;
+    const sh = shapeOf(r.res);
+    if (!NAME_OF.has(r.res) && sh) return `<code>${r.status}</code> <code>{ ${Object.entries(sh).map(([k, f]) => `${esc(k)}: ${stripTags(ty(f))}`).join(", ")} }</code>`;
+    return `<code>${r.status}</code> ${ty(r.res)}`;
+  }
+  if (d?.res) return `<code>${r.status}</code> ${md(d.res).replace(/^<p>|<\/p>$/g, "")}`;
+  problems.push(`docs/endpoints.ts: ${routeKey(r)} 沒有回應格式（ENDPOINTS 沒寫 res），請寫 res`);
+  return `<code>${r.status}</code>`;
+}
+
+function permNote(r: ApiRoute): string {
+  const d = ENDPOINT_DOCS[routeKey(r)];
+  if (d?.auth) return `權限：${esc(d.auth)}`;
+  if (r.perm) {
+    const role = ROLES.find((x) => x.action === r.perm!.action);
+    return `<span>權限：<code>${esc(r.perm.action)}</code>，角色 ${(role?.roles ?? []).join("、")}。檢查在 ${pin(r.perm.at)}</span>`;
+  }
+  if (PUBLIC_ROUTES.has(r.path)) return "不需要 token。";
+  problems.push(`docs/endpoints.ts: ${routeKey(r)} 找不到權限檢查，請寫 auth`);
+  return "";
+}
+
 function endpointBlock(r: ApiRoute): string {
   const d = ENDPOINT_DOCS[routeKey(r)];
-  const params = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => `<code>${m[1]}</code>`);
-  const parts = [
-    `<div class="ep" id="${routeAnchor(r)}">`,
-    `<h3><span class="m m-${r.method.toLowerCase()}">${r.method}</span> <code class="path">${esc(r.path)}</code>${r.key ? ` <span class="opid">${esc(r.key)}</span>` : ""}</h3>`,
-    p(d?.text ?? ""),
-    `<div class="meta"><span><b>權限</b>${permCell(r)}</span>${params.length ? `<span><b>路徑參數</b>${params.join(" ")}</span>` : ""}<span><b>回應</b>${resCell(r)}</span><span><b>實作</b>${pin(r.at)}</span></div>`,
-  ];
-  if (r.binary) parts.push(p("本文：zip 檔（`Content-Type: application/zip`），或 JSON `{ packageBase64 }`。"));
-  else if (r.body) parts.push(`<div class="io"><b>請求本文</b> ${schemaRef(r.body, r.body.name)}</div>`);
-  if (r.query) parts.push(`<div class="io"><b>查詢參數</b> ${r.query.exported ? typeLink(r.query.name) : `<code>${esc(r.query.name)}</code>（伺服器內部）`}</div>`, looseTable(r.query.name, r.query.schema));
-  parts.push("</div>");
-  return parts.join("\n");
+  const path = [...r.path.matchAll(/\{(\w+)\}/g)].map((m) => pathParam(m[1]!));
+  const groups: { title: string; lead?: string; params: Param[] }[] = [];
+  if (path.length) groups.push({ title: "路徑參數", params: path });
+  if (r.query) groups.push({ title: "查詢參數", lead: r.query.exported ? `<p>型別 ${typeLink(r.query.name)}。</p>` : "", params: paramsOf(r.query.name, r.query.schema, r.query.exported ? undefined : (pa, l) => FIELD_DOCS_BY_TYPE[`${r.query!.name}.${pa}`] ?? FIELD_GENERIC[l] ?? "") });
+  if (r.binary) groups.push({ title: "請求本文", lead: "zip 檔（`Content-Type: application/zip`），或 JSON `{ packageBase64 }`。", params: [] });
+  else if (r.body) {
+    const b = r.body;
+    const opts = unionOptions(b.schema);
+    groups.push({
+      title: "請求本文",
+      lead: b.exported ? `<p>型別 ${typeLink(b.name)}。</p>` : opts ? `下列 ${opts.length} 種形式之一。` : "",
+      params: opts ? [] : paramsOf(b.name, b.schema, b.exported ? undefined : (pa, l) => FIELD_DOCS_BY_TYPE[`${b.name}.${pa}`] ?? FIELD_GENERIC[l] ?? ""),
+    });
+    if (opts) opts.forEach((o, i) => groups.push({ title: `形式 ${i + 1}`, params: paramsOf(b.name, o, (pa, l) => FIELD_DOCS_BY_TYPE[`${b.name}.${pa}`] ?? FIELD_GENERIC[l] ?? "") }));
+  }
+  const args = [...path.map((x) => `${x.name}: string`), ...(r.query ? [`query?: ${r.query.exported ? r.query.name : "{…}"}`] : []), ...(r.binary ? ["package: zip"] : r.body ? [`body: ${r.body.exported ? r.body.name : "{…}"}`] : [])];
+  const ret = r.status === 204 ? "void" : r.res ? (pageItem(r.res) ? `Page<${stripTags(ty(pageItem(r.res)!))}>` : NAME_OF.get(r.res) ?? (shapeOf(r.res) ? "{…}" : stripTags(ty(r.res)))) : "…";
+  return member({
+    id: routeAnchor(r),
+    name: methodName(r),
+    badge: `<span class="m m-${r.method.toLowerCase()}">${r.method}</span>`,
+    sig: [`${r.method} ${esc(r.path)}`, `${esc(methodName(r))}(${esc(args.join(", "))}): ${esc(ret)}`],
+    text: d?.text ?? "",
+    paramGroups: groups,
+    returns: returnsOf(r),
+    notes: [permNote(r), `<span>實作：${pin(r.at)}</span>`],
+  });
 }
 
 export function apiPages(): Page[] {
@@ -404,10 +537,10 @@ export function apiPages(): Page[] {
   for (const k of Object.keys(ENDPOINT_DOCS)) if (!live.has(k)) problems.push(`docs/endpoints.ts: ${k} 伺服器沒有這條路由`);
   const pages = API_GROUPS.map((g) => {
     const rs = LIVE.filter((r) => ENDPOINT_DOCS[routeKey(r)]?.group === g.id);
-    const body: string[] = [h2("list", "端點"), table(["方法與路徑", "說明"], rs.map((r) => [`<a href="#${routeAnchor(r)}"><span class="m m-${r.method.toLowerCase()}">${r.method}</span> <code class="path">${esc(r.path)}</code></a>`, md(ENDPOINT_DOCS[routeKey(r)]!.text.split("。")[0] + "。")]), "rest")];
+    const body: string[] = [h2("methods-index", "方法"), memberIndex(rs.map((r) => ({ name: methodName(r), id: routeAnchor(r) })))];
     if (g.id === "tasks") body.push(h2("transitions", "狀態轉換"), p("`POST /tasks/{taskId}/transition` 只接受下表的轉換，其他回 `invalid_transition`："), transitions());
     if (g.id === "events") body.push(p("事件的格式見 [EventEnvelopeBase](type-EventEnvelopeBase.html)，每種事件的 payload 見 [事件目錄](events.html)，即時訂閱見 [事件與即時](realtime.html)。"));
-    body.push(h2("detail", "詳細"), ...rs.map(endpointBlock));
+    body.push(h2("methods", "方法說明"), ...rs.map(endpointBlock));
     return { slug: `api-${g.id}`, title: g.title, group: "REST API", lead: g.lead, body: body.join("\n") };
   });
   const legacy = ROUTES.filter((r) => r.legacy);
@@ -668,14 +801,23 @@ export function eventPages(): Page[] {
     const body = types.map((t) => {
       const s = (P.EventSchemas as Record<string, Z>)[t]!;
       const sh = shapeOf(s);
-      return [
-        `<h2 id="${t.replace(/[^a-z0-9]+/g, "-")}"><code>${esc(t)}</code></h2>`,
-        p(EVENT_DOCS[t] ?? ""),
-        sh && Object.keys(sh).length ? looseTable(`event:${t}`, s) : unionOptions(s) ? looseTable(`event:${t}`, s) : p("沒有 payload。"),
-        `<p class="src">${pin(loc(EV, `"${t}":`))}</p>`,
-      ].join("\n");
+      const opts = unionOptions(s);
+      const doc = (owner: string) => (pa: string, l: string) => FIELD_DOCS_BY_TYPE[`${owner}.${pa}`] ?? FIELD_GENERIC[l] ?? "";
+      const groups = sh
+        ? [{ title: "payload 屬性", params: paramsOf(`event:${t}`, s, doc(`event:${t}`)), lead: Object.keys(sh).length ? "" : "沒有 payload。" }]
+        : opts
+          ? opts.map((o, i) => ({ title: `payload 形式 ${i + 1}`, params: paramsOf(`event:${t}`, o, doc(`event:${t}`)) }))
+          : [];
+      return member({
+        id: t.replace(/[^a-z0-9]+/g, "-"),
+        name: t,
+        sig: [`{ type: "${esc(t)}", payload: { ${sh ? esc(Object.keys(sh).join(", ")) : "…"} } }`],
+        text: EVENT_DOCS[t] ?? "",
+        paramGroups: groups,
+        notes: [`<span>定義：${pin(loc(EV, `"${t}":`))}</span>`],
+      });
     });
-    return { slug: `events-${d.id}`, title: `事件：${d.title}`, group: "事件", lead: `${types.length} 種事件。外層格式見 [EventEnvelopeBase](type-EventEnvelopeBase.html)。`, body: body.join("\n") };
+    return { slug: `events-${d.id}`, title: `${d.title}事件`, group: "事件", lead: `${types.length} 種事件。外層格式見 [EventEnvelopeBase](type-EventEnvelopeBase.html)。`, body: [h2("index", "事件類型"), memberIndex(types.map((t) => ({ name: t, id: t.replace(/[^a-z0-9]+/g, "-") }))), h2("detail", "說明"), ...body].join("\n") };
   });
 }
 

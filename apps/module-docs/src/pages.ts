@@ -107,15 +107,27 @@ export function overview(stats: { routes: number; types: number; events: number 
     group: "開始",
     lead: "工作空間保存所有上下文，並提供 LLM、agent、執行環境與 Worker 這些核心能力；功能都來自模組。這個網站寫的是 API **現在**能做什麼、停在哪裡，內容直接從 main 的程式產生。",
     body: [
-      `<div class="stats">${stat(stats.routes, "REST 端點", "api-workspaces.html")}${stat(stats.types, "型別（每個一頁）", "types.html")}${stat(stats.events, "事件類型", "realtime.html")}${stat(Object.keys(MCP_TOOLS).length, "MCP 工具", "mcp.html")}${stat(`${enforced}/${caps.length}`, "模組權限有伺服器檢查", "capabilities.html")}${stat(ErrorCode.options.length, "錯誤碼", "errors.html")}</div>`,
+      `<div class="stats">${stat(stats.routes, "REST 端點", "rest.html")}${stat(stats.types, "型別（每個一頁）", "types.html")}${stat(stats.events, "事件類型", "events.html")}${stat(Object.keys(MCP_TOOLS).length, "MCP 工具", "mcp.html")}${stat(`${enforced}/${caps.length}`, "模組權限有伺服器檢查", "capabilities.html")}${stat(ErrorCode.options.length, "錯誤碼", "errors.html")}</div>`,
       h2("who", "從哪裡開始"),
       table(
         ["你要做的事", "先讀"],
         [
           ["寫一個外部 harness：讀工作空間的上下文、套自己的策略、用核心能力做事", "[給 harness 開發者](guide-harness.html) → [認證與通則](guide-auth.html) → [取得核心能力](guide-core.html)"],
-          ["讓 agent 透過 MCP 使用工作空間", "[Agent（MCP）](mcp.html)"],
+          ["讓 agent 透過 MCP 使用工作空間", "[MCP 模組](mcp.html)"],
           ["寫一個模組：資料、動作、介面、伺服器程式", "[Manifest](manifest.html) → [伺服器程式與 Harness API](server-code.html) → [範例](example.html)"],
           ["知道哪些還不能用", "[能力邊界](boundary.html)、[規劃中](planned.html)"],
+        ].map((r) => r.map((c) => md(c))),
+      ),
+      h2("modules", "參考的讀法"),
+      p("參考分成五個模組，每個模組頁列出它的類別、介面、列舉、常數與錯誤；點進類別或介面，每個成員都照同一個順序寫：簽章、說明、參數、回傳、注意事項（權限、限制、可能的錯誤、出處）。"),
+      table(
+        ["模組", "內容"],
+        [
+          ["[REST API](rest.html)", "每個功能領域是一個類別，每個端點是一個方法"],
+          ["[@pactui/protocol](types.html)", "請求、回應、事件、manifest 的型別，以及常數與工具函式"],
+          ["[Harness API](harness.html)", "模組伺服器程式在沙盒裡呼叫的 `ctx.*`"],
+          ["[MCP](mcp.html)", "agent 用的工具"],
+          ["[事件](events.html)", "每種事件與它的 payload"],
         ].map((r) => r.map((c) => md(c))),
       ),
       h2("map", "API 依功能"),
@@ -310,12 +322,13 @@ export function serverCodePage(): Page {
       ),
       `<p class="src">出處：${pin(loc(MODSVC, "function hookInfo("))} ${pin(loc(MODSVC, "caller: actorOf(caller) }, harnessApi(hs)"))}</p>`,
       h2("api", "Harness API"),
+      p(`\`ctx\` 上有 ${["records", "dispatch", "llm", "util"].map((c) => `[\`${c}\`](harness-${c}.html)`).join("、")} 四組方法，每個方法的簽章、參數、回傳與錯誤見 [Harness API 模組](harness.html)。`),
       table(
-        ["方法", "簽章", "說明"],
-        HARNESS_METHODS.map((m) => [`<code class="k">${esc(m)}</code>`, `<code class="sig">${esc(HARNESS_DOCS[m]?.sig ?? "")}</code>`, md(HARNESS_DOCS[m]?.text ?? "")]),
+        ["方法", "說明"],
+        HARNESS_METHODS.map((m) => [`<a href="harness-${m.split(".")[0]}.html#m-${m.split(".")[1]}"><code class="k">ctx.${esc(m)}</code></a>`, md(HARNESS_DOCS[m]?.text ?? "")]),
+        "compact",
       ),
       `<p class="src">方法清單：${pin(loc(SOURCES.SANDBOX, "export const HARNESS_METHODS"))}　實作與檢查：${pin(loc(SOURCES.HARNESS, "export function harnessApi"))}</p>`,
-      p("記錄回傳的形狀是 `{ id, collection, state, data, archived, seq, updatedAt }`；派工是 `{ id, projectId, workerId, taskId, status, runId, notBefore, error, recordId }`。"),
       h2("events", "事件掛勾 on"),
       ul([
         "只有同時滿足這些條件，`on[事件類型]` 才會被呼叫：模組是上傳的、有 `command` 進入點、已啟用、接在事件所屬的專案、被核准 `subscribe:project`。",
@@ -348,47 +361,6 @@ export function serverCodePage(): Page {
       h2("example", "範例"),
       p("[目標看板](example.html) 的伺服器程式開頭："),
       code(exShort + "\n…", "js"),
-    ].join("\n"),
-  };
-}
-
-export function mcpPage(): Page {
-  const tools = mcpTools();
-  const names = Object.keys(MCP_TOOLS);
-  check("MCP_DOCS", names, MCP_DOCS);
-  for (const n of names) if (!tools.some((t) => t.name === n)) problems.push(`MCP_TOOLS 的 ${n} 在 tools.ts 找不到註冊`);
-  const rows = names.map((n) => {
-    const t = tools.find((x) => x.name === n);
-    const eff = (MCP_TOOLS as Record<string, { effect: string }>)[n]!.effect;
-    return [
-      `<code class="k">${esc(n)}</code>`,
-      tag(eff, eff === "read" ? "mute" : eff === "write" ? "accent" : "warn"),
-      `${md(MCP_DOCS[n] ?? "")}<div class="en">${esc(t?.description ?? "")}</div>`,
-      t ? pin(t.at) : tag("未註冊", "warn"),
-    ];
-  });
-  return {
-    slug: "mcp",
-    title: "Agent 介面（MCP）",
-    group: "參考",
-    lead: `Agent 透過 MCP（Streamable HTTP，\`${MCP_PATH}\`）使用 PactUI。模組的動作會變成 agent 的工具。`,
-    body: [
-      h2("actions", "模組動作變成工具"),
-      ul([
-        "用 run token 連線時，專案已接上、已啟用的模組裡，`exposeTo` 含 `agent` 的動作都會列成工具，名稱是 `<模組 ID>.<動作>`。",
-        "工具說明是動作的 `description`，輸入格式由 `inputSchema` 轉換；`effect: read` 標 readOnly，`external` 標 openWorld。",
-        "用個人 token 連線時不會列出模組動作。",
-      ]),
-      `<p class="src">出處：${pin(MCP_ACTION_TOOLS_AT())} ${pin(loc(MODSVC, "async agentActions("))}</p>`,
-      h2("tools", "內建工具"),
-      table(["工具", "效果", "說明（中文／程式裡的英文說明）", "註冊位置"], rows, "mcp"),
-      `<p class="src">清單：${pin(loc("packages/protocol/src/mcp.ts", "export const MCP_TOOLS"))}</p>`,
-      h2("auth", "連線"),
-      p("MCP 端點接受 run token（`pact_run_`，伺服器啟動 agent 時發）、外部 session token（`pact_x_`，見 [Run 與對話紀錄](api-runs.html)），或使用者 token。前兩種限定在一個專案。"),
-      h2("publish", "Agent 發布模組"),
-      p("Agent 可以自己寫模組：`pactui_module_scaffold` → 修改檔案 → `pactui_module_check` → `pactui_module_pack` → `pactui_module_publish`。發布會先開一個核准待決，人按核准後才寫進組織目錄；作者欄位會被改成這個 agent 與 run。安裝與接上仍由人做。"),
-      `<div class="planned"><div class="planned-head">規劃中（新定位）</div>${md("agent 不自行開發模組，改成搜尋並啟用模組，導入層級由人決定；上面這組模組工具會依此調整。見 [規劃中](planned.html)。")}</div>`,
-      `<p class="src">出處：${pin(loc(MODSVC, "async requestAgentPublish("))} ${pin(loc(MODSVC, "private async publishApproved("))}</p>`,
     ].join("\n"),
   };
 }
@@ -431,34 +403,6 @@ curl -X POST ${API_BASE}/modules -H "Authorization: Bearer $TOKEN" \\
       `<p class="src">出處：${pin(loc(KIT, "export function unzip"))} ${pin(loc(KIT, "fixed time/date"))} ${pin(loc(CLI, "skips dot folders"))}</p>`,
     ].join("\n"),
   };
-}
-
-export function errorsPage(): Page {
-  const codes = ErrorCode.options;
-  check("ERROR_DOCS", codes, ERROR_DOCS);
-  const m25 = lineOf25();
-  return {
-    slug: "errors",
-    title: "錯誤碼",
-    group: "參考",
-    lead: "REST 回 `{ error: { code, message, details } }`；MCP 工具回 `code: message` 文字。模組程式丟出的錯誤若帶有下列代碼，會原樣轉給呼叫者。",
-    body: [
-      h2("codes", "代碼"),
-      table(
-        ["代碼", "HTTP", "什麼時候"],
-        codes.map((c, i) => [`<code class="k">${esc(c)}</code>${i >= m25 ? ` ${tag("M2.5", "mute")}` : ""}`, String(ERROR_STATUS[c]), md(ERROR_DOCS[c] ?? "")]),
-      ),
-      `<p class="src">出處：${pin(loc(PROTO_API, "export const ErrorCode = z.enum"))} ${pin(loc(PROTO_API, "export const ERROR_STATUS"))}</p>`,
-    ].join("\n"),
-  };
-}
-
-function lineOf25(): number {
-  const text = read(PROTO_API);
-  const start = text.indexOf("export const ErrorCode = z.enum");
-  const block = text.slice(start, text.indexOf("]);", start));
-  const before = block.slice(0, block.indexOf("// M2.5"));
-  return (before.match(/"[a-z_]+"/g) ?? []).length;
 }
 
 export function builtinPage(): Page {
