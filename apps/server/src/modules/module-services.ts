@@ -37,15 +37,15 @@ import { AppError, conflict, forbidden, notFound } from "../errors.js";
 import type { PageRequest, PageResult, ProjectionStore } from "../storage/types.js";
 import { actorOf, isRunPrincipal, requireProject, requireProjectFor, requireWorkspace, roleAllows, type Caller } from "../core/access.js";
 import type { AgentServices } from "../core/agent-services.js";
-import { buildCoreView } from "../core/core-services.js";
+import { buildCoreView, completeLlm, coreLlmEndpoint } from "../core/core-services.js";
 import type { CommandContext, Core } from "../core/core.js";
 import { registerCollections } from "../core/provision.js";
 import { validateJson } from "./jsonschema.js";
 import { readPackage, serverEntry, sha256, unzip } from "@pactui/runner/module-kit";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { DispatchServices } from "../core/dispatch-services.js";
-import { harnessApi, type HarnessScope } from "./harness-api.js";
-import { ModuleSandbox, SandboxError } from "./sandbox.js";
+import { detachedHarnessApi, harnessApi, type HarnessScope } from "./harness-api.js";
+import { LLM_ACTION_TIMEOUT_MS, ModuleSandbox, SandboxError } from "./sandbox.js";
 import { ErrorCode } from "@pactui/protocol";
 import path from "node:path";
 
@@ -633,6 +633,7 @@ export class ModuleServices {
     const name = actionId.slice(dot + 1);
     const events: string[] = [];
     let kick = false;
+    let detached: { workspace: Workspace; project: Project | null; inst: ModuleInstallation; scope: Scope } | null = null;
     const { result } = await this.core.execute(actorOf(caller), async (ctx) => {
       const store = ctx.tx.projections;
       let workspace: Workspace;
@@ -671,6 +672,11 @@ export class ModuleServices {
       if (issues.length) throw new AppError("validation_failed", "input does not match the action's inputSchema", { issues });
       const scope: Scope = project ? { kind: "project", id: project.id } : { kind: "workspace", id: workspace.id };
       const handler = BUILTIN_HANDLERS[`${moduleId}.${name}`];
+      if (!handler && mod.origin === "uploaded" && serverEntry(mod.manifest) && action.requiresCore?.includes("llm")) {
+        // W5-B: runs after this transaction, so LLM calls hold no write lock.
+        detached = { workspace, project, inst, scope };
+        return null;
+      }
       if (!handler && mod.origin === "uploaded" && serverEntry(mod.manifest)) {
         const hs: HarnessScope = {
           ctx,
@@ -719,8 +725,41 @@ export class ModuleServices {
       events.push(ev.id);
       return res;
     });
+    if (detached) return this.invokeDetached(caller, actionId, name, input, detached);
     if (kick) void this.dispatches?.kick();
     return { result, events };
+  }
+
+  /** An uploaded action that declares `requiresCore: ["llm"]` (W5-B): outside the write transaction. */
+  private async invokeDetached(
+    caller: Caller,
+    actionId: string,
+    name: string,
+    input: unknown,
+    d: { workspace: Workspace; project: Project | null; inst: ModuleInstallation; scope: Scope },
+  ): Promise<InvokeActionResponse> {
+    const events: string[] = [];
+    const actor = actorOf(caller);
+    const endpoint = await coreLlmEndpoint(this.store, d.workspace.id);
+    const { api, touched } = detachedHarnessApi(
+      this.core,
+      actor,
+      { workspace: d.workspace, project: d.project, installation: d.inst, caller, dispatches: this.dispatches, llm: (req) => completeLlm(endpoint, req as never) },
+      (id) => events.push(id),
+    );
+    let res: unknown;
+    try {
+      res = await this.sandbox.action(d.inst.moduleId, d.inst.moduleVersion, name, input, { ...hookInfo(d.workspace, d.project), caller: actor }, api, LLM_ACTION_TIMEOUT_MS);
+    } catch (err) {
+      if (touched()) void this.dispatches?.kick();
+      throw moduleError(err, actionId);
+    }
+    const { events: done } = await this.core.execute(actor, async (ctx) => {
+      await ctx.emit(d.scope, "action.invoked", { actionId, input, result: res ?? null });
+    });
+    events.push(...done.map((e) => e.id));
+    if (touched()) void this.dispatches?.kick();
+    return { result: res ?? null, events };
   }
 
   /* ----- declared-field data (§6.5a, §8.1) ----- */

@@ -7,11 +7,13 @@
  *   write own collections only, validated against the collection schema and states.
  * - dispatch: `dispatch:create` / `dispatch:cancel`, and only from actions (a hook reacting to an
  *   event has no person or agent behind it). A module sees and changes only dispatches it created.
+ * - llm: `llm:invoke`, and only in actions that declare `requiresCore: ["llm"]`. Those actions run
+ *   outside the write transaction (see `detachedHarnessApi`), so a slow model never holds the lock.
  */
-import { newId, rankBetween, type Collection, type Dispatch, type ModuleInstallation, type PactRecord, type Project, type Scope, type Workspace } from "@pactui/protocol";
+import { LlmCompleteRequest, newId, rankBetween, type Actor, type LlmCompleteResponse, type Collection, type Dispatch, type ModuleInstallation, type PactRecord, type Project, type Scope, type Workspace } from "@pactui/protocol";
 import { AppError, forbidden, notFound } from "../errors.js";
 import type { Caller } from "../core/access.js";
-import type { CommandContext } from "../core/core.js";
+import type { CommandContext, Core } from "../core/core.js";
 import type { DispatchServices } from "../core/dispatch-services.js";
 import { validateJson } from "./jsonschema.js";
 import type { HarnessApi, HarnessMethod } from "./sandbox.js";
@@ -27,6 +29,8 @@ export interface HarnessScope {
   emit: CommandContext["emit"];
   /** Set when the hook queued, changed or cancelled a dispatch (the scheduler needs a kick after commit). */
   touchedDispatch?: boolean;
+  /** The workspace's LLM; set only for actions that declare `requiresCore: ["llm"]`. */
+  llm?: ((req: unknown) => Promise<LlmCompleteResponse>) | null;
 }
 
 const str = (v: unknown, field: string): string => {
@@ -53,7 +57,7 @@ const dispatchView = (d: Dispatch) => ({
 });
 
 export function harnessApi(s: HarnessScope): HarnessApi {
-  const store = s.ctx.tx.projections;
+  const projections = () => s.ctx.tx.projections;
   const moduleId = s.installation.moduleId;
   const fullId = (name: string) => (name.includes(":") ? name : `${moduleId}:${name}`);
 
@@ -64,7 +68,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
     if (!own && !s.installation.grantedReads.some((r) => r.source === `collection:${id}`)) {
       throw new AppError("capability_not_granted", `the module has no granted read for collection:${id}`, { source: `collection:${id}` });
     }
-    const c = await store.getCollection(s.workspace.id, id);
+    const c = await projections().getCollection(s.workspace.id, id);
     if (!c) throw notFound("collection");
     return c;
   }
@@ -76,7 +80,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
   }
 
   async function record(id: unknown, write: boolean): Promise<{ r: PactRecord; c: Collection }> {
-    const r = await store.getRecord(str(id, "recordId"));
+    const r = await projections().getRecord(str(id, "recordId"));
     if (!r || r.workspaceId !== s.workspace.id) throw notFound("record");
     const c = await collection(r.collectionId, write);
     if (r.scopeId !== scopeOf(c).id) throw notFound("record");
@@ -90,7 +94,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
       throw new AppError("validation_failed", `state must be one of ${c.states.join(", ")}`, { field: "state", states: c.states });
     }
     if (c.uniqueBy && data[c.uniqueBy] !== undefined) {
-      const dup = await store.findRecordBy(s.workspace.id, c.id, scopeOf(c).id, c.uniqueBy, data[c.uniqueBy]);
+      const dup = await projections().findRecordBy(s.workspace.id, c.id, scopeOf(c).id, c.uniqueBy, data[c.uniqueBy]);
       if (dup && dup.id !== exceptId && !dup.archived) throw new AppError("conflict", `${c.uniqueBy} must be unique`, { recordId: dup.id });
     }
   }
@@ -102,7 +106,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
   }
 
   async function ownDispatch(id: unknown): Promise<Dispatch> {
-    const d = await store.getDispatch(str(id, "dispatchId"));
+    const d = await projections().getDispatch(str(id, "dispatchId"));
     if (!d || d.workspaceId !== s.workspace.id || d.origin.moduleId !== moduleId) throw notFound("dispatch");
     return d;
   }
@@ -114,7 +118,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
     "records.list": async ([q]) => {
       const o = q === undefined ? {} : obj(q, "query");
       const c = await collection(o.collection, false);
-      const res = await store.listRecords(
+      const res = await projections().listRecords(
         s.workspace.id,
         c.id,
         { scopeIds: [scopeOf(c).id], state: typeof o.state === "string" ? o.state : undefined, includeArchived: o.includeArchived === true },
@@ -132,7 +136,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
     },
     "records.find": async ([name, field, value]) => {
       const c = await collection(name, false);
-      const r = await store.findRecordBy(s.workspace.id, c.id, scopeOf(c).id, str(field, "field"), value);
+      const r = await projections().findRecordBy(s.workspace.id, c.id, scopeOf(c).id, str(field, "field"), value);
       return r ? view(r) : null;
     },
     "records.create": async ([name, data, state]) => {
@@ -142,21 +146,21 @@ export function harnessApi(s: HarnessScope): HarnessApi {
       await check(c, d, st);
       const recordId = newId("record");
       await s.emit(scopeOf(c), "record.created", { recordId, collectionId: c.id, state: st, data: d });
-      return view((await store.getRecord(recordId))!);
+      return view((await projections().getRecord(recordId))!);
     },
     "records.update": async ([id, patch]) => {
       const { r, c } = await record(id, true);
       const p = obj(patch, "patch");
       await check(c, { ...r.data, ...p }, null, r.id);
       await s.emit(scopeOf(c), "record.updated", { recordId: r.id, collectionId: c.id, data: p });
-      return view((await store.getRecord(r.id))!);
+      return view((await projections().getRecord(r.id))!);
     },
     "records.setState": async ([id, state]) => {
       const { r, c } = await record(id, true);
       const to = str(state, "state");
       await check(c, r.data, to, r.id);
       if (r.state !== to) await s.emit(scopeOf(c), "record.state_changed", { recordId: r.id, collectionId: c.id, from: r.state, to });
-      return view((await store.getRecord(r.id))!);
+      return view((await projections().getRecord(r.id))!);
     },
     "records.archive": async ([id]) => {
       const { r, c } = await record(id, true);
@@ -182,7 +186,7 @@ export function harnessApi(s: HarnessScope): HarnessApi {
         { kind: "module", moduleId },
       );
       s.touchedDispatch = true;
-      return dispatchView((await store.getDispatch(id))!);
+      return dispatchView((await projections().getDispatch(id))!);
     },
     "dispatch.update": async ([id, req]) => {
       const caller = needs("dispatch:create");
@@ -195,13 +199,13 @@ export function harnessApi(s: HarnessScope): HarnessApi {
       if (inp !== undefined) body.input = inp;
       await s.dispatches!.updateIn(s.ctx, caller, d.id, body);
       s.touchedDispatch = true;
-      return dispatchView((await store.getDispatch(d.id))!);
+      return dispatchView((await projections().getDispatch(d.id))!);
     },
     "dispatch.cancel": async ([id]) => {
       const caller = needs("dispatch:cancel");
       const d = await ownDispatch(id);
       await s.dispatches!.cancelIn(s.ctx, caller, d.id);
-      return dispatchView((await store.getDispatch(d.id))!);
+      return dispatchView((await projections().getDispatch(d.id))!);
     },
     "dispatch.get": async ([id]) => {
       try {
@@ -212,7 +216,53 @@ export function harnessApi(s: HarnessScope): HarnessApi {
       }
     },
     "util.rankBetween": async ([a, b]) => rankBetween(typeof a === "string" ? a : null, typeof b === "string" ? b : null),
+    "llm.complete": async ([req]) => {
+      if (!s.installation.grantedCapabilities.includes("llm:invoke")) {
+        throw new AppError("capability_not_granted", "the module was not granted llm:invoke", { capability: "llm:invoke" });
+      }
+      if (!s.llm) {
+        throw new AppError("validation_failed", 'ctx.llm.complete works only in actions that declare requiresCore: ["llm"]', { reason: "llm_action_only" });
+      }
+      const parsed = LlmCompleteRequest.safeParse(req);
+      if (!parsed.success) throw new AppError("validation_failed", "invalid completion request", { issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) });
+      return s.llm(parsed.data);
+    },
   };
 
   return (method, args) => methods[method](args);
+}
+
+/**
+ * Harness API for actions that run outside the write transaction (`requiresCore: ["llm"]`, W5-B):
+ * every call that touches data commits on its own, so the action is not atomic; an LLM call holds no
+ * lock. `onEmit` collects the event ids for the action's response.
+ */
+export function detachedHarnessApi(
+  core: Core,
+  actor: Actor,
+  base: Omit<HarnessScope, "ctx" | "emit">,
+  onEmit: (eventId: string) => void,
+): { api: HarnessApi; touched: () => boolean } {
+  let touched = false;
+  const api: HarnessApi = async (method, args) => {
+    if (method === "llm.complete" || method === "util.rankBetween") {
+      return harnessApi({ ...base, ctx: null as never, emit: null as never })(method, args);
+    }
+    const { result } = await core.execute(actor, async (ctx) => {
+      const scope: HarnessScope = {
+        ...base,
+        ctx,
+        emit: async (sc, type, payload, opts) => {
+          const e = await ctx.emit(sc, type, payload, opts);
+          onEmit(e.id);
+          return e;
+        },
+      };
+      const r = await harnessApi(scope)(method, args);
+      if (scope.touchedDispatch) touched = true;
+      return r;
+    });
+    return result;
+  };
+  return { api, touched: () => touched };
 }

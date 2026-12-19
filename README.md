@@ -4,6 +4,7 @@
 
 - 規格與決策：[docs/](docs/README.md)
 - 開發規則：[AGENTS.md](AGENTS.md)
+- 模組 API 網站：[apps/module-docs](apps/module-docs/README.md)（從程式產生，GitHub Pages 發布）
 
 ## 開發
 
@@ -13,6 +14,7 @@ pnpm seed:dev      # 首次設定＋示範 Project（帳密見 apps/server/seed/
 pnpm dev:server    # API（http://localhost:7300，資料在 apps/server/data）
 pnpm dev:web       # Web UI（Vite）
 pnpm dev:catalog   # Design system catalog
+pnpm --filter @pactui/module-docs preview  # 模組 API 網站（http://localhost:4310）
 pnpm typecheck && pnpm test
 ```
 

@@ -1,0 +1,23 @@
+{
+  "name": "@pactui/module-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Module API reference site (GitHub Pages). Generated from the code on every build: protocol schemas, server routes, sandbox, MCP tools.",
+  "scripts": {
+    "build": "tsx src/build.ts",
+    "preview": "tsx src/build.ts && node src/serve.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx src/build.ts --check"
+  },
+  "dependencies": {
+    "@pactui/protocol": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

@@ -67,6 +67,8 @@ export const ErrorCode = z.enum([
   "worker_unavailable",
   "workspace_exists",
   "in_use",
+  // W5-B
+  "llm_failed",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -96,6 +98,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   worker_unavailable: 422,
   workspace_exists: 409,
   in_use: 422,
+  llm_failed: 502,
 };
 
 export const ApiError = z.object({
@@ -284,6 +287,31 @@ export const LlmCheckResponse = z.object({
   keyPresent: z.boolean(),
 });
 export type LlmCheckResponse = z.infer<typeof LlmCheckResponse>;
+
+/* ---------- LLM completion (W5-B) ---------- */
+
+export const LlmMessage = z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(200_000) });
+export type LlmMessage = z.infer<typeof LlmMessage>;
+/** POST /llm-endpoints/{id}/complete, POST /workspaces/{W}/llm/complete, and `ctx.llm.complete` in module code. */
+export const LlmCompleteRequest = z.object({
+  system: z.string().max(200_000).optional(),
+  messages: z.array(LlmMessage).min(1).max(200),
+  /** Defaults to the endpoint's `options.maxTokens`, else 1024. */
+  maxTokens: z.number().int().min(1).max(32_000).optional(),
+  /** Defaults to the endpoint's `options.temperature`. */
+  temperature: z.number().min(0).max(2).optional(),
+});
+export type LlmCompleteRequest = z.input<typeof LlmCompleteRequest>;
+export const LlmCompleteResponse = z.object({
+  text: z.string(),
+  stopReason: z.string().nullable(),
+  usage: z.object({ inputTokens: z.number().int().nullable(), outputTokens: z.number().int().nullable() }),
+  endpointId: idSchema("llmEndpoint"),
+  provider: LlmProvider,
+  model: z.string(),
+  latencyMs: z.number().int().nonnegative(),
+});
+export type LlmCompleteResponse = z.infer<typeof LlmCompleteResponse>;
 
 /** GET /workspaces/{W}/context — same shape as MCP pactui_get_context (§8.5). */
 export const WorkspaceContext = z.object({
@@ -557,6 +585,8 @@ export const ENDPOINTS = {
   updateLlmEndpoint: { method: "PATCH", path: "/llm-endpoints/{endpointId}", req: UpdateLlmEndpointRequest, res: LlmEndpoint },
   deleteLlmEndpoint: { method: "DELETE", path: "/llm-endpoints/{endpointId}" },
   checkLlmEndpoint: { method: "POST", path: "/llm-endpoints/{endpointId}/check", res: LlmCheckResponse },
+  completeLlm: { method: "POST", path: "/llm-endpoints/{endpointId}/complete", req: LlmCompleteRequest, res: LlmCompleteResponse },
+  completeWorkspaceLlm: { method: "POST", path: "/workspaces/{workspaceId}/llm/complete", req: LlmCompleteRequest, res: LlmCompleteResponse },
   // M2.5 — workers & dispatches
   listWorkers: { method: "GET", path: "/workspaces/{workspaceId}/workers", res: page(Worker) },
   createWorker: { method: "POST", path: "/workspaces/{workspaceId}/workers", req: CreateWorkerRequest, res: Worker },
