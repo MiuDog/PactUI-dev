@@ -44,6 +44,7 @@ try {
     ref.mcpModule(),
     ...ref.harnessPages(rev.repoUrl),
     pages.manifestPage(),
+    ref.moduleUiPage(),
     pages.readsPage(),
     pages.capabilitiesPage(),
     pages.serverCodePage(),
@@ -81,7 +82,7 @@ const nav: NavGroup[] = [
   { name: "Harness API", pages: pick("harness", "harness-ctx", "harness-records", "harness-dispatch", "harness-llm", "harness-util") },
   { name: "MCP", pages: pick("mcp") },
   { name: "事件", pages: pick("events"), subs: [{ name: "依領域", pages: pick(...EVENT_DOMAINS.map((d) => `events-${d.id}`)) }] },
-  { name: "模組開發", pages: pick("manifest", "reads", "capabilities", "server-code", "cli", "builtin", "example") },
+  { name: "模組開發", pages: pick("manifest", "module-ui", "reads", "capabilities", "server-code", "cli", "builtin", "example") },
   { name: "參考", pages: pick("errors") },
 ];
 const navved = new Set(nav.flatMap((g) => [...g.pages, ...(g.subs ?? []).flatMap((s) => s.pages)]).map((p) => p.slug));

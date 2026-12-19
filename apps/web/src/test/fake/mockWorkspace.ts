@@ -194,6 +194,7 @@ export function createWorkspaceMock(ctx: WorkspaceMockCtx, initialRail: Record<s
         return { items: ctx.clone(catalogue), nextCursor: null };
       },
       version: notHere,
+      file: notHere,
       async installed(id) {
         await ctx.wait();
         const w = ws(id);

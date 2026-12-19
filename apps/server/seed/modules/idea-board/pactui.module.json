@@ -1,0 +1,127 @@
+{
+  "specVersion": 2,
+  "id": "example.idea-board",
+  "version": 1,
+  "name": "點子板",
+  "description": "UI 層的範例：看板、清單、表單、詳情四種宣告式視圖，加上一個在 iframe 裡執行的白板畫面。",
+  "author": { "kind": "user", "name": "chiayu" },
+  "reads": [{ "source": "task", "scope": "project", "fields": ["id", "title", "status"] }],
+  "capabilities": ["action:invoke"],
+  "interfaces": [
+    {
+      "id": "ideas",
+      "label": "點子板",
+      "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.4 1 2.5h6c0-1.1.4-1.9 1-2.5A6 6 0 0 0 12 3Z\"/></svg>",
+      "needsProject": true,
+      "stage": {
+        "kind": "board",
+        "source": "collection:idea",
+        "title": "title",
+        "subtitle": "votes",
+        "onMove": { "action": "move" },
+        "onSelect": { "openModal": "idea" },
+        "toolbar": [
+          { "label": "新點子", "openModal": "new" },
+          { "label": "白板", "openModal": "sketch" }
+        ]
+      },
+      "sidebar": { "kind": "list", "source": "task", "title": "title", "meta": "status", "empty": "這個專案還沒有任務" }
+    }
+  ],
+  "modals": [
+    {
+      "id": "new",
+      "title": "新點子",
+      "size": "sm",
+      "body": {
+        "kind": "form",
+        "action": "create_idea",
+        "fields": [{ "name": "title", "label": "點子" }, { "name": "note", "label": "說明", "multiline": true }],
+        "submitLabel": "建立"
+      }
+    },
+    {
+      "id": "idea",
+      "title": "點子",
+      "body": {
+        "kind": "detail",
+        "source": "collection:idea",
+        "fields": [
+          { "field": "title", "label": "點子" },
+          { "field": "note", "label": "說明" },
+          { "field": "votes", "label": "票數" },
+          { "field": "state", "label": "狀態" }
+        ],
+        "actions": [{ "label": "投一票", "action": "vote" }]
+      }
+    },
+    { "id": "sketch", "title": "白板", "size": "full", "body": { "kind": "app", "entry": "ui/sketch.html" } }
+  ],
+  "collections": [
+    {
+      "name": "idea",
+      "scope": "project",
+      "states": ["新點子", "討論中", "要做"],
+      "schema": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 120 },
+          "note": { "type": "string", "maxLength": 4000 },
+          "votes": { "type": "integer", "minimum": 0 },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "rank": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "create_idea",
+      "description": "新增一個點子。",
+      "exposeTo": ["ui", "agent", "api"],
+      "effect": "write_internal",
+      "inputSchema": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "note": { "type": "string", "maxLength": 4000 },
+          "x": { "type": "number" },
+          "y": { "type": "number" }
+        }
+      }
+    },
+    {
+      "name": "move",
+      "description": "把點子移到另一欄。",
+      "exposeTo": ["ui", "agent", "api"],
+      "effect": "write_internal",
+      "inputSchema": {
+        "type": "object",
+        "required": ["recordId", "to"],
+        "properties": { "recordId": { "type": "string" }, "to": { "type": "string" } }
+      }
+    },
+    {
+      "name": "vote",
+      "description": "替點子投一票。",
+      "exposeTo": ["ui", "agent", "api"],
+      "effect": "write_internal",
+      "inputSchema": { "type": "object", "required": ["recordId"], "properties": { "recordId": { "type": "string" } } }
+    },
+    {
+      "name": "place",
+      "description": "在白板上移動點子的位置。",
+      "exposeTo": ["ui"],
+      "effect": "write_internal",
+      "inputSchema": {
+        "type": "object",
+        "required": ["recordId", "x", "y"],
+        "properties": { "recordId": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } }
+      }
+    }
+  ],
+  "harness": [{ "layer": "command", "entry": "server.js" }]
+}

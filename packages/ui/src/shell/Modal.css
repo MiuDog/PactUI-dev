@@ -37,6 +37,13 @@
     width: min(760px, calc(100vw - 32px));
   }
 
+  /* Large canvases (module apps): nearly the whole viewport. */
+  .pui-modal[data-size="full"] {
+    width: calc(100vw - 48px);
+    height: calc(100dvh - 48px);
+    max-height: none;
+  }
+
   @keyframes pui-modal-in {
     from {
       opacity: 0;

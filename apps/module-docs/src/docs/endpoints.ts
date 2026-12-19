@@ -24,14 +24,26 @@ export const API_GROUPS: { id: string; title: string; lead: string }[] = [
   { id: "modules", title: "模組：目錄、安裝、接上、rail", lead: "模組先發布到組織目錄，再安裝到工作空間（核准權限與讀取），再接到專案。依產品定位，啟用模組只在設定裡進行。" },
   { id: "data", title: "集合、記錄與動作", lead: "模組的資料放在集合裡；改資料的唯一方式是呼叫模組宣告的動作。" },
   { id: "infra", title: "Agent 來源、Runner 與執行環境", lead: "agent 從哪裡來（ACP 指令或 Ollama）、在哪台機器上跑（Runner 回報的執行環境）。" },
+  { id: "admin", title: "管理後台（root）", lead: "系統管理者（`root` 帳號）用的帳號與伺服器設定。root 不是任何工作空間的成員；harness 通常用不到這一組。" },
   { id: "transfer", title: "匯出與匯入", lead: "把整個工作空間（事件、上傳模組）打包帶走，或匯入另一台伺服器。" },
 ];
 
 export const ENDPOINT_DOCS: Record<string, EndpointDoc> = {
+  /* admin (root) */
+  "GET /admin/overview": { group: "admin", text: "組織、伺服器版本與啟動時間、帳號／工作空間／專案數量，以及系統設定。", auth: "root 帳號" },
+  "GET /admin/users": { group: "admin", text: "組織裡的所有帳號，含角色、狀態、所屬工作空間數、有效登入數與最後使用時間。", auth: "root 帳號" },
+  "POST /admin/users": { group: "admin", text: "建立帳號並指定組織角色（不能是 `root`）；預設同時建立個人工作空間。", auth: "root 帳號" },
+  "PATCH /admin/users/{userId}": { group: "admin", text: "改名稱、組織角色或狀態。停用的帳號不能登入，持有的 token 全部失效。組織至少要留一個有效的 owner；root 自己的角色與狀態不能在這裡改。", auth: "root 帳號" },
+  "POST /admin/users/{userId}/password": { group: "admin", text: "重設密碼，並登出這個帳號所有的登入（root 重設自己時保留目前這個登入）。", auth: "root 帳號" },
+  "POST /admin/users/{userId}/revoke-sessions": { group: "admin", text: "強制登出：撤銷這個帳號所有的登入 token。", auth: "root 帳號" },
+  "GET /admin/workspaces": { group: "admin", text: "所有工作空間，含成員數、專案數與 owner。", auth: "root 帳號" },
+  "GET /admin/settings": { group: "admin", text: "系統設定：是否開放註冊、註冊時是否建立個人工作空間。", auth: "root 帳號" },
+  "PATCH /admin/settings": { group: "admin", text: "修改系統設定，發出 `org.settings_changed`。", auth: "root 帳號" },
   /* auth */
   "GET /status": { group: "auth", text: "伺服器版本、API 版本、部署型態，以及是否還沒完成首次設定。不需要 token。", auth: "不需要 token" },
   "POST /setup": { group: "auth", text: "首次啟動時建立組織、owner 帳號與第一個工作空間，回傳登入 token。只能成功一次。", auth: "不需要 token；只在尚未設定時可用" },
   "POST /auth/login": { group: "auth", text: "用 email 與密碼登入，回傳 session token（`pact_s_` 開頭，7 天，使用時自動延長）。", auth: "不需要 token" },
+  "POST /auth/register": { group: "auth", text: "自行註冊：以 `member` 加入組織，回傳登入 token。系統設定 `registrationCreatesWorkspace` 沒關掉時，同時建立一個個人工作空間。註冊關閉時回 `forbidden`，email 已註冊回 `conflict`。", auth: "不需要 token；root 可以關閉註冊" },
   "POST /auth/logout": { group: "auth", text: "撤銷目前這個 token。", auth: "已登入" },
   "GET /me": { group: "auth", text: "目前的使用者、組織，以及他是成員的所有工作空間。harness 啟動時通常先呼叫這個。", auth: "已登入" },
   "POST /tokens": { group: "auth", text: "建立個人 token（`pact_p_` 開頭），給 CLI、腳本與外部 harness 用。token 只在這次回應出現一次；可以設到期時間。", auth: "已登入（只能替自己建立）" },
@@ -118,6 +130,7 @@ export const ENDPOINT_DOCS: Record<string, EndpointDoc> = {
   "POST /modules": { group: "modules", text: "上傳模組套件（`application/zip`，或 JSON `{ packageBase64 }`）到組織目錄。", auth: "組織 owner 或 admin" },
   "GET /modules": { group: "modules", text: "組織目錄，每個模組只列最新版；`?origin=builtin,uploaded` 篩選。", auth: "已登入" },
   "GET /modules/{moduleId}/versions/{version}": { group: "modules", text: "目錄裡的一個模組版本，含完整 manifest。", auth: "已登入" },
+  "GET /modules/{moduleId}/versions/{version}/files": { group: "modules", text: "讀模組套件裡的一個檔案（`?path=ui/index.html`），給 iframe app 的畫面用。文字檔以 UTF-8 回傳，其他以 base64；`pactui.module.json` 不提供。找不到回 `not_found`。", auth: "已登入" },
   "GET /workspaces/{workspaceId}/modules": { group: "modules", text: "工作空間安裝的模組與它們被核准的權限、讀取。" },
   "POST /workspaces/{workspaceId}/modules": { group: "modules", text: "安裝模組並核准權限與讀取（只能是 manifest 要求的子集）；會檢查依賴的模組與契約。" },
   "PATCH /workspaces/{workspaceId}/modules/{moduleId}": { group: "modules", text: "升級版本、啟用／停用、改設定或核准。升級到要求更多權限的版本時要同時送新的核准。" },

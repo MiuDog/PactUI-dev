@@ -398,6 +398,21 @@ export const ListRecordsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
   cursor: z.string().optional(),
 });
+/** `GET /modules/{moduleId}/versions/{version}/files?path=` (UI layer apps, D-0031). */
+export const ModuleFileQuery = z.object({ path: z.string().min(1).max(200) });
+export type ModuleFileQuery = z.infer<typeof ModuleFileQuery>;
+/** One file of a module package: text files as UTF-8, anything else as base64. */
+export const ModuleFile = z.object({
+  moduleId: z.string(),
+  version: z.number().int().positive(),
+  path: z.string(),
+  contentType: z.string(),
+  encoding: z.enum(["utf8", "base64"]),
+  size: z.number().int().nonnegative(),
+  content: z.string(),
+});
+export type ModuleFile = z.infer<typeof ModuleFile>;
+
 export const ModuleDataQuery = z.object({
   projectId: z.string().optional(),
   sinceSeq: z.coerce.number().int().nonnegative().optional(),
@@ -606,6 +621,7 @@ export const ENDPOINTS = {
   // M2.5 — modules, rail, collections, actions
   listModules: { method: "GET", path: "/modules", res: page(Module) },
   getModuleVersion: { method: "GET", path: "/modules/{moduleId}/versions/{version}", res: Module },
+  getModuleFile: { method: "GET", path: "/modules/{moduleId}/versions/{version}/files", res: ModuleFile },
   publishModule: { method: "POST", path: "/modules", res: Module },
   listInstallations: { method: "GET", path: "/workspaces/{workspaceId}/modules", res: page(ModuleInstallation) },
   installModule: { method: "POST", path: "/workspaces/{workspaceId}/modules", req: InstallModuleRequest, res: ModuleInstallation },

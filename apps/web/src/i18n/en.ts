@@ -133,6 +133,18 @@ export const en: Messages = {
     later: "Not now",
     approveEnable: "Approve and enable",
   },
+  modview: {
+    loadFailed: "Could not load the data",
+    retry: "Retry",
+    empty: "Nothing here",
+    done: "“{{label}}” done",
+    submit: "Submit",
+    noAction: "Action “{{name}}” not found",
+    noRecord: "Record not found",
+    appMissing: "Screen file {{entry}} not found",
+    appTimeout: "“{{name}}” is not responding",
+    appTimeoutBody: "The screen did not connect within {{seconds}} seconds. It may have an error, or still be loading.",
+  },
   modboard: {
     notAttachedBody: "Once attached, this project can use “{{name}}”.",
     attach: "Attach “{{name}}”",

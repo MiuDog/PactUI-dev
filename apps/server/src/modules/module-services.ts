@@ -20,6 +20,7 @@ import {
   type FieldRead,
   type InvokeActionResponse,
   type Module,
+  type ModuleFile,
   type ModuleAttachment,
   type ModuleInstallation,
   type ModuleManifest,
@@ -41,7 +42,7 @@ import { buildCoreView, completeLlm, coreLlmEndpoint } from "../core/core-servic
 import type { CommandContext, Core } from "../core/core.js";
 import { registerCollections } from "../core/provision.js";
 import { validateJson } from "./jsonschema.js";
-import { readPackage, serverEntry, sha256, unzip } from "@pactui/runner/module-kit";
+import { MANIFEST_FILE, readPackage, serverEntry, sha256, unzip } from "@pactui/runner/module-kit";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { DispatchServices } from "../core/dispatch-services.js";
 import { detachedHarnessApi, harnessApi, type HarnessScope } from "./harness-api.js";
@@ -329,6 +330,18 @@ export class ModuleServices {
     const m = await this.store.getModule(moduleId, version);
     if (!m) throw notFound("module");
     return m;
+  }
+
+  /** A file of a module package (UI layer apps, D-0031). Same visibility as the catalogue entry. */
+  async moduleFile(user: User, moduleId: string, version: number, filePath: string): Promise<ModuleFile> {
+    const m = await this.moduleVersion(user, moduleId, version);
+    const bytes = m.sha256 ? this.packageBytes(m.sha256) : null;
+    const file = bytes ? unzip(bytes).get(filePath) : undefined;
+    if (!file || filePath === MANIFEST_FILE) throw notFound("module file");
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = FILE_TYPES[ext] ?? "application/octet-stream";
+    const text = contentType.startsWith("text/") || contentType.endsWith("json") || contentType.endsWith("javascript") || contentType.endsWith("svg+xml");
+    return { moduleId, version, path: filePath, contentType, encoding: text ? "utf8" : "base64", size: file.length, content: file.toString(text ? "utf8" : "base64") };
   }
 
   /* ----- installation ----- */
@@ -828,6 +841,21 @@ export class ModuleServices {
     }
   }
 }
+
+const FILE_TYPES: Record<string, string> = {
+  ".html": "text/html",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
 
 /** What module code knows about where it runs. */
 function hookInfo(workspace: Workspace, project: Project | null) {

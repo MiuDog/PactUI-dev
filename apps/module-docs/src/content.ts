@@ -22,6 +22,7 @@ export const FIELD_DOCS: Record<string, FieldDoc> = {
   "ModuleManifest.description": f("一段說明，設定頁的模組清單會顯示。", /manifest\.description/),
   "ModuleManifest.author": f("作者：`kind` 是 `user` 或 `agent`。由 agent 經 MCP 發布時，伺服器會改寫成該 agent 與 run。", /author: \{ kind: "agent"/),
   "ModuleManifest.requiresCore": f("整個模組需要的核心能力（`llm`、`agents`、`runtime`、`workers`）。", /manifest\.requiresCore|m\.requiresCore/),
+  "ModuleManifest.modals": f("置中 modal：視圖的按鈕、`onSelect` 與 app 可以開的視窗，取代右側面板。見 [ModalDecl](type-ModalDecl.html)。", /manifest\.modals/),
   "ModuleManifest.interfaces": f("工作介面：出現在工作空間左側 rail 的入口。見下方「InterfaceContribution」。", /manifest\.interfaces/),
   "ModuleManifest.panels": f("面板宣告，格式未定（任意物件）。", /manifest\.panels|m\.panels/),
   "ModuleManifest.collections": f("模組自己的資料集合（記錄的結構與狀態）。安裝時註冊到工作空間。見「CollectionDecl」。", /manifest\.collections/),
@@ -38,8 +39,8 @@ export const FIELD_DOCS: Record<string, FieldDoc> = {
   "InterfaceContribution.id": f("介面 ID，模組內唯一，小寫英數、`_`、`-`，最多 40 字。", /i\.id === req\.interfaceId|x\.id === i\.interfaceId/),
   "InterfaceContribution.label": f("rail 上的名稱，最多 12 字；工作空間可以另外改名。", /interfaces(\.find\([^)]*\)\?|\[0\]\?)\.label/),
   "InterfaceContribution.icon": f("圖示，SVG 字串，最多 4000 字。", /interfaces[^;]*\.icon/),
-  "InterfaceContribution.stage": f("主畫面的視圖名稱 `{ view }`。上傳模組目前沒有前端程式，PactUI 一律依集合狀態畫成看板，不看 `view` 的值。", /stage\??\.view/),
-  "InterfaceContribution.sidebar": f("左側 sidebar 的視圖名稱。", /\.sidebar\??\.view/),
+  "InterfaceContribution.stage": f("主畫面：宣告式視圖（`list`、`board`、`form`）、iframe app（`{ kind: \"app\", entry }`），或舊寫法 `{ view }`（上傳模組寫 `board` 時畫預設看板）。見 [StageSpec](type-StageSpec.html)。", /iface\.stage|\.stage\)/),
+  "InterfaceContribution.sidebar": f("sidebar 的宣告式視圖，常用 `list`；只能宣告式，不能是 app。選了專案時畫在專案清單下面。", /iface\?\.sidebar|\.sidebar &&/),
   "InterfaceContribution.needsProject": f("是否要先選專案才能開。", /needsProject/),
   "InterfaceContribution.badge": f("rail 徽章：`none`、`count`、`dot`。", /interfaces[^;]*\.badge/),
   "InterfaceContribution.mobile": f("手機底部分頁的優先順序。", /interfaces[^;]*\.mobile/),
@@ -301,4 +302,76 @@ export const ERROR_DOCS: Record<string, string> = {
   workspace_exists: "匯入的工作空間已經存在。",
   in_use: "還在使用中，不能移除。",
   llm_failed: "呼叫 LLM 供應商失敗；`details.reason` 是 `key_missing`、`base_url_missing`、`timeout`、`unreachable`、`http_<狀態碼>` 或 `bad_response`。供應商的回應內容不會轉出。",
+};
+
+/**
+ * Host Bridge (`window.pactui` inside a module's iframe app, D-0031). Checked against BRIDGE_METHODS in
+ * apps/web/src/features/modules/views/hostBridge.ts.
+ */
+export const BRIDGE_DOCS: Record<string, { call: string; text: string; params: { name: string; type: string; optional?: boolean; text: string }[]; returns: { type: string; text: string }; throws?: string[] }> = {
+  "data.read": {
+    call: "pactui.data.read(source, query?)",
+    text: "讀模組被核准的資料，和 `GET /workspaces/{W}/modules/{M}/data/{source}` 相同：只回核准的欄位，專案範圍的資料只來自接上的專案。",
+    params: [
+      { name: "source", type: "string", text: "`reads` 宣告的來源，例如 `task`、`collection:other.mod:card`。" },
+      { name: "query", type: "{ limit?, cursor?, sinceSeq? }", optional: true, text: "分頁與增量讀取；目前專案會自動帶入。" },
+    ],
+    returns: { type: "Page<object>", text: "`{ items, nextCursor }`。" },
+    throws: ["`capability_not_granted`：沒有核准這個來源。", "`module_disabled`、`module_not_attached`。"],
+  },
+  "records.list": {
+    call: "pactui.records.list(collection, query?)",
+    text: "列出集合的記錄。自己的集合寫名稱（`idea`）；別的模組的集合寫 `collection:<模組>:<集合>`，走 `data.read` 的核准。",
+    params: [
+      { name: "collection", type: "string", text: "集合名稱。" },
+      { name: "query", type: "{ state?, includeArchived?, limit?, cursor? }", optional: true, text: "篩選與分頁。" },
+    ],
+    returns: { type: "Page<PactRecord>", text: "`{ items, nextCursor }`。" },
+    throws: ["`validation_failed`：專案範圍的集合但沒有選專案。"],
+  },
+  "actions.invoke": {
+    call: "pactui.actions.invoke(name, input?)",
+    text: "呼叫自己模組的動作，範圍是目前的專案（沒有專案時是工作空間）。只能呼叫 `exposeTo` 含 `ui` 的動作；伺服器另外檢查使用者的權限。",
+    params: [
+      { name: "name", type: "string", text: "動作名稱（不含模組 ID）。" },
+      { name: "input", type: "object", optional: true, text: "動作的輸入，以 `inputSchema` 驗證。" },
+    ],
+    returns: { type: "unknown", text: "動作的 `result`。" },
+    throws: ["`forbidden`：不是自己模組給介面用的動作。", "動作本身的錯誤碼（例如 `validation_failed`）。"],
+  },
+  "ui.openModal": {
+    call: "pactui.ui.openModal(id, params?)",
+    text: "開自己模組宣告的 modal。`params` 會變成那個 modal 的參數（例如 `recordId`）。",
+    params: [
+      { name: "id", type: "string", text: "`modals[].id`。" },
+      { name: "params", type: "object", optional: true, text: "modal 參數。" },
+    ],
+    returns: { type: "null", text: "" },
+    throws: ["`not_found`：沒有這個 modal。"],
+  },
+  "ui.close": { call: "pactui.ui.close()", text: "關掉目前開著的 modal。", params: [], returns: { type: "null", text: "" } },
+  "ui.toast": {
+    call: "pactui.ui.toast(options)",
+    text: "顯示一則通知。",
+    params: [{ name: "options", type: "string | { title, description?, tone? }", text: "`tone` 是 `info`（預設）、`ok`、`warn`、`danger`。標題最多 120 字。" }],
+    returns: { type: "null", text: "" },
+  },
+  "ui.setBadge": {
+    call: "pactui.ui.setBadge(n)",
+    text: "設定介面的徽章數字；`null` 清除。",
+    params: [{ name: "n", type: "number | null", text: "非負整數。" }],
+    returns: { type: "null", text: "" },
+  },
+  "theme.get": {
+    call: "pactui.call(\"theme.get\")",
+    text: "目前的主題。平常不用呼叫：連線時與主題改變時，PactUI 會把主題寫進 iframe 的 CSS 變數與 `pactui.theme`，用 `pactui.theme.onChange(cb)` 接收變化。",
+    params: [],
+    returns: { type: "{ mode: \"light\" | \"dark\", tokens }", text: "`tokens` 是 `--pactui-color-*`、`--pactui-font-*`、`--pactui-radius-*` 的值。" },
+  },
+  "context.get": {
+    call: "pactui.call(\"context.get\")",
+    text: "目前在哪裡。連線後也可以直接讀 `pactui.context`（`await pactui.ready` 之後）。",
+    params: [],
+    returns: { type: "{ workspaceId, projectId, moduleId, moduleVersion, interfaceId, modalId, params }", text: "`modalId` 與 `params` 只有在 modal 裡才有值。" },
+  },
 };

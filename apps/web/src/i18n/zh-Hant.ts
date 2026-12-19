@@ -135,6 +135,18 @@ export const zhHant = {
     later: "先不要",
     approveEnable: "核准並啟用",
   },
+  modview: {
+    loadFailed: "讀不到資料",
+    retry: "重試",
+    empty: "沒有項目",
+    done: "已完成「{{label}}」",
+    submit: "送出",
+    noAction: "找不到動作「{{name}}」",
+    noRecord: "找不到這筆記錄",
+    appMissing: "找不到畫面檔案 {{entry}}",
+    appTimeout: "「{{name}}」的畫面沒有回應",
+    appTimeoutBody: "畫面在 {{seconds}} 秒內沒有完成連線。可能是程式錯誤，或還在載入。",
+  },
   modboard: {
     notAttachedBody: "接上之後，這個專案就能使用「{{name}}」。",
     attach: "接上「{{name}}」",

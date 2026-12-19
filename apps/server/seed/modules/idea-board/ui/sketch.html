@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>白板</title>
+<style>
+  html, body { margin: 0; height: 100%; background: var(--pactui-color-bg); color: var(--pactui-color-ink); font-family: var(--pactui-font-ui); }
+  #board { position: relative; height: 100%; overflow: hidden;
+    background-image: radial-gradient(var(--pactui-color-line) 1px, transparent 1px); background-size: 20px 20px; }
+  .note { position: absolute; width: 140px; min-height: 64px; padding: 8px 10px; box-sizing: border-box; cursor: grab; user-select: none;
+    background: var(--pactui-color-surface); border: 1px solid var(--pactui-color-line); border-radius: var(--pactui-radius-md);
+    box-shadow: 0 1px 2px rgb(0 0 0 / .08); font-size: 13px; line-height: 1.4; }
+  .note.dragging { cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
+  .note small { display: block; margin-top: 6px; color: var(--pactui-color-ink2); }
+  .hint { user-select: none; pointer-events: none; position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--pactui-color-ink2); }
+</style>
+</head>
+<body>
+<div id="board"></div>
+<div class="hint">雙擊空白處新增點子；拖曳便利貼調整位置。</div>
+<script>
+  const board = document.getElementById("board");
+  let ideas = [];
+
+  function render() {
+    board.textContent = "";
+    for (const r of ideas) {
+      const el = document.createElement("div");
+      el.className = "note";
+      el.style.left = (r.data.x ?? 20) + "px";
+      el.style.top = (r.data.y ?? 20) + "px";
+      el.textContent = r.data.title;
+      const meta = document.createElement("small");
+      meta.textContent = `${r.state}・${r.data.votes || 0} 票`;
+      el.appendChild(meta);
+      el.addEventListener("pointerdown", (e) => drag(e, el, r));
+      el.addEventListener("dblclick", (e) => { e.stopPropagation(); pactui.ui.openModal("idea", { recordId: r.id }); });
+      board.appendChild(el);
+    }
+  }
+
+  function drag(e, el, r) {
+    const sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop;
+    el.classList.add("dragging");
+    el.setPointerCapture(e.pointerId);
+    const move = (m) => { el.style.left = ox + m.clientX - sx + "px"; el.style.top = oy + m.clientY - sy + "px"; };
+    const up = async () => {
+      el.removeEventListener("pointermove", move);
+      el.classList.remove("dragging");
+      if (el.offsetLeft !== ox || el.offsetTop !== oy) {
+        await pactui.actions.invoke("place", { recordId: r.id, x: el.offsetLeft, y: el.offsetTop });
+        await load();
+      }
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up, { once: true });
+  }
+
+  async function load() {
+    const page = await pactui.records.list("idea");
+    ideas = page.items;
+    render();
+    pactui.ui.setBadge(ideas.filter((r) => r.state === "新點子").length);
+  }
+
+  board.addEventListener("dblclick", async (e) => {
+    const title = `點子 ${ideas.length + 1}`;
+    await pactui.actions.invoke("create_idea", { title, x: e.offsetX - 70, y: e.offsetY - 30 });
+    pactui.ui.toast({ title: `已新增「${title}」`, tone: "ok" });
+    await load();
+  });
+
+  pactui.ready.then(load).catch((err) => { board.textContent = err.message; });
+</script>
+</body>
+</html>

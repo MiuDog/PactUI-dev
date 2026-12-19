@@ -175,6 +175,7 @@ export function createPactClient(options: PactClientOptions): PactClient {
       publish: (packageBase64) => request("POST", "/modules", { body: { packageBase64 } }),
       catalogue: (q = {}) => request("GET", "/modules", { query: { origin: q.origin?.join(",") } }),
       version: (moduleId, version) => request("GET", `/modules/${enc(moduleId)}/versions/${version}`),
+      file: (moduleId, version, path) => request("GET", `/modules/${enc(moduleId)}/versions/${version}/files`, { query: { path } }),
       installed: (id) => request("GET", `/workspaces/${enc(id)}/modules`),
       install: (id, req) => request("POST", `/workspaces/${enc(id)}/modules`, { body: req }),
       updateInstallation: (id, moduleId, req) => request("PATCH", `/workspaces/${enc(id)}/modules/${enc(moduleId)}`, { body: req }),

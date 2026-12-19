@@ -13,10 +13,13 @@ import { client } from "../../data/client";
 import { useProjects } from "../../data/queries";
 import { useInvokeAction, useModuleCatalogue, useRecords, useWorkers } from "../../data/workspaceQueries";
 import { useWorkspace } from "../../workspace/workspaceStore";
+import { isView, isApp } from "./views/bindings";
+import { ModuleUiProvider, ViewBody } from "./views/ModuleViews";
 
 /**
- * The stage of an uploaded module's interface (spec/09 §6.8). Uploaded modules carry no front-end in
- * this version, so PactUI draws `stage.view: "board"` itself from the manifest:
+ * The stage of an uploaded module's interface (spec/09 §6.8, D-0031). When the interface declares a
+ * view (`list`, `board`, `form`) or an app (`kind: "app"`), PactUI draws that (views/ModuleViews.tsx).
+ * The older `stage: { view: "board" }` keeps the default board drawn from the manifest:
  * - columns are the `states` of the module's first collection that has states;
  * - a new card calls `create_<collection>` with the action's required string fields;
  * - dropping a card on a column (or "移到…") calls `move` with `{ recordId, to }`;
@@ -97,7 +100,10 @@ export function ModuleBoardPage() {
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
 
-  const label = module?.manifest.interfaces[0]?.label ?? module?.manifest.name ?? moduleId;
+  const iface = module?.manifest.interfaces[0];
+  const label = iface?.label ?? module?.manifest.name ?? moduleId;
+  const declared = iface && (isView(iface.stage) || isApp(iface.stage)) ? iface.stage : null;
+  const needsProject = iface?.needsProject ?? true;
   const run = (actionId: string | null, input: Record<string, unknown>, after?: () => void) => {
     if (!actionId) return;
     invoke.mutate({ actionId, input }, { onSuccess: after, onError: (e) => toast.show({ tone: "danger", title: t("modboard.failed"), description: errorText(e) }) });
@@ -132,12 +138,18 @@ export function ModuleBoardPage() {
           }}
         />
       ))}
+      {iface?.sidebar && isView(iface.sidebar) && module && (!needsProject || attached) && (
+        <div className="web-modview__sidebar">
+          <ViewBody body={iface.sidebar} />
+        </div>
+      )}
     </Sidebar>
   );
 
   let body;
-  if (catalogue.isPending || projects.isPending || (attached && records.isPending)) body = <Skeleton lines={6} label={t("app.loading")} />;
-  else if (!module || !shape) body = <EmptyState icon={<Blocks />} title={t("modboard.noBoard", { name: label })} description={t("modboard.noBoardBody")} />;
+  if (catalogue.isPending || projects.isPending || (!declared && attached && records.isPending)) body = <Skeleton lines={6} label={t("app.loading")} />;
+  else if (declared && module && (!needsProject || (project && attached))) body = <ViewBody body={declared} />;
+  else if (!module || (!shape && !declared)) body = <EmptyState icon={<Blocks />} title={t("modboard.noBoard", { name: label })} description={t("modboard.noBoardBody")} />;
   else if (!project) body = <EmptyState icon={<FolderKanban />} title={t("sop.noProject")} />;
   else if (!attached)
     body = (
@@ -152,7 +164,7 @@ export function ModuleBoardPage() {
         }
       />
     );
-  else {
+  else if (shape) {
     const all = (records.data ?? []).filter((r) => !r.archived);
     const byRank = (a: PactRecord, b: PactRecord) => String(a.data.rank ?? "").localeCompare(String(b.data.rank ?? "")) || a.createdAt.localeCompare(b.createdAt);
     const workerName = (id: unknown) => workers.data?.find((w) => w.id === id)?.name;
@@ -239,7 +251,7 @@ export function ModuleBoardPage() {
         title={label}
         inspectorToggle={false}
         actions={
-          shape?.create && attached ? (
+          !declared && shape?.create && attached ? (
             <Button size="sm" variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
               {t("modboard.newCard")}
             </Button>
@@ -260,5 +272,12 @@ export function ModuleBoardPage() {
     </>
   );
 
-  return <AppFrame sidebar={sidebar} stage={stage} defaultInspectorOpen={false} />;
+  const frame = <AppFrame sidebar={sidebar} stage={stage} defaultInspectorOpen={false} />;
+  return module && W ? (
+    <ModuleUiProvider module={module} workspaceId={W} project={attached ? project : undefined} interfaceId={iface?.id ?? moduleId}>
+      {frame}
+    </ModuleUiProvider>
+  ) : (
+    frame
+  );
 }

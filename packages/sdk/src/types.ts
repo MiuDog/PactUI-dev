@@ -38,6 +38,7 @@ import type {
   LlmCheckResponse,
   LlmEndpoint,
   Module,
+  ModuleFile,
   ModuleAttachment,
   ModuleInstallation,
   PactRecord,
@@ -180,6 +181,8 @@ export interface PactClient {
     /** Org catalogue (latest version of each module unless `all`). */
     catalogue(query?: { origin?: ("builtin" | "uploaded")[] }): Promise<Page<Module>>;
     version(moduleId: string, version: number): Promise<Module>;
+    /** One file of the package (an app view's HTML). */
+    file(moduleId: string, version: number, path: string): Promise<ModuleFile>;
     installed(workspaceId: string): Promise<Page<ModuleInstallation>>;
     install(workspaceId: string, req: InstallModuleRequest): Promise<ModuleInstallation>;
     updateInstallation(workspaceId: string, moduleId: string, req: UpdateInstallationRequest): Promise<ModuleInstallation>;

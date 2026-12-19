@@ -1,6 +1,6 @@
 # 模組 UI 層：stage、primary sidebar 與置中 modal
 
-本文件是模組介面層的設計。U1 至 U5 已決定，見 [D-0031](../decisions/0031-module-ui-layer.md)；以下保留提案時的比較。chiayu 在 2026-12-18 要求模組 API「設計 stage／primary sidebar 的 UI 層（或有更推薦作法）」；同一天另一項工作把原本右側的 inspector 改成置中 modal，本提案一併納入。
+本文件是模組介面層的設計。U1 至 U5 已決定，見 [D-0031](../decisions/0031-module-ui-layer.md)；兩個階段都已實作，實際格式見第六節，以下保留提案時的比較。chiayu 在 2026-12-18 要求模組 API「設計 stage／primary sidebar 的 UI 層（或有更推薦作法）」；同一天另一項工作把原本右側的 inspector 改成置中 modal，本提案一併納入。
 
 同一天 chiayu 對模組定位的補充（另寫成決策紀錄），本提案以它為前提：
 
@@ -84,3 +84,15 @@ iframe 無回應 5 秒顯示錯誤卡；app 檔案隨套件上傳，大小計入
 | U3 | 內建模組要不要改用同一套宣告 | 改／維持網頁程式內註冊 | 維持（照建議）；只要求內建模組的 manifest 寫實際的 interfaces，文件與實作一致 |
 | U4 | 第一階段的宣告式元件 | list、board、form、detail／再加 table、chart、markdown | 先四種（照建議），其他看模組實際需要 |
 | U5 | modal 是否也接受別的模組開啟（例如看板點卡片開另一個模組的詳情） | 只能開自己的／可開宣告了契約的 | 只能開自己的（照建議）；跨模組之後用 `requires.contracts` 再談 |
+
+## 六、實作（兩階段）
+
+兩個階段都已實作，對外說明以 [模組 API 文件](https://miudog.github.io/PactUI-dev/module-ui.html) 為準。和第四節的提案相比，實際做法如下：
+
+- 格式（`packages/protocol/src/workspace.ts`）：`stage` 是 `ViewSpec`、`AppSpec`，或舊寫法 `{ view }`（仍畫成預設看板）；`sidebar` 只接受 `ViewSpec` 或舊寫法；manifest 新增 `modals`。`ViewSpec` 目前有 `list`、`board`、`form`、`detail` 四種，`detail` 只能放在 modal。
+- 檢查：`checkManifest` 會檢查來源、欄位、狀態、動作是否開放給 `ui`、modal ID、表單欄位；`module check`、`pack` 與伺服器上傳用同一套。app 的 `entry` 要是套件內的 `.html` 檔。
+- 檔案：新增 `GET /modules/{moduleId}/versions/{version}/files?path=`，回傳套件內的檔案（文字為 utf8，其他為 base64）；`pactui.module.json` 不提供。
+- iframe：`sandbox="allow-scripts"`，以 `srcdoc` 載入，加上 CSP（不能連網，圖片與字型只能用 `data:`、`blob:`）；只載入 `entry` 一個檔案。
+- Host Bridge：方法名稱去掉 `host.` 前綴，掛在 `window.pactui`：`data.read`、`records.list`、`actions.invoke`、`ui.openModal`、`ui.close`、`ui.toast`、`ui.setBadge`、`theme.get`、`context.get`。主題變更以事件推送，取代 `theme.onChange`。`records.subscribe` 這一版沒有做。
+- 範例模組 `example.idea-board`（`apps/server/seed/modules/idea-board`）用到四種視圖、三個 modal 與一個 iframe 白板。
+- 限制：一個模組在 rail 上只畫第一個 `interface`；D-0033 的「只在設定裡啟用」不在這次範圍，接上專案的流程維持原樣。

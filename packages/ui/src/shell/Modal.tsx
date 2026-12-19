@@ -14,7 +14,7 @@ export interface ModalProps {
   title: ReactNode;
   description?: ReactNode;
   /** Width: sm 420px · md 560px (default) · lg 760px; always capped to the viewport. */
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "full";
   /** Pinned footer (actions). */
   footer?: ReactNode;
   children: ReactNode;
