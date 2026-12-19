@@ -111,38 +111,147 @@ export const CORE_KIND_DOCS: Record<string, string> = {
 };
 
 /** Harness API: signature + explanation. */
-export const HARNESS_DOCS: Record<string, { sig: string; text: string }> = {
+/**
+ * Harness API (`ctx.*` in module server code), one entry per method in the order of a reference page:
+ * signature, text, parameters, returns, errors it can throw. Facts checked against
+ * apps/server/src/modules/harness-api.ts.
+ */
+export interface HarnessDoc {
+  sig: string;
+  text: string;
+  params: { name: string; type: string; optional?: boolean; text: string }[];
+  returns: { type: string; text: string };
+  throws?: string[];
+  notes?: string[];
+}
+const REC = "HarnessRecord";
+const DSP = "HarnessDispatch";
+export const HARNESS_DOCS: Record<string, HarnessDoc> = {
   "records.list": {
-    sig: "ctx.records.list({ collection, state?, includeArchived?, limit? }) → Record[]",
+    sig: "list(query: { collection: string; state?: string; includeArchived?: boolean; limit?: number }): Promise<HarnessRecord[]>",
     text: "列出集合的記錄。集合在 `project` 範圍時只看目前專案。",
+    params: [
+      { name: "query.collection", type: "string", text: "集合名稱。自己的集合寫名稱（`card`），別的模組的集合寫 `<模組 ID>:<名稱>`，而且要核准對應的 `collection:` 讀取。" },
+      { name: "query.state", type: "string", optional: true, text: "只列這個狀態的記錄。" },
+      { name: "query.includeArchived", type: "boolean", optional: true, text: "是否包含已封存的記錄，預設 `false`。" },
+      { name: "query.limit", type: "number", optional: true, text: "最多幾筆，預設與上限都是 500。" },
+    ],
+    returns: { type: `${REC}[]`, text: "記錄陣列。" },
+    throws: ["`capability_not_granted`：讀別的模組的集合但沒有核准。", "`not_found`：集合不存在。", "`validation_failed`（`reason: project_required`）：專案範圍的集合在沒有專案的呼叫裡使用。"],
   },
-  "records.get": { sig: "ctx.records.get(recordId) → Record | null", text: "讀一筆記錄；找不到回 `null`。" },
+  "records.get": {
+    sig: "get(recordId: string): Promise<HarnessRecord | null>",
+    text: "讀一筆記錄。",
+    params: [{ name: "recordId", type: "string", text: "記錄 ID（`rec_…`）。" }],
+    returns: { type: `${REC} | null`, text: "找不到或不在目前範圍時回 `null`，不丟錯。" },
+  },
   "records.find": {
-    sig: "ctx.records.find(collection, field, value) → Record | null",
+    sig: "find(collection: string, field: string, value: unknown): Promise<HarnessRecord | null>",
     text: "以欄位值找第一筆記錄（例如以 `dispatchId` 找卡片）。",
+    params: [
+      { name: "collection", type: "string", text: "集合名稱，規則同 `records.list`。" },
+      { name: "field", type: "string", text: "`data` 裡的欄位名稱。" },
+      { name: "value", type: "unknown", text: "要相等的值。" },
+    ],
+    returns: { type: `${REC} | null`, text: "第一筆符合的記錄；沒有就是 `null`。" },
   },
   "records.create": {
-    sig: "ctx.records.create(collection, data, state?) → Record",
-    text: "建立記錄。只能寫自己的集合；以集合的 schema、states 與 uniqueBy 驗證。",
+    sig: "create(collection: string, data: object, state?: string): Promise<HarnessRecord>",
+    text: "建立記錄，發出 `record.created`。只能寫自己的集合。",
+    params: [
+      { name: "collection", type: "string", text: "自己的集合名稱。" },
+      { name: "data", type: "object", text: "記錄內容，以集合的 `schema` 驗證。" },
+      { name: "state", type: "string", optional: true, text: "初始狀態；省略時用集合 `states` 的第一個。" },
+    ],
+    returns: { type: REC, text: "建立好的記錄。" },
+    throws: ["`forbidden`：寫別的模組的集合。", "`validation_failed`：不符合 schema，或狀態不在 `states` 裡。", "`conflict`：違反 `uniqueBy`。"],
   },
-  "records.update": { sig: "ctx.records.update(recordId, patch) → Record", text: "淺層合併 `patch` 到 `data`，合併後重新驗證。" },
-  "records.setState": { sig: "ctx.records.setState(recordId, state) → Record", text: "改狀態；狀態必須在 `states` 裡。" },
-  "records.archive": { sig: "ctx.records.archive(recordId) → { id, archived: true }", text: "封存記錄（不刪除）。" },
+  "records.update": {
+    sig: "update(recordId: string, patch: object): Promise<HarnessRecord>",
+    text: "把 `patch` 淺層合併到 `data`，合併後重新驗證，發出 `record.updated`。",
+    params: [
+      { name: "recordId", type: "string", text: "自己集合裡的記錄 ID。" },
+      { name: "patch", type: "object", text: "要改的欄位；沒寫的欄位不變。" },
+    ],
+    returns: { type: REC, text: "更新後的記錄。" },
+    throws: ["`not_found`：記錄不存在或不在目前範圍。", "`forbidden`：別的模組的記錄。", "`validation_failed`、`conflict`：同 `records.create`。"],
+  },
+  "records.setState": {
+    sig: "setState(recordId: string, state: string): Promise<HarnessRecord>",
+    text: "改狀態，發出 `record.state_changed`；狀態沒變時不發事件。",
+    params: [
+      { name: "recordId", type: "string", text: "自己集合裡的記錄 ID。" },
+      { name: "state", type: "string", text: "新狀態，必須在集合的 `states` 裡。" },
+    ],
+    returns: { type: REC, text: "更新後的記錄。" },
+    throws: ["`validation_failed`：狀態不在 `states` 裡。", "`not_found`、`forbidden`：同 `records.update`。"],
+  },
+  "records.archive": {
+    sig: "archive(recordId: string): Promise<{ id: string; archived: true }>",
+    text: "封存記錄（不刪除），發出 `record.archived`。已封存時不再發事件。",
+    params: [{ name: "recordId", type: "string", text: "自己集合裡的記錄 ID。" }],
+    returns: { type: "{ id: string; archived: true }", text: "封存的記錄 ID。" },
+    throws: ["`not_found`、`forbidden`：同 `records.update`。"],
+  },
   "dispatch.create": {
-    sig: "ctx.dispatch.create({ prompt | input, workerId?, taskId?, notBefore?, recordId? }) → Dispatch",
-    text: "在目前專案建立派工，沒指定 Worker 就用預設 Worker。需要 `dispatch:create`，而且只能在動作裡呼叫。",
+    sig: "create(request: { prompt?: string; input?: ContentBlock[]; workerId?: string; taskId?: string; notBefore?: string | null; recordId?: string }): Promise<HarnessDispatch>",
+    text: "在目前專案建立派工，派給 Worker 執行。沒指定 Worker 就用預設 Worker。",
+    params: [
+      { name: "request.prompt", type: "string", optional: true, text: "給 agent 的文字；和 `input` 擇一。" },
+      { name: "request.input", type: "ContentBlock[]", optional: true, text: "完整的輸入內容；有寫時優先於 `prompt`。" },
+      { name: "request.workerId", type: "string", optional: true, text: "指定的 Worker（`wkr_…`）。" },
+      { name: "request.taskId", type: "string", optional: true, text: "相關的任務（`tsk_…`）。" },
+      { name: "request.notBefore", type: "string | null", optional: true, text: "最早開始時間（ISO 8601）。" },
+      { name: "request.recordId", type: "string", optional: true, text: "觸發這次派工的記錄，會記在派工的 `origin.recordId`。" },
+    ],
+    returns: { type: DSP, text: "建立的派工。" },
+    throws: ["`capability_not_granted`：沒有核准 `dispatch:create`。", "`validation_failed`（`reason: action_only`）：在事件掛勾裡呼叫。", "`validation_failed`（`reason: project_required`）：沒有專案的呼叫。"],
   },
   "dispatch.update": {
-    sig: "ctx.dispatch.update(dispatchId, { workerId?, notBefore?, prompt | input }) → Dispatch",
-    text: "修改自己建立、尚未開始的派工。需要 `dispatch:create`，只能在動作裡呼叫。",
+    sig: "update(dispatchId: string, changes: { workerId?: string; notBefore?: string | null; prompt?: string; input?: ContentBlock[] }): Promise<HarnessDispatch>",
+    text: "修改自己建立、尚未開始的派工。",
+    params: [
+      { name: "dispatchId", type: "string", text: "自己建立的派工 ID。" },
+      { name: "changes", type: "object", text: "要改的欄位：`workerId`、`notBefore`、`prompt` 或 `input`。" },
+    ],
+    returns: { type: DSP, text: "修改後的派工。" },
+    throws: ["`capability_not_granted`：沒有核准 `dispatch:create`。", "`not_found`：不是這個模組建立的派工。", "`validation_failed`（`reason: action_only`）：在事件掛勾裡呼叫。"],
   },
-  "dispatch.cancel": { sig: "ctx.dispatch.cancel(dispatchId) → Dispatch", text: "取消自己建立的派工。需要 `dispatch:cancel`，只能在動作裡呼叫。" },
-  "dispatch.get": { sig: "ctx.dispatch.get(dispatchId) → Dispatch | null", text: "讀自己建立的派工；別的模組或人建立的派工看起來就是 `null`。" },
+  "dispatch.cancel": {
+    sig: "cancel(dispatchId: string): Promise<HarnessDispatch>",
+    text: "取消自己建立的派工。",
+    params: [{ name: "dispatchId", type: "string", text: "自己建立的派工 ID。" }],
+    returns: { type: DSP, text: "取消後的派工。" },
+    throws: ["`capability_not_granted`：沒有核准 `dispatch:cancel`。", "`not_found`：不是這個模組建立的派工。", "`validation_failed`（`reason: action_only`）：在事件掛勾裡呼叫。"],
+  },
+  "dispatch.get": {
+    sig: "get(dispatchId: string): Promise<HarnessDispatch | null>",
+    text: "讀自己建立的派工。",
+    params: [{ name: "dispatchId", type: "string", text: "派工 ID（`dsp_…`）。" }],
+    returns: { type: `${DSP} | null`, text: "別的模組或人建立的派工一律回 `null`。" },
+  },
   "llm.complete": {
-    sig: "ctx.llm.complete({ system?, messages, maxTokens?, temperature? }) → { text, stopReason, usage, endpointId, provider, model, latencyMs }",
-    text: "用工作空間核心能力的 LLM 完成一次對話。需要 `llm:invoke`，而且只能在 `requiresCore` 含 `llm` 的動作裡呼叫（其他地方回 `validation_failed`，`reason: llm_action_only`）。這種動作在寫入交易之外執行，期限放寬到 180 秒；每次資料呼叫各自提交，不是一個原子操作。",
+    sig: "complete(request: LlmCompleteRequest): Promise<LlmCompletion>",
+    text: "用工作空間核心能力的 LLM 完成一次對話。",
+    params: [{ name: "request", type: "LlmCompleteRequest", text: "`{ system?, messages, maxTokens?, temperature? }`，格式與 REST 的 LLM 端點相同。" }],
+    returns: { type: "LlmCompletion", text: "`{ text, stopReason, usage, endpointId, provider, model, latencyMs }`。" },
+    throws: [
+      "`capability_not_granted`：沒有核准 `llm:invoke`。",
+      "`validation_failed`（`reason: llm_action_only`）：不在 `requiresCore` 含 `llm` 的動作裡。",
+      "`validation_failed`：請求格式不對。",
+      "`core_missing`、`llm_failed`：工作空間沒有設定 LLM，或供應商回錯。",
+    ],
+    notes: ["這種動作在寫入交易之外執行，期限放寬到 180 秒；動作裡每次資料呼叫各自提交，不是一個原子操作。"],
   },
-  "util.rankBetween": { sig: "ctx.util.rankBetween(a, b) → string", text: "產生排在 `a` 與 `b` 之間的排序字串（拖曳排序用）。" },
+  "util.rankBetween": {
+    sig: "rankBetween(a: string | null, b: string | null): Promise<string>",
+    text: "產生排在 `a` 與 `b` 之間的排序字串（拖曳排序用）。",
+    params: [
+      { name: "a", type: "string | null", text: "前一筆的排序字串；放在最前面時是 `null`。" },
+      { name: "b", type: "string | null", text: "後一筆的排序字串；放在最後面時是 `null`。" },
+    ],
+    returns: { type: "string", text: "介於兩者之間的新排序字串。" },
+  },
 };
 
 /** MCP tools: Chinese summary next to the English description from the code. */

@@ -217,3 +217,35 @@ pre.code[data-lang]:not([data-lang=""])::after { content: attr(data-lang); posit
   .flow li:last-child { border-radius: 0 0 12px 12px; }
 }
 @media (max-width: 820px) { .tbl table { min-width: 620px; } }
+
+/* reference entries (module → class → member, after the Minecraft Script API reference) */
+.mem h3 { font-size: 17px; }
+.mem h3 code.k { background: none; padding: 0; font-size: 1em; font-weight: 650; }
+.mem .sigline { margin: 4px 0 8px; }
+.mem .sigline code { display: inline-block; font-size: 13px; padding: 4px 10px; border-left: 2px solid var(--seal); border-radius: 0 4px 4px 0; }
+.mem h4 { font-size: 13.5px; margin: 12px 0 4px; color: var(--ink2); }
+.mem .params { margin: 0 0 6px; padding-left: 20px; }
+.mem .params > li { margin: 4px 0; }
+.mem .params i.ty { font-style: normal; font-family: var(--mono); font-size: 13px; }
+.mem .params .pd { color: var(--ink2); font-size: 14px; }
+.mem .params .pd p { margin: 0; }
+.mem .params ul.params { margin-top: 4px; }
+.mem .mem-type, .mem .mem-ret { font-size: 14px; margin: 6px 0; }
+.mem .mem-ret b { margin-right: 6px; }
+.mem .mem-notes { font-size: 13.5px; color: var(--ink2); margin: 6px 0; }
+.mem .mem-notes > span { font-weight: 600; color: var(--ink3); }
+.mem .mem-notes ul { margin: 2px 0 0; padding-left: 20px; }
+.mem-text p { margin: 4px 0; }
+ul.names { list-style: none; padding: 0; margin: 8px 0 18px; columns: 3 200px; column-gap: 24px; }
+ul.names li { break-inside: avoid; padding: 2px 0; }
+ul.names a { text-decoration: none; }
+ul.names a:hover code { color: var(--seal); }
+ul.names.idx { columns: 4 160px; }
+pre.manifest { margin: 6px 0 14px; }
+ul.params.plain { padding-left: 20px; }
+ul.params.plain i.ty { font-style: normal; font-family: var(--mono); font-size: 13px; }
+ul.params.plain .pd { color: var(--ink2); font-size: 14px; }
+ul.params.plain .pd p { margin: 0; }
+p.sigline code { font-size: 13px; }
+ul.names li { display: inline-block; width: 100%; }
+.mem .sigline code code, p.sigline code code, .mem .sigline code a.tl code { display: inline; border: 0; padding: 0; background: none; font-size: inherit; border-radius: 0; }
