@@ -138,6 +138,10 @@ export const HARNESS_DOCS: Record<string, { sig: string; text: string }> = {
   },
   "dispatch.cancel": { sig: "ctx.dispatch.cancel(dispatchId) → Dispatch", text: "取消自己建立的派工。需要 `dispatch:cancel`，只能在動作裡呼叫。" },
   "dispatch.get": { sig: "ctx.dispatch.get(dispatchId) → Dispatch | null", text: "讀自己建立的派工；別的模組或人建立的派工看起來就是 `null`。" },
+  "llm.complete": {
+    sig: "ctx.llm.complete({ system?, messages, maxTokens?, temperature? }) → { text, stopReason, usage, endpointId, provider, model, latencyMs }",
+    text: "用工作空間核心能力的 LLM 完成一次對話。需要 `llm:invoke`，而且只能在 `requiresCore` 含 `llm` 的動作裡呼叫（其他地方回 `validation_failed`，`reason: llm_action_only`）。這種動作在寫入交易之外執行，期限放寬到 180 秒；每次資料呼叫各自提交，不是一個原子操作。",
+  },
   "util.rankBetween": { sig: "ctx.util.rankBetween(a, b) → string", text: "產生排在 `a` 與 `b` 之間的排序字串（拖曳排序用）。" },
 };
 
@@ -183,33 +187,9 @@ export const ERROR_DOCS: Record<string, string> = {
   module_dependency_missing: "缺少相依模組或契約；`providers` 列出可提供的模組。",
   module_disabled: "模組已停用。",
   dispatch_started: "派工已經開始，不能再改或撤回。",
-  task_already_assigned: "任務已經指派。",
+  task_already_assigned: "這個任務已經有另一個 Worker 的派工。",
   worker_unavailable: "Worker 無法使用。",
   workspace_exists: "匯入的工作空間已經存在。",
   in_use: "還在使用中，不能移除。",
-};
-
-/** REST routes of the module surface (ENDPOINTS keys) with a short explanation. */
-export const MODULE_ENDPOINT_DOCS: Record<string, { group: string; text: string }> = {
-  listModules: { group: "目錄", text: "組織目錄：每個模組的最新版本。`?origin=builtin,uploaded` 篩選。" },
-  getModuleVersion: { group: "目錄", text: "讀某個版本（含 manifest）。" },
-  publishModule: { group: "目錄", text: "上傳套件。本文是 zip（`application/zip`），或 JSON `{ packageBase64 }`。只有組織 owner 或 admin。" },
-  listInstallations: { group: "安裝", text: "工作空間已安裝的模組。" },
-  installModule: { group: "安裝", text: "安裝並核准權限：`grantedCapabilities`、`grantedReads` 只能是 manifest 要求的子集。需要管理工作空間的角色。" },
-  updateInstallation: { group: "安裝", text: "升級版本、停用或啟用、改設定、改核准。升級後要求的權限變多時，必須一起送新的核准。" },
-  uninstallModule: { group: "安裝", text: "移除。" },
-  moduleData: { group: "安裝", text: "以模組的身分讀資料：只回傳已核准的欄位，`project` 範圍只含已接上的專案。" },
-  listAttachments: { group: "接上專案", text: "專案已接上的模組。" },
-  attachModule: { group: "接上專案", text: "把已安裝的模組接到專案。" },
-  updateAttachment: { group: "接上專案", text: "改這個專案的模組設定。" },
-  detachModule: { group: "接上專案", text: "從專案拔掉。" },
-  listInterfaces: { group: "Rail", text: "工作空間 rail 上的介面。" },
-  addInterface: { group: "Rail", text: "把模組的介面加到 rail。" },
-  updateInterface: { group: "Rail", text: "改名或移動位置。" },
-  removeInterface: { group: "Rail", text: "從 rail 拿掉。" },
-  listWorkspaceCollections: { group: "集合與動作", text: "工作空間的集合。" },
-  listProjectCollections: { group: "集合與動作", text: "專案可用的集合。" },
-  listRecords: { group: "集合與動作", text: "列出記錄。`sinceSeq` 只取某個事件序號之後改過的記錄。" },
-  invokeAction: { group: "集合與動作", text: "呼叫動作：`{ scope: { kind, id }, input }`，回傳 `{ result, events }`。" },
-  getCore: { group: "核心能力", text: "核心能力檢視；`missing` 是還沒設定的項目。" },
+  llm_failed: "呼叫 LLM 供應商失敗；`details.reason` 是 `key_missing`、`base_url_missing`、`timeout`、`unreachable`、`http_<狀態碼>` 或 `bad_response`。供應商的回應內容不會轉出。",
 };

@@ -92,20 +92,28 @@ export interface Page {
   body: string;
 }
 
+export interface NavItem {
+  slug: string;
+  title: string;
+}
+
 export interface NavGroup {
   name: string;
-  pages: { slug: string; title: string }[];
+  pages: NavItem[];
+  /** Collapsible sub-lists (the per-type pages). */
+  subs?: { name: string; pages: NavItem[] }[];
 }
 
 export function frame(page: Page, nav: NavGroup[], rev: Revision, siteTitle: string): string {
   const toc = [...page.body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map((m) => `<li><a href="#${m[1]}">${m[2]}</a></li>`).join("");
+  const item = (p: NavItem) => `<a class="nav-item${p.slug === page.slug ? " on" : ""}" href="${p.slug}.html">${esc(p.title)}</a>`;
   const navHtml = nav
-    .map(
-      (g) =>
-        `<div class="nav-group"><div class="nav-head">${esc(g.name)}</div>${g.pages
-          .map((p) => `<a class="nav-item${p.slug === page.slug ? " on" : ""}" href="${p.slug}.html">${esc(p.title)}</a>`)
-          .join("")}</div>`,
-    )
+    .map((g) => {
+      const subs = (g.subs ?? [])
+        .map((sg) => `<details class="nav-sub${sg.pages[0]?.slug.startsWith("type-") ? " mono" : ""}"${sg.pages.some((p) => p.slug === page.slug) ? " open" : ""}><summary>${esc(sg.name)}</summary>${sg.pages.map(item).join("")}</details>`)
+        .join("");
+      return `<div class="nav-group"><div class="nav-head">${esc(g.name)}</div>${g.pages.map(item).join("")}${subs}</div>`;
+    })
     .join("");
   const commit = rev.repoUrl ? `<a href="${esc(`${rev.repoUrl}/commit/${rev.sha}`)}">${esc(rev.short)}</a>` : esc(rev.short);
   return `<!DOCTYPE html>
@@ -122,13 +130,13 @@ export function frame(page: Page, nav: NavGroup[], rev: Revision, siteTitle: str
 <body>
 <header class="top">
   <button class="menu" aria-label="選單" data-menu>☰</button>
-  <a class="brand" href="index.html"><img src="assets/mark.svg" alt="" width="22" height="22"><span>PactUI</span><em>模組 API</em></a>
+  <a class="brand" href="index.html"><img src="assets/mark.svg" alt="" width="22" height="22"><span>PactUI</span><em>API</em></a>
   <div class="stamp" title="${esc(rev.subject)}"><span class="stamp-k">實作版本</span> main · ${commit} · ${esc(rev.date)}</div>
   <button class="theme" aria-label="切換深淺色" data-theme-toggle>◐</button>
 </header>
 <div class="shell">
   <nav class="side" data-side>
-    <input class="filter" type="search" placeholder="搜尋欄位、權限、錯誤碼…" data-search aria-label="搜尋">
+    <input class="filter" type="search" placeholder="搜尋型別、欄位、端點、事件…" data-search aria-label="搜尋">
     <div class="results" data-results hidden></div>
     <div data-nav>${navHtml}</div>
   </nav>

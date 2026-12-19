@@ -12,10 +12,14 @@
  *     on: { "dispatch.started": async (event, ctx) => { ... } },
  *   };
  *
- * Every hook call has a deadline (10 s by default, spec/05 §3); a call that misses it terminates
- * the worker, and the next call starts a new one.
+ * Every hook call has a deadline (10 s by default, spec/05 §3; actions that use the LLM get
+ * LLM_ACTION_TIMEOUT_MS); a call that misses it terminates the worker, and the next call starts a
+ * new one.
  */
 import { Worker } from "node:worker_threads";
+
+/** Deadline of an action that declares `requiresCore: ["llm"]` (W5-B): room for a few LLM calls. */
+export const LLM_ACTION_TIMEOUT_MS = 180_000;
 
 /** Harness API methods a module may call; the server checks each call against the module's grants. */
 export const HARNESS_METHODS = [
@@ -31,6 +35,7 @@ export const HARNESS_METHODS = [
   "dispatch.cancel",
   "dispatch.get",
   "util.rankBetween",
+  "llm.complete",
 ] as const;
 export type HarnessMethod = (typeof HARNESS_METHODS)[number];
 
@@ -271,10 +276,10 @@ export class ModuleSandbox {
     return w.described;
   }
 
-  async action(moduleId: string, version: number, name: string, input: unknown, info: unknown, api: HarnessApi): Promise<unknown> {
+  async action(moduleId: string, version: number, name: string, input: unknown, info: unknown, api: HarnessApi, timeoutMs = this.timeoutMs): Promise<unknown> {
     const w = await this.worker(moduleId, version);
     if (!w) throw new SandboxError("no_handler", `${moduleId} has no server code`);
-    return w.run("action", name, input, info, api, this.timeoutMs);
+    return w.run("action", name, input, info, api, timeoutMs);
   }
 
   async event(moduleId: string, version: number, type: string, event: unknown, info: unknown, api: HarnessApi): Promise<unknown> {

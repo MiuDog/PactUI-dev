@@ -14,6 +14,7 @@ import {
   CreateLlmEndpointRequest,
   InstallModuleRequest,
   InvokeActionRequest,
+  LlmCompleteRequest,
   ListRecordsQuery,
   ModuleDataQuery,
   PutCoreRequest,
@@ -190,4 +191,11 @@ export function registerWorkspaceRoutes(app: FastifyInstance, svc: CoreServices,
     return reply.code(204).send();
   });
   app.post<{ Params: { endpointId: string } }>("/llm-endpoints/:endpointId/check", async (req) => svc.checkLlmEndpoint(requireUser(req), req.params.endpointId));
+  /* W5-B: completion on the server; keys never leave it */
+  app.post<{ Params: { endpointId: string } }>("/llm-endpoints/:endpointId/complete", async (req) =>
+    svc.completeWithEndpoint(requireUser(req), req.params.endpointId, parseInput(LlmCompleteRequest, req.body)),
+  );
+  app.post<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId/llm/complete", async (req) =>
+    svc.completeWithCore(requireUser(req), req.params.workspaceId, parseInput(LlmCompleteRequest, req.body)),
+  );
 }
