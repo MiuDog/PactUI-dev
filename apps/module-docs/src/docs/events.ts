@@ -14,6 +14,12 @@ export const EVENT_DOMAINS: { id: string; title: string; prefixes: string[] }[] 
 ];
 
 export const EVENT_DOCS: Record<string, string> = {
+  "user.role_changed": "root 改了帳號的組織角色。",
+  "user.disabled": "root 停用帳號；這個帳號的 token 全部失效。",
+  "user.enabled": "root 重新啟用帳號。",
+  "user.password_reset": "root 重設了帳號的密碼（事件不含密碼或雜湊）。",
+  "user.profile_changed": "帳號的顯示名稱改了。",
+  "org.settings_changed": "root 改了系統設定（例如是否開放註冊）。",
   "org.created": "首次設定建立組織。",
   "org.edition_changed": "組織版本改變。",
   "user.registered": "新使用者。",

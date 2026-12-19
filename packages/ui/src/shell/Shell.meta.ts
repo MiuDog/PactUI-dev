@@ -9,7 +9,7 @@ export const meta: ComponentMeta = {
   purpose: "PactUI 的四區殼層：rail｜左 sidebar｜stage｜inspector，含響應式收合、抽屜、可調寬度。",
   semantics: "rail 換功能、左 sidebar 換對象、stage 做事、inspector 看細節；不跳頁。殼層擁有版型、斷點、抽屜與浮層行為、Esc 關閉、inspector 切換鍵；套件只提供各區內容。",
   whenToUse: ["每個第一方與第三方介面套件的外框（一個 app 一個 Shell）", "catalog 與預覽中示範完整版型"],
-  whenNotToUse: ["套件內部的分欄 → 用 stage 內的版面，不要巢狀 Shell", "單純的對話框 → Drawer"],
+  whenNotToUse: ["套件內部的分欄 → 用 stage 內的版面，不要巢狀 Shell", "單純的對話框 → Modal"],
   rules: [
     "stage 是唯一必填區域；sidebar、inspector 可省略，省略時 stage 延伸",
     "斷點以容器寬度判斷：> 1180 四區常駐；901–1180 inspector 浮層；641–900 sidebar 也浮層（標頭出現選單鍵）；≤ 640 rail 改底部 5 分頁、sidebar 左抽屜、inspector 底部抽屜（約 72% 高）",

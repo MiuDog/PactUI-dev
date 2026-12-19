@@ -10,12 +10,12 @@ import * as P from "@pactui/protocol";
 import { HARNESS_METHODS } from "../../server/src/modules/sandbox.js";
 import { MAX_PACKAGE_BYTES } from "../../runner/src/module-kit.js";
 import { ALIASES, TYPES, type TypeInfo } from "./catalog.js";
-import { ERROR_DOCS, HARNESS_DOCS, MCP_DOCS } from "./content.js";
+import { BRIDGE_DOCS, ERROR_DOCS, HARNESS_DOCS, MCP_DOCS } from "./content.js";
 import { API_GROUPS } from "./docs/endpoints.js";
 import { EVENT_DOMAINS } from "./docs/events.js";
 import { CONST_DOCS, FN_DOCS } from "./docs/reference.js";
 import { MCP_ACTION_TOOLS_AT, SOURCES, mcpTools } from "./extract.js";
-import { code, esc, h2, md, member, memberIndex, names, p, pin, tag, ul, type Page, type Param } from "./html.js";
+import { boundary, code, esc, h2, md, member, memberIndex, names, p, pin, table, tag, ul, type Page, type Param } from "./html.js";
 import { ROUTES, eventHref, typeLink } from "./pages-api.js";
 import { problems } from "./pages.js";
 import { ROOT, loc, read, type Loc } from "./source.js";
@@ -483,3 +483,107 @@ export function errorsPage(): Page {
   };
 }
 
+
+/* ---------- module UI layer (D-0031) ---------- */
+
+const BRIDGE_FILE = "apps/web/src/features/modules/views/hostBridge.ts";
+const VIEWS_FILE = "apps/web/src/features/modules/views/ModuleViews.tsx";
+const IDEA = "apps/server/seed/modules/idea-board";
+
+function bridgeMethods(): string[] {
+  const text = read(BRIDGE_FILE);
+  const m = /export const BRIDGE_METHODS = \[([^\]]+)\]/.exec(text);
+  if (!m) throw new Error(`${BRIDGE_FILE}: BRIDGE_METHODS not found`);
+  return [...m[1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!);
+}
+
+export function moduleUiPage(): Page {
+  const methods = bridgeMethods();
+  for (const m of methods) if (!BRIDGE_DOCS[m]) problems.push(`content.ts: BRIDGE_DOCS 缺少 ${m}`);
+  for (const k of Object.keys(BRIDGE_DOCS)) if (!methods.includes(k)) problems.push(`content.ts: BRIDGE_DOCS.${k} 已不在程式裡`);
+  const bridge = read(BRIDGE_FILE);
+  const csp = /export const APP_CSP = "([^"]+)"/.exec(bridge)?.[1];
+  const timeout = /export const READY_TIMEOUT_MS = (\d+)/.exec(bridge)?.[1];
+  if (!csp || !timeout) throw new Error(`${BRIDGE_FILE}: APP_CSP or READY_TIMEOUT_MS not found`);
+  const manifest = JSON.parse(read(`${IDEA}/pactui.module.json`)) as { interfaces: unknown[]; modals: unknown[] };
+  const sketch = read(`${IDEA}/ui/sketch.html`);
+  const script = sketch.slice(sketch.indexOf("<script>") + 8, sketch.indexOf("</script>")).trim();
+  const view = (kind: string, type: string, where: string, text: string) => [`<code>${kind}</code>`, typeLink(type), where, md(text)];
+  return {
+    slug: "module-ui",
+    title: "模組畫面（UI 層）",
+    group: "模組開發",
+    lead: "模組用 manifest 宣告自己的畫面：一般畫面用宣告式視圖，由 PactUI 繪製；需要畫布、3D 或特殊編輯器時，用沙盒 iframe 跑自己的 HTML，經 Host Bridge 呼叫 PactUI。（D-0031）",
+    body: [
+      h2("where", "畫面放在哪裡"),
+      ul([
+        "`interfaces[].stage`：主畫面。宣告式視圖、iframe app，或舊寫法 `{ view }`。見 [StageSpec](type-StageSpec.html)。",
+        "`interfaces[].sidebar`：側欄，只能用宣告式視圖（在窄螢幕會變成抽屜）。",
+        "`modals[]`：置中 modal，取代以前的右側面板。視圖的按鈕、`onSelect` 與 app 都只能開自己模組的 modal。見 [ModalDecl](type-ModalDecl.html)。",
+        "目前 rail 上一個模組只有一個入口，畫的是 `interfaces` 的第一個。",
+      ]),
+      h2("views", "宣告式視圖"),
+      table(
+        ["kind", "型別", "可以放在", "做什麼"],
+        [
+          view("list", "ListView", "stage、sidebar、modal", "每筆一列；可以只列某些狀態，點選開 modal"),
+          view("board", "BoardView", "stage、modal", "欄是集合的 `states`；拖曳呼叫 `onMove` 動作（輸入 `{ recordId, to }`）"),
+          view("form", "FormView", "stage、modal", "送出時呼叫一個動作；欄位預設取 `inputSchema`，modal 參數已有的欄位自動帶入"),
+          view("detail", "DetailView", "modal", "顯示 `params.recordId` 那筆記錄；按鈕的動作自動帶 `recordId`"),
+        ],
+      ),
+      p("視圖的資料只能來自自己的集合（`collection:<名稱>`）或核准的 `reads`；按鈕只能呼叫自己 `exposeTo` 含 `ui` 的動作。`table`、`chart`、`markdown` 依模組實際需要再加。"),
+      `<p class="src">繪製：${pin(loc(VIEWS_FILE, "export function ViewBody"))}　檢查：${pin(loc("packages/protocol/src/workspace.ts", "function uiIssues("))}</p>`,
+      h2("check", "上傳前的檢查"),
+      p("`pactui module check`、`pack` 與伺服器上傳用同一套檢查，下列情況會被拒絕："),
+      ul([
+        "來源是不存在的集合，或沒有在 `reads` 宣告的來源；`board` 的來源不是帶 `states` 的集合。",
+        "欄位不在集合的 `schema.properties` 裡（`id`、`state`、`createdAt`、`updatedAt` 例外）；`columns`、`states` 不是集合的狀態。",
+        "動作不存在，或 `exposeTo` 不含 `ui`；表單欄位不是動作的輸入。",
+        "`openModal` 指向不存在的 modal；modal ID 重複；按鈕同時寫了 `action` 與 `openModal`（或都沒寫）。",
+        "`detail` 不在 modal 裡；`sidebar` 是 app。",
+        "app 的 `entry` 不是 `.html`，或不在套件裡。",
+      ]),
+      h2("app", "iframe app"),
+      p("`{ \"kind\": \"app\", \"entry\": \"ui/index.html\" }`。PactUI 用 [`GET /modules/{moduleId}/versions/{version}/files`](api-modules.html) 讀出這個檔案，放進 iframe 執行："),
+      boundary(
+        [
+          "用 HTML、CSS、JavaScript 畫任何東西（畫布、圖表、3D）",
+          "經 `window.pactui` 讀核准的資料、列記錄、呼叫自己的動作、開自己的 modal、顯示通知",
+          "跟著 PactUI 的深淺色與主題（CSS 變數自動寫入）",
+          "圖片、字型用 `data:` 或 `blob:` 網址",
+        ],
+        [
+          "`sandbox=\"allow-scripts\"`：沒有同源權限，讀不到 cookie、localStorage，碰不到上層頁面",
+          `CSP \`${csp}\`：不能 fetch、XHR、WebSocket，不能載入外部檔案`,
+          "只載入 `entry` 這一個 HTML 檔：其他程式與樣式要寫在同一個檔案裡",
+          `${Number(timeout) / 1000} 秒內沒有完成連線就顯示錯誤卡`,
+          "檔案計入套件 5 MB 上限",
+        ],
+      ),
+      `<p class="src">出處：${pin(loc(BRIDGE_FILE, "export const APP_CSP"))} ${pin(loc(VIEWS_FILE, 'sandbox="allow-scripts"'))}</p>`,
+      h2("bridge", "Host Bridge 方法"),
+      p("在 app 裡，`window.pactui` 一開始就存在。先 `await pactui.ready`（拿到 `pactui.context`），再呼叫下面的方法；每個方法都回傳 Promise，失敗時的錯誤帶 `code`、`message`、`details`。"),
+      memberIndex(methods.map((m) => ({ name: m, id: `b-${m.replace(/\./g, "-")}` }))),
+      ...methods.map((m) => {
+        const d = BRIDGE_DOCS[m];
+        return member({
+          id: `b-${m.replace(/\./g, "-")}`,
+          name: m,
+          sig: [esc(d?.call ?? m)],
+          text: d?.text ?? "",
+          params: (d?.params ?? []).map((x) => ({ name: x.name, type: esc(x.type), optional: x.optional, text: x.text })),
+          returns: d ? `<i class="ty">Promise&lt;${esc(d.returns.type)}&gt;</i>${d.returns.text ? ` - ${md(d.returns.text).replace(/^<p>|<\/p>$/g, "")}` : ""}` : "",
+          notes: d?.throws?.length ? [`<span>可能丟出錯誤：</span><ul>${d.throws.map((t) => `<li>${md(t).replace(/^<p>|<\/p>$/g, "")}</li>`).join("")}</ul>`] : [],
+        });
+      }),
+      `<p class="src">方法清單：${pin(loc(BRIDGE_FILE, "export const BRIDGE_METHODS"))}　處理：${pin(loc(VIEWS_FILE, "const handle = async"))}</p>`,
+      h2("example", "範例：點子板"),
+      p("`example.idea-board` 用到全部四種視圖與一個 app：看板當 stage、任務清單當 sidebar、表單與詳情放在 modal，白板是全螢幕 modal 裡的 iframe app。"),
+      code(JSON.stringify({ interfaces: manifest.interfaces, modals: manifest.modals }, null, 2), "json"),
+      p("白板的程式（`ui/sketch.html` 的 script）："),
+      code(script, "js"),
+      `<p class="src">完整模組：${pin({ file: `${IDEA}/pactui.module.json`, line: 1 })} ${pin({ file: `${IDEA}/ui/sketch.html`, line: 1 })}</p>`,
+    ].join("\n"),
+  };
+}

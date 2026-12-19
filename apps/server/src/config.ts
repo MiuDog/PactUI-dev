@@ -24,6 +24,11 @@ export interface ServerConfig {
   /** Runner liveness (spec/04 §4.2); overridable for tests. */
   runnerHeartbeatMs?: number;
   runnerOfflineAfterMs?: number;
+  /**
+   * Root (system administrator) account from PACTUI_ROOT_EMAIL / PACTUI_ROOT_PASSWORD. Created at start
+   * (or right after first-launch setup) when missing; its password follows the env. null = no root from config.
+   */
+  root: { email: string; password: string; displayName: string } | null;
 }
 
 /** Package root (apps/server), both from src/*.ts (tsx) and dist/main.js (bundled). */
@@ -72,7 +77,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     publicUrl: env.PACTUI_PUBLIC_URL?.trim() || null,
     runConcurrency: positiveInt(env.PACTUI_RUN_CONCURRENCY, 4, "PACTUI_RUN_CONCURRENCY"),
     cancelGraceMs: positiveInt(env.PACTUI_CANCEL_GRACE_MS, 5000, "PACTUI_CANCEL_GRACE_MS"),
+    root: rootFromEnv(env),
   };
+}
+
+function rootFromEnv(env: NodeJS.ProcessEnv): ServerConfig["root"] {
+  const email = env.PACTUI_ROOT_EMAIL?.trim();
+  const password = env.PACTUI_ROOT_PASSWORD;
+  if (!email && !password) return null;
+  if (!email || !password) throw new Error("PACTUI_ROOT_EMAIL and PACTUI_ROOT_PASSWORD must be set together");
+  if (password.length < 8) throw new Error("PACTUI_ROOT_PASSWORD must be at least 8 characters");
+  return { email, password, displayName: env.PACTUI_ROOT_NAME?.trim() || "root" };
 }
 
 function positiveInt(raw: string | undefined, fallback: number, name: string): number {

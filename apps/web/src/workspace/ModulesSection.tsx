@@ -1,6 +1,6 @@
 import type { Module, ModuleInstallation } from "@pactui/protocol";
 import { PactApiError } from "@pactui/sdk";
-import { Badge, Button, Card, Drawer, Skeleton, useToast } from "@pactui/ui";
+import { Badge, Button, Card, Modal, Skeleton, useToast } from "@pactui/ui";
 import { Blocks, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -122,7 +122,7 @@ export function ModulesSection() {
         <ul className="web-ws-list">{modules.map(row)}</ul>
       </Card>
 
-      <Drawer
+      <Modal
         open={!!review}
         onOpenChange={(o) => !o && setReview(null)}
         title={review ? t("mod.reviewTitle", { name: review.manifest.name }) : ""}
@@ -171,7 +171,7 @@ export function ModulesSection() {
             {review.manifest.harness?.some((h) => h.layer === "command") && <p className="web-muted">{t("mod.runsCode")}</p>}
           </div>
         )}
-      </Drawer>
+      </Modal>
     </div>
   );
 }

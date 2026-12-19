@@ -74,7 +74,7 @@ export async function authenticate(storage: Storage, token: string, now = new Da
   if (!rec || rec.revokedAt) return null;
   if (rec.expiresAt && Date.parse(rec.expiresAt) <= now.getTime()) return null;
   const user = await storage.projections.getUser(rec.userId);
-  if (!user) return null;
+  if (!user || user.status === "disabled") return null;
   const last = rec.lastUsedAt ? Date.parse(rec.lastUsedAt) : 0;
   if (now.getTime() - last > SLIDE_GRANULARITY_MS) {
     const expiresAt = rec.kind === "session" ? new Date(now.getTime() + SESSION_TTL_MS).toISOString() : rec.expiresAt;

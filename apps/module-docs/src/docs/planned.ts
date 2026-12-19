@@ -49,20 +49,8 @@ export const PLANNED: PlannedDecision[] = [
     ],
   },
   {
-    id: "D-0031",
-    title: "模組 UI 層：宣告式視圖＋沙盒 iframe",
-    doc: "docs/decisions/0031-module-ui-layer.md",
-    spec: "docs/spec/11-module-ui-layer.md",
-    summary:
-      "sidebar 與一般畫面用 manifest 的宣告式視圖（list、board、form、detail），由 PactUI 繪製；需要畫布、3D 或特殊編輯器的 stage 與 modal 可以用沙盒 iframe，經 Host Bridge 呼叫 API。現在上傳模組沒有前端程式，PactUI 一律依集合狀態畫看板。",
-    items: [
-      { what: "介面的 `stage`／`sidebar` 改成宣告式視圖 `{ kind: board | list | table | form | detail | markdown | chart, source }`；manifest 新增 `modals`（置中 modal，取代右側面板）", probe: { manifestField: "modals" } },
-      { what: "stage 與 modal 可以是 iframe app（`{ kind: \"app\", entry }`），經 Host Bridge：`host.data.read`、`host.records.*`、`host.actions.invoke`、`host.ui.openModal`／`toast`／`setBadge`、`host.theme`、`host.context`", probe: null },
-    ],
-  },
-  {
     id: "定位",
-    title: "介面就是模組；agent 只搜尋與啟用（chiayu，2026-12-18，ADR 撰寫中）",
+    title: "介面就是模組；agent 只搜尋與啟用（D-0033 草案，待 chiayu 確認）",
     doc: "docs/spec/11-module-ui-layer.md",
     spec: null,
     summary:

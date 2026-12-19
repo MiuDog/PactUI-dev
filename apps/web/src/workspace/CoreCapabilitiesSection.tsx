@@ -1,12 +1,11 @@
 import type { CoreView, LlmEndpoint, LlmProvider, PutCoreRequest } from "@pactui/protocol";
-import { Badge, Button, Card, Checkbox, Drawer, ErrorState, Select, Skeleton, StageHeader, TextField, useToast } from "@pactui/ui";
+import { Badge, Button, Card, Checkbox, ErrorState, Modal, Select, Skeleton, StageHeader, TextField, useToast } from "@pactui/ui";
 import { Plus, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorMessage } from "../app/FullPageError";
 import { useLink } from "../app/links";
 import { useSession } from "../app/session";
-import { useIsPhone } from "../app/useMedia";
 import { useAgentSources, useEnvironments } from "../data/agentQueries";
 import { useCheckLlmEndpoint, useCore, useCreateLlmEndpoint, useLlmEndpoints, usePutCore } from "../data/workspaceQueries";
 import { toKeyRef } from "./legacyMigration";
@@ -164,7 +163,6 @@ export function CoreCapabilitiesSection() {
 
 function LlmEndpointDrawer({ workspaceId, open, onOpenChange, onCreated }: { workspaceId: string; open: boolean; onOpenChange: (o: boolean) => void; onCreated: (id: string) => void }) {
   const { t } = useTranslation();
-  const phone = useIsPhone();
   const create = useCreateLlmEndpoint(workspaceId);
   const [provider, setProvider] = useState<LlmProvider>("anthropic");
   const [name, setName] = useState("");
@@ -191,10 +189,9 @@ function LlmEndpointDrawer({ workspaceId, open, onOpenChange, onCreated }: { wor
   };
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={t("ws.llmAdd")}
       description={t("ws.llmAddLead")}
       footer={
@@ -220,6 +217,6 @@ function LlmEndpointDrawer({ workspaceId, open, onOpenChange, onCreated }: { wor
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }

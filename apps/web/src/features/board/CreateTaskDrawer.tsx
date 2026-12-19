@@ -1,9 +1,8 @@
 import { TASK_BOARD_COLUMNS, type Assignee, type TaskStatus } from "@pactui/protocol";
-import { Button, Drawer, Select, TextField, useToast } from "@pactui/ui";
+import { Button, Modal, Select, TextField, useToast } from "@pactui/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { errorMessage } from "../../app/FullPageError";
-import { useIsPhone } from "../../app/useMedia";
 import { useCreateTask, useDirectory } from "../../data/queries";
 
 export function CreateTaskDrawer({
@@ -21,7 +20,6 @@ export function CreateTaskDrawer({
 }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const phone = useIsPhone();
   const dir = useDirectory();
   const create = useCreateTask(projectId);
   const [title, setTitle] = useState("");
@@ -72,10 +70,9 @@ export function CreateTaskDrawer({
   };
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={t("task.createTitle")}
       footer={
         <>
@@ -110,6 +107,6 @@ export function CreateTaskDrawer({
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }

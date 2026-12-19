@@ -4,6 +4,7 @@ import {
   rankBetween,
   CreateProjectRequest,
   CreateTaskRequest,
+  RegisterRequest,
   SetupRequest,
   type Actor,
   type AcceptanceCriterion,
@@ -23,7 +24,7 @@ import {
   type User,
 } from "@pactui/protocol";
 import type { z } from "zod";
-import { hashPassword, issueSessionToken } from "../auth/auth.js";
+import { hashPassword, issueSessionToken, verifyPassword } from "../auth/auth.js";
 import { AppError, conflict, forbidden, notFound } from "../errors.js";
 import type { ProjectionStore } from "../storage/types.js";
 import { actorOf, requireProject, requireProjectFor, requireTaskFor, requireWorkspace, type Caller } from "./access.js";
@@ -124,6 +125,52 @@ export class Services {
       });
       await ctx.tx.auth.setPasswordHash(userId, passwordHash);
       return load(ctx.tx.projections.getUser(userId), "user");
+    });
+    return result;
+  }
+
+  /**
+   * Self sign-up (POST /auth/register). Allowed while org setting `registrationOpen` is not false; the
+   * account joins as `member` and, unless `registrationCreatesWorkspace` is false, gets a personal workspace.
+   */
+  async register(input: z.input<typeof RegisterRequest>): Promise<{ token: string; user: User }> {
+    const req = RegisterRequest.parse(input);
+    const org = await load(this.store.getDefaultOrg(), "org");
+    if (org.settings.registrationOpen === false) throw forbidden("registration is closed");
+    const user = await this.registerUser(null, { email: req.email, displayName: req.displayName, password: req.password });
+    const membersMayCreate = !(org.edition === "team" && org.settings.membersCanCreateTeams === false);
+    if (org.settings.registrationCreatesWorkspace !== false && membersMayCreate) {
+      await this.createWorkspace(user, { name: `${user.displayName} 的工作空間` });
+    }
+    const token = await this.core.storage.transaction((tx) => issueSessionToken(tx, user.id));
+    return { token, user };
+  }
+
+  /**
+   * Makes sure the configured root account exists (PACTUI_ROOT_* or the dev seed). Creates it when
+   * missing, promotes an existing account with that email to root, and resets its password when it no
+   * longer matches. No-op before first-launch setup.
+   */
+  async ensureRoot(input: { email: string; password: string; displayName: string }): Promise<User | null> {
+    if (!(await this.isSetUp())) return null;
+    const existing = await this.store.getUserByEmail(input.email);
+    if (!existing) return this.registerUser(null, { ...input, orgRole: "root" });
+    const system: Actor = { kind: "system", id: "system" };
+    const hash = await this.core.storage.auth.getPasswordHash(existing.id);
+    const passwordOk = await verifyPassword(hash, input.password);
+    const newHash = passwordOk ? null : await hashPassword(input.password);
+    if (existing.orgRole === "root" && existing.status !== "disabled" && passwordOk) return existing;
+    const { result } = await this.core.execute(system, async (ctx) => {
+      const orgScope = { kind: "org", id: existing.orgId } as const;
+      if (existing.orgRole !== "root") {
+        await ctx.emit(orgScope, "user.role_changed", { userId: existing.id, from: existing.orgRole, to: "root" });
+      }
+      if (existing.status === "disabled") await ctx.emit(orgScope, "user.enabled", { userId: existing.id });
+      if (newHash) {
+        await ctx.tx.auth.setPasswordHash(existing.id, newHash);
+        await ctx.emit(orgScope, "user.password_reset", { userId: existing.id });
+      }
+      return load(ctx.tx.projections.getUser(existing.id), "user");
     });
     return result;
   }

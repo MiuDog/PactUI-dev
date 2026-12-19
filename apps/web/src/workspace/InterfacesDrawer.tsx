@@ -1,4 +1,4 @@
-import { Drawer } from "@pactui/ui";
+import { Modal } from "@pactui/ui";
 import { useTranslation } from "react-i18next";
 import { InterfacesEditor } from "./InterfacesEditor";
 import { useWorkspace } from "./workspaceStore";
@@ -7,8 +7,8 @@ export function InterfacesDrawer({ open, onOpenChange }: { open: boolean; onOpen
   const { t } = useTranslation();
   const { workspace } = useWorkspace();
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} title={t("ws.interfacesTitle")} description={t("ws.interfacesLead", { name: workspace.name })}>
+    <Modal open={open} onOpenChange={onOpenChange} title={t("ws.interfacesTitle")} description={t("ws.interfacesLead", { name: workspace.name })}>
       <InterfacesEditor />
-    </Drawer>
+    </Modal>
   );
 }

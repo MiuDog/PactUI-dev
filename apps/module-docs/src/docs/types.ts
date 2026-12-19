@@ -12,13 +12,43 @@ export const TYPE_GROUPS: { id: string; title: string }[] = [
   { id: "decision", title: "待決" },
   { id: "worker", title: "Worker 與派工" },
   { id: "module", title: "模組定義與安裝" },
+  { id: "ui", title: "模組畫面（UI 層）" },
   { id: "data", title: "集合、記錄與動作" },
   { id: "event", title: "事件與即時連線" },
   { id: "infra", title: "Agent 來源與執行環境" },
+  { id: "admin", title: "管理後台（root）" },
   { id: "misc", title: "錯誤與匯出" },
 ];
 
 export const TYPE_DOCS: Record<string, { group: string; text: string }> = {
+  /* UI layer (D-0031) */
+  StageSpec: { group: "ui", text: "介面的主畫面：宣告式視圖（[ViewSpec](type-ViewSpec.html)）、iframe app（[AppSpec](type-AppSpec.html)），或內建模組用的視圖名稱（[NamedView](type-NamedView.html)）。" },
+  ViewSpec: { group: "ui", text: "宣告式視圖，PactUI 依 `kind` 繪製：`list`、`board`、`form`、`detail`。資料只能來自自己的集合或核准的 `reads`，按鈕只能呼叫自己 `exposeTo` 含 `ui` 的動作。" },
+  ListView: { group: "ui", text: "清單視圖：每筆記錄一列，可以篩狀態、點選開 modal。stage、sidebar、modal 都能用。" },
+  BoardView: { group: "ui", text: "看板視圖：欄位是集合的 `states`，拖曳卡片呼叫 `onMove` 動作。來源必須是自己帶狀態的集合。" },
+  FormView: { group: "ui", text: "表單視圖：送出時呼叫一個動作。欄位預設取動作 `inputSchema` 的字串、數字、布林屬性；modal 參數裡已有的欄位（例如 `recordId`）會自動帶入，不顯示。" },
+  FormField: { group: "ui", text: "表單的一個欄位：動作輸入的屬性名稱與顯示方式。" },
+  DetailView: { group: "ui", text: "詳情視圖：顯示一筆記錄（modal 參數 `recordId`）的欄位與按鈕。只能放在 modal 裡。" },
+  ViewButton: { group: "ui", text: "視圖上的按鈕：呼叫自己的一個動作，或開自己的一個 modal，兩者擇一。" },
+  ViewField: { group: "ui", text: "記錄 `data` 裡的欄位路徑（例如 `title`、`meta.owner`），或 `id`、`state`、`createdAt`、`updatedAt`。" },
+  ViewSource: { group: "ui", text: "視圖的資料來源：`collection:<名稱>` 是自己的集合；其他寫法（`task`、`collection:<模組>:<集合>` 等）必須在 `reads` 宣告並被核准。" },
+  AppSpec: { group: "ui", text: "iframe app：套件裡的一個 HTML 檔，在 `sandbox=\"allow-scripts\"` 的 iframe 執行，所有網路請求都被擋下，只能經 Host Bridge（`window.pactui`）呼叫 PactUI。只能當 stage 或 modal，不能當 sidebar。" },
+  NamedView: { group: "ui", text: "UI 層之前的寫法：只有 PactUI 認得的視圖名稱。內建模組用它指向網頁程式裡的畫面；上傳模組寫 `{ view: \"board\" }` 時畫預設看板。" },
+  ModalDecl: { group: "ui", text: "模組宣告的置中 modal（取代右側面板）。視圖的按鈕、`onSelect` 與 app 的 `pactui.ui.openModal` 只能開自己的 modal。" },
+  ModuleFile: { group: "ui", text: "模組套件裡的一個檔案，給 iframe app 讀取畫面用。" },
+  ModuleFileQuery: { group: "ui", text: "`GET /modules/{moduleId}/versions/{version}/files` 的查詢參數。" },
+  /* admin */
+  RegisterRequest: { group: "system", text: "自行註冊：email、顯示名稱與密碼。" },
+  AssignableOrgRole: { group: "admin", text: "管理後台可以指定的組織角色（不含 `root`）。" },
+  UserStatus: { group: "admin", text: "帳號狀態。停用的帳號不能登入。" },
+  AdminOverview: { group: "admin", text: "管理後台總覽。" },
+  AdminUser: { group: "admin", text: "管理後台看到的帳號：使用者資料加上統計。" },
+  AdminWorkspace: { group: "admin", text: "管理後台看到的工作空間。" },
+  AdminSettings: { group: "admin", text: "系統設定。" },
+  UpdateAdminSettingsRequest: { group: "admin", text: "修改系統設定，只送要改的欄位。" },
+  AdminCreateUserRequest: { group: "admin", text: "由 root 建立帳號。" },
+  AdminUpdateUserRequest: { group: "admin", text: "由 root 修改帳號，至少要有一個欄位。" },
+  AdminResetPasswordRequest: { group: "admin", text: "由 root 重設密碼。" },
   /* system */
   SystemStatus: { group: "system", text: "`GET /status` 的回應：伺服器與 API 版本、部署型態、是否需要首次設定。" },
   SetupRequest: { group: "system", text: "首次設定的內容：組織、版本、owner 帳號與第一個工作空間的名稱。" },
@@ -184,7 +214,9 @@ export const TYPE_DOCS: Record<string, { group: string; text: string }> = {
 
 /** Enum values. ErrorCode, Capability and CoreKind are documented in content.ts. */
 export const ENUM_DOCS: Record<string, Record<string, string>> = {
-  OrgRole: { owner: "擁有者", admin: "管理者：可以上傳模組、匯入工作空間", auditor: "稽核者", member: "一般成員" },
+  OrgRole: { root: "系統管理者：只能進管理後台，不是任何工作空間的成員；只能由伺服器設定建立", owner: "擁有者", admin: "管理者：可以上傳模組、匯入工作空間", auditor: "稽核者", member: "一般成員" },
+  AssignableOrgRole: { owner: "擁有者", admin: "管理者", auditor: "稽核者", member: "一般成員（自行註冊的帳號）" },
+  UserStatus: { active: "可以登入", disabled: "已停用：不能登入，token 全部失效" },
   Edition: { personal: "個人版：一個人用", team: "團隊版：多人，建立工作空間受組織設定限制" },
   DeploymentProfile: { solo: "單機", team: "團隊自架", hosted: "代管" },
   WorkspaceStatus: { active: "使用中", archived: "已封存：只能讀、管理成員、重新開啟" },

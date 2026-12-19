@@ -51,6 +51,14 @@ export const EventSchemas = {
     orgRole: OrgRole,
   }),
   "user.theme_changed": z.object({ userId: idSchema("user"), themeId: z.string().nullable() }),
+  // Admin console (root): account management and server controls.
+  "user.role_changed": z.object({ userId: idSchema("user"), from: OrgRole, to: OrgRole }),
+  "user.disabled": z.object({ userId: idSchema("user") }),
+  "user.enabled": z.object({ userId: idSchema("user") }),
+  /** The hash lives in credentials, never in the log. */
+  "user.password_reset": z.object({ userId: idSchema("user") }),
+  "user.profile_changed": z.object({ userId: idSchema("user"), displayName: z.string() }),
+  "org.settings_changed": z.object({ settings: z.record(z.string(), z.unknown()) }),
 
   // Workspace scope (spec/09 §7.13; pre-M2.5 `team.*` events are upcast, see upcastEvent)
   "workspace.created": z.object({

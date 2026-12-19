@@ -96,6 +96,8 @@ export interface ProjectionStore {
   getUser(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<User | null>;
   putUser(user: User): Promise<void>;
+  /** Every account of an org, ordered by id (admin console). */
+  listUsers(orgId: string): Promise<User[]>;
 
   getWorkspace(id: string): Promise<Workspace | null>;
   putWorkspace(workspace: Workspace): Promise<void>;
@@ -247,6 +249,8 @@ export interface AuthStore {
   findTokenByHash(tokenHash: string): Promise<AccessTokenRecord | null>;
   touchToken(id: string, lastUsedAt: string, expiresAt: string | null): Promise<void>;
   revokeToken(id: string, at: string): Promise<void>;
+  /** Revokes every live token (session and personal) of a user; returns how many. */
+  revokeUserTokens(userId: string, at: string): Promise<number>;
   /** A user's tokens of one kind, newest first (hash never returned). */
   listTokens(userId: string, kind: AccessTokenRecord["kind"]): Promise<AccessTokenRecord[]>;
   getToken(id: string): Promise<AccessTokenRecord | null>;

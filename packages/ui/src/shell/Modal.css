@@ -1,0 +1,144 @@
+@layer pactui-ui {
+  .pui-modal__overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--pactui-color-scrim);
+    animation: pui-fade-in var(--pactui-motion-normal) ease-out;
+  }
+
+  .pui-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    width: min(560px, calc(100vw - 32px));
+    max-height: min(85dvh, 860px);
+    transform: translate(-50%, -50%);
+    overflow: hidden;
+    border: var(--pactui-border);
+    border-radius: var(--pactui-radius-lg);
+    background: var(--pactui-color-surface);
+    color: var(--pactui-color-ink);
+    font-family: var(--pactui-font-ui);
+    font-size: var(--pactui-text-md);
+    box-shadow: var(--pactui-shadow-lg);
+    outline: none;
+    animation: pui-modal-in var(--pactui-motion-normal) ease-out;
+  }
+
+  .pui-modal[data-size="sm"] {
+    width: min(420px, calc(100vw - 32px));
+  }
+
+  .pui-modal[data-size="lg"] {
+    width: min(760px, calc(100vw - 32px));
+  }
+
+  /* Large canvases (module apps): nearly the whole viewport. */
+  .pui-modal[data-size="full"] {
+    width: calc(100vw - 48px);
+    height: calc(100dvh - 48px);
+    max-height: none;
+  }
+
+  @keyframes pui-modal-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, calc(-50% + 8px)) scale(0.98);
+    }
+  }
+
+  .pui-modal__head {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: var(--pactui-space-2);
+    padding: var(--pactui-space-4) var(--pactui-space-3) var(--pactui-space-3) var(--pactui-space-4);
+    border-bottom: var(--pactui-border);
+  }
+
+  .pui-modal__titles {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pui-modal__title {
+    margin: 0;
+    font-size: var(--pactui-text-lg);
+    font-weight: 650;
+  }
+
+  .pui-modal__desc {
+    margin: 2px 0 0;
+    color: var(--pactui-color-ink2);
+    font-size: var(--pactui-text-sm);
+  }
+
+  .pui-modal__close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--pactui-radius-sm);
+    background: transparent;
+    color: var(--pactui-color-ink2);
+    cursor: pointer;
+  }
+
+  .pui-modal__close:hover {
+    background: var(--pactui-color-hover);
+    color: var(--pactui-color-ink);
+  }
+
+  .pui-modal__close svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pui-modal__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--pactui-space-4);
+  }
+
+  .pui-modal__footer {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    gap: var(--pactui-space-2);
+    padding: var(--pactui-space-3) var(--pactui-space-4);
+    border-top: var(--pactui-border);
+  }
+
+  /* Phones: dock to the bottom as a sheet (thumb reach, on-screen keyboard). */
+  @media (max-width: 640px) {
+    .pui-modal,
+    .pui-modal[data-size] {
+      top: auto;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: auto;
+      max-height: 85dvh;
+      transform: none;
+      border-width: var(--pactui-border-width) 0 0;
+      border-radius: var(--pactui-radius-lg) var(--pactui-radius-lg) 0 0;
+      padding-bottom: env(safe-area-inset-bottom);
+      animation: pui-modal-sheet-in var(--pactui-motion-normal) ease-out;
+    }
+
+    @keyframes pui-modal-sheet-in {
+      from {
+        transform: translateY(100%);
+      }
+    }
+  }
+}

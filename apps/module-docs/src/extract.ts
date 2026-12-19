@@ -10,7 +10,7 @@ export interface Route {
   at: Loc;
 }
 
-export const ROUTE_FILES = ["apps/server/src/http/routes.ts", "apps/server/src/http/agent-routes.ts", "apps/server/src/http/workspace-routes.ts"];
+export const ROUTE_FILES = ["apps/server/src/http/routes.ts", "apps/server/src/http/agent-routes.ts", "apps/server/src/http/workspace-routes.ts", "apps/server/src/http/admin-routes.ts"];
 
 /** `app.get<…>("/x/:id", …)` and the `/${base}/…` loop in routes.ts / agent-routes.ts. */
 export function serverRoutes(): Route[] {

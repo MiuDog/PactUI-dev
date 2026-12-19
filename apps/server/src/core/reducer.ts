@@ -54,10 +54,32 @@ export async function applyEvent(store: ProjectionStore, e: PactEvent): Promise<
         email: e.payload.email.toLowerCase(),
         displayName: e.payload.displayName,
         orgRole: e.payload.orgRole,
+        status: "active",
         createdAt: at,
         ...meta,
       };
       return store.putUser(user);
+    }
+    case "org.settings_changed": {
+      const org = await must(store.getOrg(e.scope.id), e);
+      return store.putOrg({ ...org, settings: { ...org.settings, ...e.payload.settings }, ...meta });
+    }
+    case "user.role_changed": {
+      const user = await must(store.getUser(e.payload.userId), e);
+      return store.putUser({ ...user, orgRole: e.payload.to, ...meta });
+    }
+    case "user.disabled":
+    case "user.enabled": {
+      const user = await must(store.getUser(e.payload.userId), e);
+      return store.putUser({ ...user, status: e.type === "user.disabled" ? "disabled" : "active", ...meta });
+    }
+    case "user.profile_changed": {
+      const user = await must(store.getUser(e.payload.userId), e);
+      return store.putUser({ ...user, displayName: e.payload.displayName, ...meta });
+    }
+    case "user.password_reset": {
+      const user = await must(store.getUser(e.payload.userId), e);
+      return store.putUser({ ...user, ...meta });
     }
     case "user.theme_changed": {
       // Theme preference is not part of the User read model yet; still bump the user's version.

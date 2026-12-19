@@ -89,6 +89,19 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
     return user;
   }
 
+  function requireRootUser() {
+    const me = currentUser();
+    if (me.orgRole !== "root") throw err(403, "forbidden", "admin console is for the root account only");
+  }
+
+  function adminSettings() {
+    return { registrationOpen: org?.settings.registrationOpen !== false, registrationCreatesWorkspace: org?.settings.registrationCreatesWorkspace !== false };
+  }
+
+  function toAdminUser(x: SeedUser & { createdAt?: string }) {
+    return { ...toUser(x), workspaceCount: teams.filter((w) => w.members.some((m) => m.userId === x.id)).length, activeSessions: 0, lastSeenAt: null };
+  }
+
   function toUser(x: SeedUser & { createdAt?: string }): User {
     return {
       id: x.id,
@@ -96,6 +109,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
       email: x.email,
       displayName: x.displayName,
       orgRole: x.orgRole,
+      status: x.status ?? "active",
       createdAt: x.createdAt ?? nowIso(),
       updatedAt: x.createdAt ?? nowIso(),
       version: 1,
@@ -264,7 +278,7 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
     ...m25,
     async status() {
       await wait();
-      return { version: "0.1.0-mock", apiVersion: "1", profile: "solo", setupRequired: !setupDone };
+      return { version: "0.1.0-mock", apiVersion: "1", profile: "solo", setupRequired: !setupDone, registrationOpen: org?.settings.registrationOpen !== false };
     },
 
     async setup(req): Promise<SessionResponse> {
@@ -284,7 +298,105 @@ export function createMockClient(options: MockClientOptions = {}): PactClient & 
       if (!setupDone) throw err(503, "setup_required", "尚未完成初始設定");
       const user = users.find((x) => x.email.toLowerCase() === req.email.trim().toLowerCase());
       if (!user || user.password !== req.password) throw err(401, "unauthenticated", "Email 或密碼不正確");
+      if (user.status === "disabled") throw err(403, "forbidden", "this account has been disabled", { reason: "account_disabled" });
       return { token: TOKEN_PREFIX + user.id, user: toUser(user) };
+    },
+
+    async register(req): Promise<SessionResponse> {
+      await wait();
+      if (!setupDone) throw err(503, "setup_required", "尚未完成初始設定");
+      if (org?.settings.registrationOpen === false) throw err(403, "forbidden", "registration is closed");
+      if (users.some((x) => x.email.toLowerCase() === req.email.trim().toLowerCase())) throw err(409, "conflict", "email already registered");
+      const user: SeedUser & { createdAt: string } = { id: sid("usr", 100 + users.length), email: req.email, displayName: req.displayName, password: req.password, orgRole: "member", createdAt: nowIso() };
+      users.push(user);
+      // The server gives a personal workspace; the fake just joins the seeded one.
+      teams[0]?.members.push({ userId: user.id, role: "owner" });
+      return { token: TOKEN_PREFIX + user.id, user: toUser(user) };
+    },
+
+    admin: {
+      async overview() {
+        await wait();
+        requireRootUser();
+        const disabled = users.filter((u) => u.status === "disabled").length;
+        if (!org) throw err(503, "setup_required", "尚未完成初始設定");
+        return {
+          org,
+          server: { version: "0.1.0-mock", profile: "solo" as const, startedAt: nowIso() },
+          counts: { users: users.length, activeUsers: users.length - disabled, disabledUsers: disabled, workspaces: teams.length, projects: projects.length },
+          settings: adminSettings(),
+        };
+      },
+      users: {
+        async list() {
+          await wait();
+          requireRootUser();
+          return { items: users.map(toAdminUser) };
+        },
+        async create(req) {
+          await wait();
+          requireRootUser();
+          if (users.some((x) => x.email.toLowerCase() === req.email.toLowerCase())) throw err(409, "conflict", "email already registered");
+          const user: SeedUser & { createdAt: string } = { id: sid("usr", 100 + users.length), email: req.email, displayName: req.displayName, password: req.password, orgRole: req.orgRole ?? "member", createdAt: nowIso() };
+          users.push(user);
+          return toAdminUser(user);
+        },
+        async update(userId, req) {
+          await wait();
+          requireRootUser();
+          const user = users.find((u) => u.id === userId);
+          if (!user) throw err(404, "not_found", "user not found");
+          if (user.orgRole === "root" && (req.orgRole || req.status === "disabled")) throw err(403, "forbidden", "the root account's role and status cannot be changed here");
+          if (req.displayName) user.displayName = req.displayName;
+          if (req.orgRole) user.orgRole = req.orgRole;
+          if (req.status) user.status = req.status;
+          return toAdminUser(user);
+        },
+        async resetPassword(userId, req) {
+          await wait();
+          requireRootUser();
+          const user = users.find((u) => u.id === userId);
+          if (!user) throw err(404, "not_found", "user not found");
+          user.password = req.password;
+          return toAdminUser(user);
+        },
+        async revokeSessions(userId) {
+          await wait();
+          requireRootUser();
+          const user = users.find((u) => u.id === userId);
+          if (!user) throw err(404, "not_found", "user not found");
+          return toAdminUser(user);
+        },
+      },
+      async workspaces() {
+        await wait();
+        requireRootUser();
+        return {
+          items: teams.map((w) => ({
+            id: w.id,
+            name: w.name,
+            status: w.status,
+            memberCount: w.members.length,
+            projectCount: projects.filter((p) => p.workspaceId === w.id).length,
+            owners: w.members.filter((m) => m.role === "owner").map((m) => users.find((u) => u.id === m.userId)).filter((u): u is SeedUser & { createdAt: string } => !!u).map((u) => ({ id: u.id, displayName: u.displayName, email: u.email })),
+            createdAt: w.createdAt,
+          })),
+        };
+      },
+      settings: {
+        async get() {
+          await wait();
+          requireRootUser();
+          return adminSettings();
+        },
+        async update(req) {
+          await wait();
+          requireRootUser();
+          if (!org) throw err(503, "setup_required", "尚未完成初始設定");
+          org = { ...org, settings: { ...org.settings, ...Object.fromEntries(Object.entries(req).filter(([, v]) => v !== undefined)) } };
+          return adminSettings();
+        },
+      },
     },
 
     async logout() {

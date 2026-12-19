@@ -25,6 +25,8 @@ interface SeedFile {
   teamName: string;
   owner: { email: string; displayName: string; password: string };
   viewer: { email: string; displayName: string; password: string };
+  /** Root (admin console) account; PACTUI_ROOT_* env overrides it. */
+  root: { email: string; displayName: string; password: string };
   project: { name: string; goal: string };
 }
 
@@ -237,6 +239,9 @@ try {
   const workspaces = await storage.projections.listWorkspacesForUser(owner.id, { limit: 50 });
   const team = workspaces.items[0];
   if (!team) throw new Error("owner has no workspace");
+
+  const root = await svc.ensureRoot(config.root ?? seed.root);
+  if (root) console.log(`root account ${root.email}`);
 
   let viewer = await storage.projections.getUserByEmail(seed.viewer.email);
   if (!viewer) {

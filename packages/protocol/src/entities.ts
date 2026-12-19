@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "./ids.js";
-import { Edition, IsoDateTime, OrgRole, ProjectRole, WorkspaceRole } from "./common.js";
+import { Edition, IsoDateTime, OrgRole, ProjectRole, UserStatus, WorkspaceRole } from "./common.js";
 import { TaskStatus } from "./task-transitions.js";
 
 /** Fields every projection carries (spec/02 §4). `version` = seq of the entity's last event in its scope. */
@@ -16,6 +16,8 @@ export const User = z.object({
   email: z.email(),
   displayName: z.string().min(1).max(80),
   orgRole: OrgRole,
+  /** Disabled accounts cannot sign in and every token they hold stops working. Older rows lack it (= active). */
+  status: UserStatus.default("active"),
   ...Meta,
 });
 export type User = z.infer<typeof User>;

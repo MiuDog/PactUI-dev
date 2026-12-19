@@ -44,7 +44,7 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
   const activeIds = useMemo(() => (projects.data ?? []).filter((p) => p.status === "active").map((p) => p.id), [projects.data]);
   useBackgroundRealtime(teamId, activeIds);
   const decisions = useDecisionsOf(activeIds);
-  const badges: Record<string, number> = { "pactui.decisions": decisions.open.length };
+  const badges: Record<string, number> = { "pactui.decisions": decisions.open.length, "pactui.home": decisions.open.length };
 
   const builtins = railFor(getBuiltins(), ws.workspace.interfaces);
   // Uploaded modules on the rail (no front-end of their own: PactUI draws their stage, /m/:moduleId).
@@ -133,7 +133,7 @@ export function AppFrame({ sidebar, stage, inspector, defaultInspectorOpen = tru
         rail={
           <Rail
             label={t("nav.label")}
-            brand={<WorkspaceSwitcher onSwitch={switchWorkspace} onCreated={() => navigate("/sop")} />}
+            brand={<WorkspaceSwitcher onSwitch={switchWorkspace} onCreated={() => navigate("/")} />}
             footer={
               <>
                 {footer.map((b) => item(b))}

@@ -1,11 +1,10 @@
 import type { PairingCodeResponse } from "@pactui/protocol";
-import { Badge, Button, CopyField, Countdown, Drawer, ErrorState } from "@pactui/ui";
+import { Badge, Button, CopyField, Countdown, ErrorState, Modal } from "@pactui/ui";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorMessage } from "../../app/FullPageError";
 import { useSession } from "../../app/session";
-import { useIsPhone } from "../../app/useMedia";
 import { useCreatePairingCode, useEnvironments, useRunners } from "../../data/agentQueries";
 
 /** Server origin the runner should talk to (the API origin when the web app is served elsewhere). */
@@ -25,7 +24,6 @@ export function pairCommand(origin: string, code: string): string {
  */
 export function PairingDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
-  const phone = useIsPhone();
   const { team } = useSession();
   const runners = useRunners(team?.id);
   const envs = useEnvironments(team?.id);
@@ -56,10 +54,9 @@ export function PairingDrawer({ open, onOpenChange }: { open: boolean; onOpenCha
   const origin = serverOrigin();
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={t("runners.pairTitle")}
       description={t("runners.pairLead")}
       footer={
@@ -139,6 +136,6 @@ export function PairingDrawer({ open, onOpenChange }: { open: boolean; onOpenCha
           </>
         )}
       </div>
-    </Drawer>
+    </Modal>
   );
 }

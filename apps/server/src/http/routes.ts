@@ -15,6 +15,7 @@ import {
   CreateTeamRequest,
   ListTasksQuery,
   LoginRequest,
+  RegisterRequest,
   Scope,
   SetupRequest,
   TaskStatus,
@@ -69,11 +70,13 @@ export function registerRoutes(app: FastifyInstance, svc: Services, config: Serv
     apiVersion: API_VERSION,
     profile: config.profile,
     setupRequired: !(await svc.isSetUp()),
+    registrationOpen: (await store.getDefaultOrg())?.settings.registrationOpen !== false,
   }));
 
   app.post("/setup", async (req, reply) => {
     const body = parseInput(SetupRequest, req.body);
     const session = await svc.setup(body);
+    if (config.root) await svc.ensureRoot(config.root);
     return reply.code(201).send(session);
   });
 
@@ -83,8 +86,14 @@ export function registerRoutes(app: FastifyInstance, svc: Services, config: Serv
     const hash = user ? await svc.core.storage.auth.getPasswordHash(user.id) : null;
     const ok = await verifyPassword(hash, body.password);
     if (!user || !ok) throw new AppError("unauthenticated", "invalid email or password");
+    if (user.status === "disabled") throw new AppError("forbidden", "this account has been disabled", { reason: "account_disabled" });
     const token = await svc.core.storage.transaction((tx) => issueSessionToken(tx, user.id));
     return { token, user };
+  });
+
+  app.post("/auth/register", async (req, reply) => {
+    const session = await svc.register(parseInput(RegisterRequest, req.body));
+    return reply.code(201).send(session);
   });
 
   app.post("/auth/logout", async (req, reply) => {

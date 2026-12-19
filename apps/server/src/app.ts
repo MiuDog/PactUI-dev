@@ -15,6 +15,8 @@ import { AppError } from "./errors.js";
 import { HarnessEngine } from "./harness/engine.js";
 import { registerAgentRoutes } from "./http/agent-routes.js";
 import { registerRoutes } from "./http/routes.js";
+import { registerAdminRoutes } from "./http/admin-routes.js";
+import { AdminServices } from "./core/admin-services.js";
 import { registerWorkspaceRoutes } from "./http/workspace-routes.js";
 import { CoreServices } from "./core/core-services.js";
 import { ModuleServices } from "./modules/module-services.js";
@@ -43,7 +45,7 @@ export interface PactServer {
 /** Routes reachable before setup (F-03 AC-1). */
 const PRE_SETUP = new Set([`${API_BASE}/status`, `${API_BASE}/setup`]);
 /** Routes reachable without a bearer token. */
-const PUBLIC = new Set([`${API_BASE}/status`, `${API_BASE}/setup`, `${API_BASE}/auth/login`, `${API_BASE}/runners/pair`]);
+const PUBLIC = new Set([`${API_BASE}/status`, `${API_BASE}/setup`, `${API_BASE}/auth/login`, `${API_BASE}/auth/register`, `${API_BASE}/runners/pair`]);
 const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 function bearer(header: string | undefined): string | null {
@@ -156,6 +158,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
   /* ---------- REST ---------- */
 
   let setUp = await services.isSetUp();
+  if (setUp && config.root) await services.ensureRoot(config.root);
   await app.register(
     async (api) => {
       api.addHook("preHandler", async (req, reply) => {
@@ -196,6 +199,7 @@ export async function buildServer(config: ServerConfig, opts: { storage?: Storag
       });
 
       registerRoutes(api, services, config);
+      registerAdminRoutes(api, new AdminServices(core, services, config));
       registerAgentRoutes(api, agents, engine);
       registerWorkspaceRoutes(api, coreServices, modules, dispatches, new WorkspaceTransfer(core, modules));
     },

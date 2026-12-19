@@ -4,7 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { crc32, inflateRawSync } from "node:zlib";
-import { checkManifest, type ManifestIssue, type ModuleManifest } from "@pactui/protocol";
+import { appEntries, checkManifest, type ManifestIssue, type ModuleManifest } from "@pactui/protocol";
 
 export const MANIFEST_FILE = "pactui.module.json";
 export const MAX_PACKAGE_BYTES = 5 * 1024 * 1024;
@@ -158,9 +158,14 @@ export const serverEntry = (m: ModuleManifest): string | null => m.harness?.find
 
 /** Every harness entry must be a file in the package. */
 function entryIssues(m: ModuleManifest, has: (name: string) => boolean): ManifestIssue[] {
-  return (m.harness ?? [])
-    .filter((h) => !has(h.entry))
-    .map((h) => ({ code: "validation_failed" as const, path: "harness", message: `entry file ${h.entry} is not in the package` }));
+  return [
+    ...(m.harness ?? [])
+      .filter((h) => !has(h.entry))
+      .map((h) => ({ code: "validation_failed" as const, path: "harness", message: `entry file ${h.entry} is not in the package` })),
+    ...appEntries(m)
+      .filter((e) => !has(e))
+      .map((e) => ({ code: "validation_failed" as const, path: "interfaces", message: `app entry ${e} is not in the package` })),
+  ];
 }
 
 /** Reads and checks the manifest of an uploaded package. */

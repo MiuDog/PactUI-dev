@@ -1,16 +1,14 @@
-import { Button, Drawer, TextField, useToast } from "@pactui/ui";
+import { Button, Modal, TextField, useToast } from "@pactui/ui";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { errorMessage } from "../../app/FullPageError";
-import { useIsPhone } from "../../app/useMedia";
 import { useCreateProject } from "../../data/queries";
 
 export function CreateProjectDrawer({ teamId, open, onOpenChange }: { teamId: string | undefined; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const navigate = useNavigate();
-  const phone = useIsPhone();
   const create = useCreateProject(teamId);
   const [name, setName] = useState("");
   const [goal, setGoal] = useState("");
@@ -34,10 +32,9 @@ export function CreateProjectDrawer({ teamId, open, onOpenChange }: { teamId: st
   };
 
   return (
-    <Drawer
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
-      side={phone ? "bottom" : "right"}
       title={t("overview.createTitle")}
       footer={
         <>
@@ -59,6 +56,6 @@ export function CreateProjectDrawer({ teamId, open, onOpenChange }: { teamId: st
           </p>
         )}
       </form>
-    </Drawer>
+    </Modal>
   );
 }

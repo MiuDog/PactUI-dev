@@ -17,6 +17,7 @@ import {
   LlmCompleteRequest,
   ListRecordsQuery,
   ModuleDataQuery,
+  ModuleFileQuery,
   PutCoreRequest,
   UpdateInstallationRequest,
   UpdateInterfaceRequest,
@@ -113,6 +114,9 @@ export function registerWorkspaceRoutes(app: FastifyInstance, svc: CoreServices,
   });
   app.get<{ Params: { moduleId: string; version: string } }>("/modules/:moduleId/versions/:version", async (req) =>
     mods.moduleVersion(requireUser(req), req.params.moduleId, Number(req.params.version)),
+  );
+  app.get<{ Params: { moduleId: string; version: string } }>("/modules/:moduleId/versions/:version/files", async (req) =>
+    mods.moduleFile(requireUser(req), req.params.moduleId, Number(req.params.version), parseInput(ModuleFileQuery, req.query).path),
   );
   app.get<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId/modules", async (req) => mods.installed(requireUser(req), req.params.workspaceId));
   app.post<{ Params: { workspaceId: string } }>("/workspaces/:workspaceId/modules", async (req, reply) =>

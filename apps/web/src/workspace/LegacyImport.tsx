@@ -1,4 +1,4 @@
-import { Button, Checkbox, Drawer, SectionHeader, useToast } from "@pactui/ui";
+import { Button, Checkbox, Modal, SectionHeader, useToast } from "@pactui/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -54,7 +54,7 @@ export function LegacyImport() {
   };
 
   return (
-    <Drawer
+    <Modal
       open
       onOpenChange={(o) => !o && !busy && close()}
       title={t("ws.importTitle")}
@@ -103,6 +103,6 @@ export function LegacyImport() {
           </p>
         )}
       </div>
-    </Drawer>
+    </Modal>
   );
 }

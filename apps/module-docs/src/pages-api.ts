@@ -345,7 +345,7 @@ function extras(name: string): string {
     const items = plannedFor("actionField");
     if (items.length) out.push(`<div class="planned"><div class="planned-head">規劃中（尚未實作）</div><ul>${items.map((i) => `<li>${md(i)}</li>`).join("")}</ul></div>`);
   }
-  if (name === "InterfaceContribution") out.push(`<div class="planned"><div class="planned-head">規劃中（D-0031）</div>${md("`stage`、`sidebar` 會改成宣告式視圖，stage 也可以是 iframe app；見 [規劃中](planned.html)。")}</div>`);
+  if (name === "InterfaceContribution" || name === "ModalDecl" || name === "StageSpec") out.push(p("怎麼宣告畫面、Host Bridge 與範例見 [模組畫面（UI 層）](module-ui.html)。"));
   if (name === "LlmCompleteRequest") out.push(p("完整流程見 [取得核心能力](guide-core.html#llm)。"));
   if (name === "WorkspaceContext") out.push(p("怎麼用見 [給 harness 開發者](guide-harness.html)。"));
   if (name === "EventEnvelopeBase") out.push(p("讀取與訂閱見 [事件與即時](realtime.html)。"));

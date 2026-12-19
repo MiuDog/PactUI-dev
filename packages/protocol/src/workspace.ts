@@ -125,12 +125,88 @@ const JsonSchema = z.record(z.string(), z.unknown());
 const ModuleIdRe = /^[a-z0-9]+(\.[a-z0-9-]+)+$/;
 export const ModuleId = z.string().regex(ModuleIdRe, "reverse-domain id, e.g. acme.timeline").max(120);
 
+/* ---------- module UI layer (D-0031, spec/11): declarative views, iframe apps, modals ---------- */
+
+const UiId = z.string().regex(/^[a-z0-9_-]+$/).max(40);
+const ActionName = z.string().regex(/^[a-z0-9_]+$/).max(60);
+/** A field of the record's `data` (dot path), or `id`, `state`, `createdAt`, `updatedAt`. */
+export const ViewField = z.string().regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/).max(80);
+/**
+ * Where a view reads: `collection:<name>` for one of the module's own collections, or a source the
+ * module declares in `reads` (`task`, `project`, …; `collection:<module>:<name>` for another module's).
+ */
+export const ViewSource = z.string().regex(/^(collection:[a-z0-9.:_-]+|[a-z]+)$/).max(160);
+/** A button: run an action of this module, or open one of its modals. */
+export const ViewButton = z
+  .object({ label: z.string().min(1).max(24), action: ActionName.optional(), openModal: UiId.optional() })
+  .refine((b) => !!b.action !== !!b.openModal, { message: "a button has exactly one of action or openModal" });
+export type ViewButton = z.infer<typeof ViewButton>;
+const OnSelect = z.object({ openModal: UiId });
+
+export const ListView = z.object({
+  kind: z.literal("list"),
+  source: ViewSource,
+  title: ViewField,
+  subtitle: ViewField.optional(),
+  meta: ViewField.optional(),
+  /** Only records in these states (collections with states). */
+  states: z.array(z.string()).optional(),
+  onSelect: OnSelect.optional(),
+  toolbar: z.array(ViewButton).max(4).optional(),
+  empty: z.string().max(120).optional(),
+});
+export const BoardView = z.object({
+  kind: z.literal("board"),
+  /** A collection with `states`; columns are its states unless `columns` picks some. */
+  source: ViewSource,
+  title: ViewField,
+  subtitle: ViewField.optional(),
+  columns: z.array(z.string()).optional(),
+  /** Dragging a card to a column calls this action with `{ recordId, to }`. */
+  onMove: z.object({ action: ActionName }).optional(),
+  onSelect: OnSelect.optional(),
+  toolbar: z.array(ViewButton).max(4).optional(),
+});
+export const FormField = z.object({ name: z.string().regex(/^[A-Za-z0-9_]+$/).max(60), label: z.string().max(40).optional(), multiline: z.boolean().optional() });
+export const FormView = z.object({
+  kind: z.literal("form"),
+  /** Submitting calls this action; fields come from its input schema (or `fields`). */
+  action: ActionName,
+  fields: z.array(FormField).max(20).optional(),
+  submitLabel: z.string().max(24).optional(),
+});
+export const DetailView = z.object({
+  kind: z.literal("detail"),
+  /** The record is `params.recordId` of the modal that shows this view. */
+  source: ViewSource,
+  fields: z.array(z.object({ field: ViewField, label: z.string().max(40).optional() })).min(1).max(30),
+  /** Buttons; an action gets `{ recordId }` merged into its input. */
+  actions: z.array(ViewButton).max(6).optional(),
+});
+export const ViewSpec = z.discriminatedUnion("kind", [ListView, BoardView, FormView, DetailView]);
+export type ViewSpec = z.infer<typeof ViewSpec>;
+/** An HTML page from the package, run in a sandboxed iframe and talking to PactUI only through the Host Bridge. */
+export const AppSpec = z.object({ kind: z.literal("app"), entry: z.string().regex(/^[A-Za-z0-9_./-]+\.html$/).max(200) });
+export type AppSpec = z.infer<typeof AppSpec>;
+/** Pre-UI-layer form: a view name only PactUI knows (built-in modules; `"board"` draws the default board). */
+export const NamedView = z.object({ view: z.string() });
+export const StageSpec = z.union([ViewSpec, AppSpec, NamedView]);
+export type StageSpec = z.infer<typeof StageSpec>;
+export const ModalDecl = z.object({
+  id: UiId,
+  title: z.string().min(1).max(40),
+  size: z.enum(["sm", "md", "lg", "full"]).default("md"),
+  body: z.union([ViewSpec, AppSpec]),
+});
+export type ModalDecl = z.infer<typeof ModalDecl>;
+
 export const InterfaceContribution = z.object({
   id: z.string().regex(/^[a-z0-9_-]+$/).max(40),
   label: z.string().min(1).max(12),
   icon: z.string().max(4000).default(""),
-  stage: z.object({ view: z.string() }),
-  sidebar: z.object({ view: z.string() }).optional(),
+  stage: StageSpec,
+  /** Declarative only (U2): the sidebar doubles as a drawer on narrow screens. */
+  sidebar: z.union([ViewSpec, NamedView]).optional(),
   needsProject: z.boolean(),
   badge: z.enum(["none", "count", "dot"]).default("none"),
   mobile: z.object({ priority: z.enum(["high", "normal", "low"]) }).optional(),
@@ -171,6 +247,8 @@ export const ModuleManifest = z.object({
   author: z.object({ kind: z.enum(["user", "agent"]), name: z.string(), runId: idSchema("run").optional() }),
   requiresCore: z.array(CoreKind).default([]),
   interfaces: z.array(InterfaceContribution).default([]),
+  /** Centered modals the module's views and app can open (replaces the inspector; only its own). */
+  modals: z.array(ModalDecl).default([]),
   panels: z.array(z.record(z.string(), z.unknown())).default([]),
   collections: z.array(CollectionDecl).default([]),
   actions: z.array(ActionDecl).default([]),
@@ -240,7 +318,108 @@ export function checkManifest(input: unknown): { manifest: ModuleManifest | null
   dup(m.interfaces.map((x) => x.id), "interfaces");
   dup(m.collections.map((x) => x.name), "collections");
   dup(m.actions.map((x) => x.name), "actions");
+  dup(m.modals.map((x) => x.id), "modals");
+  issues.push(...uiIssues(m));
   return { manifest: m, issues };
+}
+
+const RECORD_META_FIELDS = ["id", "state", "createdAt", "updatedAt"];
+
+/** The UI layer's bindings (D-0031): sources, fields, actions and modals must exist and be allowed. */
+function uiIssues(m: ModuleManifest): ManifestIssue[] {
+  const out: ManifestIssue[] = [];
+  const bad = (path: string, message: string) => out.push({ code: "validation_failed", path, message });
+  const modalIds = new Set(m.modals.map((x) => x.id));
+  const uiAction = (name: string, path: string) => {
+    const a = m.actions.find((x) => x.name === name);
+    if (!a) bad(path, `unknown action ${name}`);
+    else if (!a.exposeTo.includes("ui")) bad(path, `action ${name} is not exposed to ui`);
+    return a;
+  };
+  const source = (src: string, path: string, needCollection: boolean): CollectionDecl | undefined => {
+    if (src.startsWith("collection:") && !src.slice(11).includes(":")) {
+      const c = m.collections.find((x) => x.name === src.slice(11));
+      if (!c) bad(path, `unknown collection ${src.slice(11)}`);
+      return c;
+    }
+    if (!m.reads.some((r) => r.source === src)) bad(path, `${src} is not declared in reads`);
+    if (needCollection && !src.startsWith("collection:")) bad(path, "this view needs a collection");
+    return undefined;
+  };
+  const field = (c: CollectionDecl | undefined, f: string | undefined, path: string) => {
+    if (!c || !f || RECORD_META_FIELDS.includes(f)) return;
+    const props = (c.schema as { properties?: Record<string, unknown> }).properties;
+    if (props && !(f.split(".")[0]! in props)) bad(path, `${f} is not a field of ${c.name}`);
+  };
+  const modal = (id: string | undefined, path: string) => {
+    if (id && !modalIds.has(id)) bad(path, `unknown modal ${id}`);
+  };
+  const button = (b: ViewButton, path: string) => {
+    if (b.action) uiAction(b.action, `${path}.action`);
+    modal(b.openModal, `${path}.openModal`);
+  };
+  const states = (c: CollectionDecl | undefined, list: string[] | undefined, path: string) => {
+    if (!c || !list) return;
+    list.forEach((st, i) => {
+      if (!c.states?.includes(st)) bad(`${path}.${i}`, `${st} is not a state of ${c.name}`);
+    });
+  };
+  const view = (v: ViewSpec, path: string, where: "stage" | "sidebar" | "modal") => {
+    switch (v.kind) {
+      case "list": {
+        const c = source(v.source, `${path}.source`, false);
+        field(c, v.title, `${path}.title`);
+        field(c, v.subtitle, `${path}.subtitle`);
+        field(c, v.meta, `${path}.meta`);
+        states(c, v.states, `${path}.states`);
+        modal(v.onSelect?.openModal, `${path}.onSelect.openModal`);
+        v.toolbar?.forEach((b, i) => button(b, `${path}.toolbar.${i}`));
+        break;
+      }
+      case "board": {
+        const c = source(v.source, `${path}.source`, true);
+        if (c && !c.states?.length) bad(`${path}.source`, `board needs a collection with states; ${c.name} has none`);
+        field(c, v.title, `${path}.title`);
+        field(c, v.subtitle, `${path}.subtitle`);
+        states(c, v.columns, `${path}.columns`);
+        if (v.onMove) uiAction(v.onMove.action, `${path}.onMove.action`);
+        modal(v.onSelect?.openModal, `${path}.onSelect.openModal`);
+        v.toolbar?.forEach((b, i) => button(b, `${path}.toolbar.${i}`));
+        break;
+      }
+      case "form": {
+        const a = uiAction(v.action, `${path}.action`);
+        const props = (a?.inputSchema as { properties?: Record<string, unknown> } | undefined)?.properties;
+        v.fields?.forEach((f, i) => {
+          if (props && !(f.name in props)) bad(`${path}.fields.${i}.name`, `${f.name} is not an input of ${v.action}`);
+        });
+        break;
+      }
+      case "detail": {
+        if (where !== "modal") bad(path, "a detail view shows one record and can only be the body of a modal");
+        const c = source(v.source, `${path}.source`, false);
+        v.fields.forEach((f, i) => field(c, f.field, `${path}.fields.${i}.field`));
+        v.actions?.forEach((b, i) => button(b, `${path}.actions.${i}`));
+        break;
+      }
+    }
+  };
+  m.interfaces.forEach((itf, i) => {
+    if ("kind" in itf.stage && itf.stage.kind !== "app") view(itf.stage, `interfaces.${i}.stage`, "stage");
+    if (itf.sidebar && "kind" in itf.sidebar) view(itf.sidebar, `interfaces.${i}.sidebar`, "sidebar");
+  });
+  m.modals.forEach((md, i) => {
+    if (md.body.kind !== "app") view(md.body, `modals.${i}.body`, "modal");
+  });
+  return out;
+}
+
+/** Package files an app view needs: every `kind: "app"` entry. */
+export function appEntries(m: ModuleManifest): string[] {
+  const out: string[] = [];
+  for (const i of m.interfaces) if ("kind" in i.stage && i.stage.kind === "app") out.push(i.stage.entry);
+  for (const md of m.modals) if (md.body.kind === "app") out.push(md.body.entry);
+  return [...new Set(out)];
 }
 
 /* ---------- Module catalogue, installation, attachment (§7.6) ---------- */

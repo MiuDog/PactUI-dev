@@ -12,6 +12,7 @@ export { Sidebar, type SidebarProps } from "./shell/Sidebar";
 export { StageHeader, type StageHeaderProps } from "./shell/StageHeader";
 export { Inspector, type InspectorProps, type InspectorTab } from "./shell/Inspector";
 export { Drawer, type DrawerProps } from "./shell/Drawer";
+export { Modal, type ModalProps } from "./shell/Modal";
 
 // actions
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./actions/Button";
